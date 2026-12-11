@@ -6,6 +6,7 @@ const name = ref('')
 const email = ref('')
 const password = ref('')
 const confirmPassword = ref('')
+const role = ref('waiter')
 const showPassword = ref(false)
 const acceptedTerms = ref(false)
 const loading = ref(false)
@@ -24,7 +25,7 @@ async function handleSubmit() {
 
   loading.value = true
   try {
-    const { data } = await authApi.getRegister({ name: name.value.trim(), email: email.value, password: password.value })
+    const { data } = await authApi.getRegister({ name: name.value.trim(), email: email.value, password: password.value, role: role.value })
     const token = data?.token || data?.accessToken
     if (token) {
       localStorage.setItem('token', token)
@@ -34,7 +35,12 @@ async function handleSubmit() {
       window.location.href = '/login'
     }
   } catch (error) {
-    errorMessage.value = error.response?.data?.message || 'We couldn’t create your account. Please try again.'
+    if (!error.response) {
+      errorMessage.value = 'We couldn’t reach the account service. Check that the server is running and try again.'
+    } else {
+      const responseMessage = error.response.data?.message
+      errorMessage.value = responseMessage || `We couldn’t create your account (request failed: ${error.response.status}). Please try again.`
+    }
   } finally {
     loading.value = false
   }
@@ -87,6 +93,16 @@ async function handleSubmit() {
             <input id="register-email" v-model.trim="email" type="email" autocomplete="email" placeholder="you@example.com" required />
           </div>
 
+          <label class="field-label" for="register-role">Account type</label>
+          <div class="input-wrap role-wrap">
+            <select id="register-role" v-model="role" required>
+              <option value="waiter">Waiter</option>
+              <option value="kitchen">Kitchen</option>
+              <option value="cashier">Cashier</option>
+              <option value="admin">Admin</option>
+            </select>
+          </div>
+
           <label class="field-label" for="register-password">Create a password</label>
           <div class="input-wrap">
             <svg class="field-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4.5" y="10" width="15" height="10" rx="2.5" stroke="currentColor" stroke-width="1.6"/><path d="M8 10V7a4 4 0 1 1 8 0v3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
@@ -123,6 +139,7 @@ async function handleSubmit() {
 .register-page .form-panel { padding-top: 40px; padding-bottom: 70px; }
 .register-page .form-heading { margin-bottom: 25px; }
 .register-page .input-wrap { margin-bottom: 16px; }
+.register-page .role-wrap select { width: 100%; height: 100%; border: 0; outline: 0; color: #30332c; background: transparent; font-size: 13px; cursor: pointer; }
 .register-page .confirm-wrap { margin-bottom: 17px; }
 .register-page .terms-row { margin: 0 0 19px; }
 .register-page .terms-row a { color: #286cab; font-weight: 600; text-decoration: none; }

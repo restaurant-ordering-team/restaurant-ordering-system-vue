@@ -4,6 +4,7 @@ import { authApi } from '../../api/authApi'
 
 const email = ref('')
 const password = ref('')
+const role = ref('waiter')
 const showPassword = ref(false)
 const rememberMe = ref(true)
 const loading = ref(false)
@@ -14,7 +15,7 @@ async function handleSubmit() {
   loading.value = true
 
   try {
-    const { data } = await authApi.login({ email: email.value, password: password.value })
+    const { data } = await authApi.login({ email: email.value, password: password.value, role: role.value })
     const token = data?.token || data?.accessToken
     if (token) localStorage.setItem('token', token)
     if (data?.user) localStorage.setItem('user', JSON.stringify(data.user))
@@ -77,6 +78,16 @@ async function handleSubmit() {
           <div class="input-wrap">
             <svg class="field-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="3" stroke="currentColor" stroke-width="1.6"/><path d="m5 7 7 5.5L19 7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
             <input id="email" v-model.trim="email" type="email" autocomplete="email" placeholder="you@example.com" required />
+          </div>
+
+          <label class="field-label" for="login-role">Sign in as</label>
+          <div class="input-wrap role-wrap">
+            <select id="login-role" v-model="role" required>
+              <option value="waiter">Waiter</option>
+              <option value="kitchen">Kitchen</option>
+              <option value="cashier">Cashier</option>
+              <option value="admin">Admin</option>
+            </select>
           </div>
 
           <div class="password-label-row">
@@ -157,6 +168,7 @@ button, input { font: inherit; }
 .field-icon { width: 18px; height: 18px; flex: 0 0 auto; color: #999a8f; }
 .input-wrap input { width: 100%; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; color: #30332c; background: transparent; font-size: 13px; }
 .input-wrap input::placeholder { color: #b5b5ad; }
+.role-wrap select { width: 100%; height: 100%; border: 0; outline: 0; color: #30332c; background: transparent; font-size: 13px; cursor: pointer; }
 .password-label-row { display: flex; justify-content: space-between; align-items: baseline; }
 .forgot-link, .signup-prompt a, .panel-footer a { color: #286cab; text-decoration: none; }
 .forgot-link { font-size: 11px; font-weight: 600; margin-bottom: 9px; }
