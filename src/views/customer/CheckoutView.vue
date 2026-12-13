@@ -2,15 +2,14 @@
 import { computed, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { orderApi } from '../../api/orderApi'
+import { authApi } from '../../api/authApi'
 import { useCartStore } from '../../stores/cart'
 
 const cart = useCartStore()
 const router = useRouter()
-const name = ref(JSON.parse(localStorage.getItem('user') || '{}')?.name || '')
-const phone = ref('')
-const tableNumber = ref('')
+const sessionId = ref('')
+const isSignedIn = ref(Boolean(localStorage.getItem('token')))
 const notes = ref('')
-const paymentMethod = ref('at-counter')
 const loading = ref(false)
 const error = ref('')
 const money = value => new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' }).format(value)
@@ -19,15 +18,24 @@ const total = computed(() => cart.subtotal)
 async function submitOrder() {
   error.value = ''
   if (!cart.items.length) { error.value = 'Your cart is empty.'; return }
+  if (!localStorage.getItem('token')) {
+    error.value = 'Please sign in before placing an order.'
+    return
+  }
+  if (!Number.isInteger(Number(sessionId.value)) || Number(sessionId.value) < 1) {
+    error.value = 'Enter the dining session ID provided by restaurant staff.'
+    return
+  }
   loading.value = true
   try {
-    const payload = { customerName: name.value.trim(), phone: phone.value.trim(), tableNumber: tableNumber.value.trim(), notes: notes.value.trim(), paymentMethod: paymentMethod.value, items: cart.items.map(item => ({ menuItemId: item.id, quantity: item.quantity })) }
+    const { data: user } = await authApi.getProfile()
+    const payload = { sessionId: Number(sessionId.value), submittedBy: user.id, remarks: notes.value.trim(), items: cart.items.map(item => ({ menuItemId: item.id, quantity: item.quantity })) }
     const { data } = await orderApi.create(payload)
     const order = data?.data || data
     const id = order?.id ?? order?._id
     cart.clear()
     router.push({ name: 'orders', query: { placed: id || '1' } })
-  } catch (e) { error.value = e.response?.data?.message || 'We couldn’t place your order. Please check your details and try again.' }
+  } catch (e) { error.value = e.response?.data?.message || 'We couldn’t place your order. Check that your dining session is open and try again.' }
   finally { loading.value = false }
 }
 </script>
@@ -35,7 +43,7 @@ async function submitOrder() {
 <template>
   <div class="page-heading"><span class="eyebrow">ALMOST TIME TO EAT</span><h1>Checkout<span>.</span></h1><p>Tell us a little about your visit and we’ll take it from here.</p></div>
   <div v-if="!cart.items.length" class="empty-state"><div class="empty-icon">♧</div><h2>Nothing to check out yet.</h2><p>Your cart is empty. Let’s find something delicious.</p><RouterLink to="/menu" class="primary-button">Browse the menu</RouterLink></div>
-  <form v-else class="checkout-layout" @submit.prevent="submitOrder"><section class="checkout-form"><h2>Your details</h2><p class="section-intro">We’ll use these details for your order.</p><div class="form-field"><label for="guest-name">Name</label><input id="guest-name" v-model="name" autocomplete="name" placeholder="Name for the order" required /></div><div class="form-field"><label for="phone">Phone number</label><input id="phone" v-model="phone" autocomplete="tel" type="tel" placeholder="How can we reach you?" required /></div><div class="form-field"><label for="table">Table number</label><input id="table" v-model="tableNumber" placeholder="e.g. 4" required /></div><div class="form-field"><label for="notes">Anything we should know? <span>(optional)</span></label><textarea id="notes" v-model="notes" placeholder="Allergies or special requests"></textarea></div><h2 class="payment-title">Payment</h2><label class="payment-option"><input v-model="paymentMethod" type="radio" value="at-counter" /><span><b>Pay at the counter</b><small>Settle your bill when you’re ready.</small></span><i></i></label><label class="payment-option"><input v-model="paymentMethod" type="radio" value="cash" /><span><b>Cash at the table</b><small>We’ll bring the bill to you.</small></span><i></i></label><p v-if="error" class="error-box" role="alert">{{ error }}</p><button class="primary-button place-order" type="submit" :disabled="loading">{{ loading ? 'Placing your order…' : 'Place my order' }} <span v-if="!loading">→</span></button><RouterLink to="/cart" class="back-to-cart">← Back to cart</RouterLink></section><aside class="summary-card"><span class="eyebrow">YOUR ORDER</span><h2>On the table</h2><div v-for="item in cart.items" :key="item.id" class="order-line"><span><b>{{ item.quantity }}×</b> {{ item.name }}</span><strong>{{ money(item.price * item.quantity) }}</strong></div><div class="summary-divider"></div><div class="summary-line"><span>Subtotal</span><b>{{ money(total) }}</b></div><div class="summary-line"><span>Tax & service</span><span>Included at payment</span></div><div class="summary-divider"></div><div class="summary-line total"><span>Due at restaurant</span><b>{{ money(total) }}</b></div><div class="fresh-note"><span>✳</span> Prepared fresh when you order</div></aside></form>
+  <form v-else class="checkout-layout" @submit.prevent="submitOrder"><section class="checkout-form"><h2>Your dining session</h2><p class="section-intro">Sign in and enter the session ID given to you by restaurant staff.</p><div v-if="!isSignedIn" class="form-field"><RouterLink to="/login" class="primary-button">Sign in to place your order</RouterLink></div><div v-else class="form-field"><label for="session-id">Dining session ID</label><input id="session-id" v-model="sessionId" inputmode="numeric" placeholder="e.g. 12" required /></div><div class="form-field"><label for="notes">Anything we should know? <span>(optional)</span></label><textarea id="notes" v-model="notes" placeholder="Allergies or special requests"></textarea></div><p v-if="error" class="error-box" role="alert">{{ error }}</p><button v-if="isSignedIn" class="primary-button place-order" type="submit" :disabled="loading">{{ loading ? 'Placing your order…' : 'Place my order' }} <span v-if="!loading">→</span></button><RouterLink to="/cart" class="back-to-cart">← Back to cart</RouterLink></section><aside class="summary-card"><span class="eyebrow">YOUR ORDER</span><h2>On the table</h2><div v-for="item in cart.items" :key="item.id" class="order-line"><span><b>{{ item.quantity }}×</b> {{ item.name }}</span><strong>{{ money(item.price * item.quantity) }}</strong></div><div class="summary-divider"></div><div class="summary-line"><span>Subtotal</span><b>{{ money(total) }}</b></div><div class="summary-line"><span>Tax & service</span><span>Included at payment</span></div><div class="summary-divider"></div><div class="summary-line total"><span>Due at restaurant</span><b>{{ money(total) }}</b></div><div class="fresh-note"><span>✳</span> Prepared fresh when you order</div></aside></form>
 </template>
 
 <style scoped>

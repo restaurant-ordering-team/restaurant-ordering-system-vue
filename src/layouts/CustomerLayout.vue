@@ -17,6 +17,7 @@ const title = computed(() => route.name === 'home' ? 'Good food, good mood.' : '
           <RouterLink to="/" :class="{ active: route.name === 'home' }">Home</RouterLink>
           <RouterLink to="/menu" :class="{ active: ['menu','menu-detail'].includes(route.name) }">Our menu</RouterLink>
           <RouterLink to="/orders" :class="{ active: route.name === 'orders' }">My orders</RouterLink>
+          <RouterLink to="/contact" :class="{ active: route.name === 'contact' }">Contact</RouterLink>
         </nav>
         <div class="header-actions">
           <RouterLink to="/cart" class="cart-link" aria-label="View cart"><svg viewBox="0 0 24 24" fill="none"><path d="M3 4h2l2.1 11.2a2 2 0 0 0 2 1.6h8.6a2 2 0 0 0 1.9-1.4L21 9H6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="20" r="1" fill="currentColor"/><circle cx="18" cy="20" r="1" fill="currentColor"/></svg><span>Cart</span><b>{{ cart.count }}</b></RouterLink>
@@ -27,7 +28,7 @@ const title = computed(() => route.name === 'home' ? 'Good food, good mood.' : '
     <main class="customer-main" :class="{ 'home-main': route.name === 'home' }">
       <RouterView />
     </main>
-    <footer class="site-footer"><RouterLink to="/" class="footer-brand">Restaurant <i>Ordering</i> System</RouterLink><p>Good food is better when shared.</p><div><RouterLink to="/menu">Explore the menu</RouterLink><span>© 2025 Restaurant Ordering System</span></div></footer>
+    <footer class="site-footer"><RouterLink to="/" class="footer-brand">Restaurant <i>Ordering</i> System</RouterLink><p>Good food is better when shared.</p><div><RouterLink to="/menu">Explore the menu</RouterLink><RouterLink to="/contact">Contact us</RouterLink><span>© 2025 Restaurant Ordering System</span></div></footer>
   </div>
 </template>
 

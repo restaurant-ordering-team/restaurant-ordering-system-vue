@@ -2,7 +2,9 @@ import axios from 'axios';
 
 
 const api = axios.create({
-     baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api',
+    // Use Vite's proxy in development so the browser and API share an origin.
+    // Set VITE_API_BASE_URL when the frontend is deployed separately.
+    baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
      timeout: 10000,
      headers:{
           "Content-Type": "application/json",
@@ -18,7 +20,13 @@ api.interceptors.request.use(
      (error) =>Promise.reject(error))
 
 api.interceptors.response.use(
-     (response) => response,
+     (response) => {
+          // Spring controllers wrap successful results as { success, message, data }.
+          if (response.data && typeof response.data === 'object' && 'data' in response.data && 'success' in response.data) {
+               response.data = response.data.data
+          }
+          return response
+     },
      (error) => {
           const isAuthRequest = error.config?.url?.startsWith('/auth/')
           if(error.response?.status === 401 && !isAuthRequest){

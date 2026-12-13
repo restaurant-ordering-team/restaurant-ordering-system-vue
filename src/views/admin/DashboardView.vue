@@ -308,7 +308,7 @@ function closeHeaderMenus() {
 }
 function handleLogout() {
   authApi.logout()
-  window.location.href = '/admin/login'
+  window.location.href = '/login'
 }
 </script>
 
@@ -322,7 +322,7 @@ function handleLogout() {
           <span>{{ item.label }}</span>
         </a>
       </nav>
-      <a class="logout-link" href="/admin/login"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3m9-9h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1h-8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>Logout</a>
+      <a class="logout-link" href="/login"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3m9-9h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1h-8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>Logout</a>
     </aside>
 
     <section class="dashboard-main">

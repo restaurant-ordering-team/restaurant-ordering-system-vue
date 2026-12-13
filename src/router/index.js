@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from "vue-router";
 import LoginView from "../views/auth/LoginView.vue";
 import RegisterView from "../views/auth/RegisterView.vue";
+import ForgotPasswordView from "../views/auth/forgotpassword.vue";
 import CustomerLayout from "../layouts/CustomerLayout.vue";
 import HomeView from "../views/customer/HomeView.vue";
 import MenuView from "../views/customer/MenuView.vue";
@@ -8,6 +9,7 @@ import MenuDetailView from "../views/customer/MenuDetailView.vue";
 import CartView from "../views/customer/CartView.vue";
 import CheckoutView from "../views/customer/CheckoutView.vue";
 import MyOrdersView from "../views/customer/MyOrdersView.vue";
+import ContactView from "../views/customer/ContactView.vue";
 import KitchenLayout from "../layouts/KitchenLayout.vue";
 import KitchenDashboard from "../views/kitchen/KitchenDashboard.vue";
 import KitchenOrders from "../views/kitchen/KitchenOrders.vue";
@@ -16,6 +18,7 @@ import KitchenPreparing from "../views/kitchen/KitchenPreparing.vue";
 import KitchenReady from "../views/kitchen/KitchenReady.vue";
 import KitchenHistory from "../views/kitchen/KitchenHistory.vue";
 import KitchenSettings from "../views/kitchen/KitchenSettings.vue";
+import AdminDashboardView from "../views/admin/DashboardView.vue";
 
 const router = createRouter({
   history: createWebHistory(),
@@ -55,6 +58,11 @@ const router = createRouter({
           name: "orders",
           component: MyOrdersView,
         },
+        {
+          path: "contact",
+          name: "contact",
+          component: ContactView,
+        },
       ],
     },
     {
@@ -66,6 +74,20 @@ const router = createRouter({
       path: "/register",
       name: "register",
       component: RegisterView,
+    },
+    {
+      path: "/forgot-password",
+      name: "forgot-password",
+      component: ForgotPasswordView,
+    },
+    {
+      path: "/admin",
+      redirect: "/admin/dashboard",
+    },
+    {
+      path: "/admin/dashboard",
+      name: "admin-dashboard",
+      component: AdminDashboardView,
     },
     {
       path: "/kitchen",

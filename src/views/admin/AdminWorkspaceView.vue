@@ -149,7 +149,7 @@ function confirmRestoreNow() {
   confirmRestore.value = null; notify('Backup restored.')
 }
 function printReceipt(order) { const content = [`${settings.value.name}`, `Receipt for ${order.id}`, `Customer: ${order.customer}`, `Table: ${order.table}`, ...order.items.map((item) => `${item.qty} × ${item.name} — ${money(item.qty * item.price)}`), `TOTAL ${money(order.total)}`].join('\n'); const popup = window.open('', '_blank', 'width=420,height=620'); if (popup) { popup.document.write(`<pre style="font:16px monospace;white-space:pre-wrap">${content}</pre>`); popup.document.close(); popup.print() } }
-function logout() { localStorage.removeItem('token'); localStorage.removeItem('user'); window.location.href = '/admin/login' }
+function logout() { localStorage.removeItem('token'); localStorage.removeItem('user'); window.location.href = '/login' }
 function saveSettings() { localStorage.setItem('restoadmin-settings', JSON.stringify(settings.value)); notify('Settings saved successfully.') }
 </script>
 

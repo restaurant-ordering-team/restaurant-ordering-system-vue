@@ -13,7 +13,7 @@ function money(value) { return new Intl.NumberFormat(undefined, { style: 'curren
 function statusClass(value) { return String(value || 'pending').toLowerCase().replaceAll('_','-') }
 async function loadOrders() {
   error.value = ''; loading.value = true
-  try { const { data } = await orderApi.getAll(); orders.value = unwrap(data) }
+  try { const { data } = await orderApi.getMine(); orders.value = unwrap(data) }
   catch (e) { error.value = e.response?.data?.message || 'We couldn’t load your orders. Please try again.' }
   finally { loading.value = false }
 }

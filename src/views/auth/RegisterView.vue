@@ -6,7 +6,6 @@ const name = ref('')
 const email = ref('')
 const password = ref('')
 const confirmPassword = ref('')
-const role = ref('waiter')
 const showPassword = ref(false)
 const acceptedTerms = ref(false)
 const loading = ref(false)
@@ -25,15 +24,8 @@ async function handleSubmit() {
 
   loading.value = true
   try {
-    const { data } = await authApi.getRegister({ name: name.value.trim(), email: email.value, password: password.value, role: role.value })
-    const token = data?.token || data?.accessToken
-    if (token) {
-      localStorage.setItem('token', token)
-      if (data?.user) localStorage.setItem('user', JSON.stringify(data.user))
-      window.location.href = '/'
-    } else {
-      window.location.href = '/login'
-    }
+    await authApi.getRegister({ username: name.value.trim(), email: email.value.trim(), password: password.value })
+    window.location.href = '/login'
   } catch (error) {
     if (!error.response) {
       errorMessage.value = 'We couldn’t reach the account service. Check that the server is running and try again.'
@@ -91,16 +83,6 @@ async function handleSubmit() {
           <div class="input-wrap">
             <svg class="field-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="3" stroke="currentColor" stroke-width="1.6"/><path d="m5 7 7 5.5L19 7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
             <input id="register-email" v-model.trim="email" type="email" autocomplete="email" placeholder="you@example.com" required />
-          </div>
-
-          <label class="field-label" for="register-role">Account type</label>
-          <div class="input-wrap role-wrap">
-            <select id="register-role" v-model="role" required>
-              <option value="waiter">Waiter</option>
-              <option value="kitchen">Kitchen</option>
-              <option value="cashier">Cashier</option>
-              <option value="admin">Admin</option>
-            </select>
           </div>
 
           <label class="field-label" for="register-password">Create a password</label>
