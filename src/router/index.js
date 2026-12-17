@@ -16,6 +16,14 @@ import KitchenPreparing from "../views/kitchen/KitchenPreparing.vue";
 import KitchenReady from "../views/kitchen/KitchenReady.vue";
 import KitchenHistory from "../views/kitchen/KitchenHistory.vue";
 import KitchenSettings from "../views/kitchen/KitchenSettings.vue";
+import WaiterLayout from "../layouts/WaiterLayout.vue";
+import WaiterDashboard from "../views/waiter/WaiterDashboard.vue";
+import WaiterTables from "../views/waiter/WaiterTables.vue";
+import WaiterMenu from "../views/waiter/WaiterMenu.vue";
+import WaiterCreateOrder from "../views/waiter/WaiterCreateOrder.vue";
+import WaiterOrders from "../views/waiter/WaiterOrders.vue";
+import WaiterOrderDetail from "../views/waiter/WaiterOrderDetail.vue";
+import WaiterBilling from "../views/waiter/WaiterBilling.vue";
 
 const router = createRouter({
   history: createWebHistory(),
@@ -105,6 +113,58 @@ const router = createRouter({
           path: "settings",
           name: "kitchen-settings",
           component: KitchenSettings,
+        },
+      ],
+    },
+    {
+      path: "/waiter",
+      component: WaiterLayout,
+      children: [
+        {
+          path: "",
+          redirect: "/waiter/dashboard",
+        },
+        {
+          path: "dashboard",
+          name: "waiter-dashboard",
+          component: WaiterDashboard,
+          meta: { title: "Dashboard" },
+        },
+        {
+          path: "tables",
+          name: "waiter-tables",
+          component: WaiterTables,
+          meta: { title: "Tables" },
+        },
+        {
+          path: "menu",
+          name: "waiter-menu",
+          component: WaiterMenu,
+          meta: { title: "Menu" },
+        },
+        {
+          path: "create-order",
+          name: "waiter-create-order",
+          component: WaiterCreateOrder,
+          meta: { title: "Create Order" },
+        },
+        {
+          path: "orders",
+          name: "waiter-orders",
+          component: WaiterOrders,
+          meta: { title: "Orders" },
+        },
+        {
+          path: "orders/:id",
+          name: "waiter-order-detail",
+          component: WaiterOrderDetail,
+          meta: { title: "Order Details" },
+        },
+        {
+          path: "billing/:id",
+          name: "waiter-billing",
+          component: WaiterBilling,
+          meta: { title: "Billing" },
         },
       ],
     },
