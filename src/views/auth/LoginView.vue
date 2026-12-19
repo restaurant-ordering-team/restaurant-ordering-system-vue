@@ -117,7 +117,7 @@ async function handleSubmit() {
           <label class="field-label" for="email">Username or email</label>
           <div class="input-wrap">
             <svg class="field-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="3" stroke="currentColor" stroke-width="1.6"/><path d="m5 7 7 5.5L19 7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <input id="email" v-model.trim="email" type="text" autocomplete="username" placeholder="your username or email" required />
+            <input class="form-control" id="email" v-model.trim="email" type="text" autocomplete="username" placeholder="your username or email" required />
           </div>
 
           <div class="password-label-row">
@@ -126,7 +126,7 @@ async function handleSubmit() {
           </div>
           <div class="input-wrap">
             <svg class="field-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4.5" y="10" width="15" height="10" rx="2.5" stroke="currentColor" stroke-width="1.6"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 4v2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-            <input id="password" v-model="password" :type="showPassword ? 'text' : 'password'" autocomplete="current-password" placeholder="Enter your password" required />
+            <input class="form-control" id="password" v-model="password" :type="showPassword ? 'text' : 'password'" autocomplete="current-password" placeholder="Enter your password" required />
             <button class="visibility-button" type="button" :aria-label="showPassword ? 'Hide password' : 'Show password'" @click="showPassword = !showPassword">
               <svg v-if="!showPassword" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2.8 12s3.2-6 9.2-6 9.2 6 9.2 6-3.2 6-9.2 6-9.2-6-9.2-6Z" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="2.5" stroke="currentColor" stroke-width="1.6"/></svg>
               <svg v-else viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m3 3 18 18M10.6 6.2A9.5 9.5 0 0 1 12 6c6 0 9.2 6 9.2 6a15 15 0 0 1-2.8 3.4M6.2 6.3C3.9 8 2.8 12 2.8 12s3.2 6 9.2 6c1.1 0 2.1-.2 3-.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
@@ -135,7 +135,7 @@ async function handleSubmit() {
 
           <label class="remember-row"><input v-model="rememberMe" type="checkbox" /><span class="custom-check"><svg viewBox="0 0 12 10" fill="none"><path d="m1.5 5 3 3 6-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Keep me signed in</span></label>
           <p v-if="errorMessage" class="error-message" role="alert">{{ errorMessage }}</p>
-          <button class="submit-button" type="submit" :disabled="loading">
+          <button class="submit-button btn btn-primary" type="submit" :disabled="loading">
             <span>{{ loading ? 'Signing you in…' : 'Sign in' }}</span>
             <svg v-if="!loading" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3.5 10h12m-5-5 5 5-5 5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
             <span v-else class="spinner" aria-hidden="true"></span>

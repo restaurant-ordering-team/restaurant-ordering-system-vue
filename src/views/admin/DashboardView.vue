@@ -316,8 +316,8 @@ function handleLogout() {
 </script>
 
 <template>
-  <main class="admin-dashboard" @click="closeHeaderMenus">
-    <aside class="admin-sidebar">
+  <main class="admin-dashboard d-flex min-vh-100" @click="closeHeaderMenus">
+    <aside class="admin-sidebar d-flex flex-column">
       <RouterLink class="admin-brand" to="/admin/dashboard"><span class="brand-symbol">R</span><span>RestoAdmin</span></RouterLink>
       <nav class="admin-nav" aria-label="Admin navigation">
         <RouterLink v-for="item in navigation" :key="item.label" :to="item.to" :class="{ active: route.path === item.to }">
@@ -328,7 +328,7 @@ function handleLogout() {
       <a class="logout-link" href="/login" @click.prevent="handleLogout"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3m9-9h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1h-8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>Logout</a>
     </aside>
 
-    <section class="dashboard-main">
+    <section class="dashboard-main d-flex flex-column flex-grow-1">
       <header class="dashboard-topbar">
         <div class="mobile-brand">RestoAdmin</div>
         <label class="dashboard-search"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3" stroke="currentColor" stroke-width="1.7"/><path d="m16 16 4.3 4.3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><input v-model="searchQuery" type="search" placeholder="Search orders, tables, items..." /><kbd>⌘K</kbd></label>
@@ -359,7 +359,7 @@ function handleLogout() {
         </div>
       </header>
 
-      <div class="dashboard-content">
+      <div class="dashboard-content container-fluid">
         <div v-if="isOffline" class="offline-banner" role="status" :title="dashboardError">
           <span>API unavailable. Showing sample dashboard data.</span>
           <button type="button" @click="loadDashboard">Retry</button>
@@ -369,8 +369,8 @@ function handleLogout() {
           <div class="title-actions"><div class="period-switch"><button v-for="item in periods" :key="item" type="button" :class="{ selected: period === item }" @click="period = item">{{ item }}</button></div><button class="export-button" type="button" @click="exportOrders"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>Quick Export</button></div>
         </div>
 
-        <section class="stat-grid" aria-label="Restaurant summary">
-          <article v-for="stat in stats" :key="stat.label" class="stat-card">
+        <section class="stat-grid row row-cols-2 row-cols-xl-4 g-3" aria-label="Restaurant summary">
+          <article v-for="stat in stats" :key="stat.label" class="stat-card col">
             <div class="stat-top"><span>{{ stat.label }}</span><b :class="`tone-${stat.tone}`">{{ stat.icon }}</b></div>
             <strong class="stat-value">{{ stat.value }}</strong>
             <div class="stat-foot"><em :class="{ 'staff-coverage': stat.tone === 'gray' }">{{ stat.delta }}</em><span>{{ stat.note }}</span></div>
@@ -404,7 +404,7 @@ function handleLogout() {
         <section class="lower-grid">
           <article class="panel orders-panel">
             <div class="panel-heading"><div class="orders-title"><h2>Recent Live Orders</h2><span class="live-chip">Active Floor</span></div><RouterLink to="/admin/orders">View All <span>→</span></RouterLink></div>
-            <div class="orders-table-wrap"><table><thead><tr><th>Order ID</th><th>Customer</th><th>Table / Area</th><th>Items</th><th>Amount</th><th>Status</th><th>Time</th></tr></thead><tbody><tr v-for="order in visibleOrders" :key="order.id" class="order-row" tabindex="0" @click="openOrder(order)" @keydown.enter="openOrder(order)"><td><a href="#order" @click.prevent.stop="openOrder(order)">{{ order.id }}</a></td><td>{{ order.customer }}</td><td><span class="table-tag">{{ order.table }}</span></td><td>{{ order.items }}</td><td>{{ order.amount }}</td><td><span class="status-tag" :class="order.status.toLowerCase().replace(' ', '-')">{{ order.status }}</span></td><td class="muted-cell">{{ order.time }}</td></tr><tr v-if="visibleOrders.length === 0"><td colspan="7" class="no-results">No orders match your search.</td></tr></tbody></table></div>
+            <div class="orders-table-wrap"><table class="table table-hover align-middle mb-0"><thead><tr><th>Order ID</th><th>Customer</th><th>Table / Area</th><th>Items</th><th>Amount</th><th>Status</th><th>Time</th></tr></thead><tbody><tr v-for="order in visibleOrders" :key="order.id" class="order-row" tabindex="0" @click="openOrder(order)" @keydown.enter="openOrder(order)"><td><a href="#order" @click.prevent.stop="openOrder(order)">{{ order.id }}</a></td><td>{{ order.customer }}</td><td><span class="table-tag">{{ order.table }}</span></td><td>{{ order.items }}</td><td>{{ order.amount }}</td><td><span class="status-tag" :class="order.status.toLowerCase().replace(' ', '-')">{{ order.status }}</span></td><td class="muted-cell">{{ order.time }}</td></tr><tr v-if="visibleOrders.length === 0"><td colspan="7" class="no-results">No orders match your search.</td></tr></tbody></table></div>
             <div class="table-footer"><span>{{ orderRange }}</span><div><button type="button" :disabled="currentPage === 1" @click="currentPage = Math.max(1, currentPage - 1)">Prev</button><button type="button" :class="{ 'current-page': currentPage === 1 }" @click="currentPage = 1">1</button><button type="button" :class="{ 'current-page': currentPage === 2 }" :disabled="pageCount < 2" @click="currentPage = 2">2</button><button type="button" :disabled="currentPage >= pageCount" @click="currentPage = Math.min(pageCount, currentPage + 1)">Next</button></div></div>
           </article>
 
@@ -436,6 +436,10 @@ function handleLogout() {
 @media(max-width:1100px){.admin-sidebar{width:185px;flex-basis:185px}.dashboard-content{padding-inline:18px}.dashboard-topbar{padding-inline:18px}.analytics-grid,.lower-grid{grid-template-columns:minmax(0,1.5fr) minmax(230px,.9fr)}.stat-grid{gap:8px}.stat-card{padding:12px}.stat-value{font-size:15px}}
 @media(max-width:820px){.admin-sidebar{width:62px;flex-basis:62px}.admin-brand{justify-content:center;padding:0}.admin-brand>span:last-child,.admin-nav a span,.logout-link{display:none}.admin-nav{padding-inline:9px}.admin-nav a{justify-content:center;padding:0}.dashboard-topbar{gap:8px}.dashboard-search{width:min(280px,42vw)}.role-pill{display:none}.profile-name{display:none}.stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.analytics-grid,.lower-grid{grid-template-columns:1fr}.side-stack{grid-template-columns:1fr 1fr}.title-break{display:block}}
 @media(max-width:560px){.admin-dashboard{display:block}.admin-sidebar{width:100%;min-height:auto;height:52px;display:block;border-right:0;border-bottom:1px solid #ececf0}.admin-brand{height:52px;justify-content:flex-start;padding:0 15px}.admin-brand>span:last-child{display:block}.admin-nav{display:none}.dashboard-topbar{height:auto;min-height:54px;padding:8px 12px;flex-wrap:wrap}.mobile-brand{display:block;font-size:12px;font-weight:700}.dashboard-search{order:3;width:100%}.profile-menu{gap:5px}.dashboard-content{padding:16px 12px 24px}.dashboard-title-row{align-items:flex-start;flex-direction:column}.dashboard-title-row h1{font-size:18px}.title-actions{width:100%;justify-content:space-between}.period-switch button{padding-inline:8px}.stat-grid{gap:8px}.stat-card{min-height:82px;padding:10px}.stat-value{font-size:14px}.panel{padding:12px;border-radius:13px}.panel-heading{flex-wrap:wrap}.chart-legend{width:100%}.chart-wrap{height:170px}.revenue-chart{height:145px}.side-stack{grid-template-columns:1fr}.orders-panel{padding-inline:10px}.table-footer{align-items:flex-start;gap:8px;flex-direction:column}.title-break{display:none}}
+</style>
+
+<style>
+.stat-grid.row { display: flex; flex-wrap: wrap; gap: 0; }
 </style>
 <style>
 .admin-dashboard { background: #f6f7f9; }
@@ -701,7 +705,7 @@ td { padding: 14px; font-size: 13px; }
 .status-editor { display: grid; gap: 11px; }
 .status-editor label { font-size: 14px; font-weight: 700; }
 .status-editor select { width: 100%; height: 46px; padding: 0 12px; border: 1px solid #ced8e5; border-radius: 10px; background: white; color: #2b3748; font: inherit; }
-.status-save { min-height: 46px; border: 0; border-radius: 10px; background: #087ff0; color: white; font: 700 14px inherit; cursor: pointer; }
+.status-save { min-height: 46px; border: 0; border-radius: 10px; background: #087ff0; color: white; font:inherit;font-size:14px;font-weight:700; cursor: pointer; }
 .status-save:disabled { opacity: .65; cursor: wait; }
 .drawer-error, .drawer-success { margin: 0; font-size: 13px; }
 .drawer-error { color: #bd3434; }

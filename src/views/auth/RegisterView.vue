@@ -76,19 +76,19 @@ async function handleSubmit() {
           <label class="field-label" for="register-name">Your name</label>
           <div class="input-wrap">
             <svg class="field-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="3.5" stroke="currentColor" stroke-width="1.6"/><path d="M5 20c.5-3.4 3.2-5.5 7-5.5s6.5 2.1 7 5.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-            <input id="register-name" v-model.trim="name" type="text" autocomplete="name" placeholder="How should we call you?" required />
+            <input class="form-control" id="register-name" v-model.trim="name" type="text" autocomplete="name" placeholder="How should we call you?" required />
           </div>
 
           <label class="field-label" for="register-email">Email address</label>
           <div class="input-wrap">
             <svg class="field-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="3" stroke="currentColor" stroke-width="1.6"/><path d="m5 7 7 5.5L19 7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <input id="register-email" v-model.trim="email" type="email" autocomplete="email" placeholder="you@example.com" required />
+            <input class="form-control" id="register-email" v-model.trim="email" type="email" autocomplete="email" placeholder="you@example.com" required />
           </div>
 
           <label class="field-label" for="register-password">Create a password</label>
           <div class="input-wrap">
             <svg class="field-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4.5" y="10" width="15" height="10" rx="2.5" stroke="currentColor" stroke-width="1.6"/><path d="M8 10V7a4 4 0 1 1 8 0v3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-            <input id="register-password" v-model="password" :type="showPassword ? 'text' : 'password'" autocomplete="new-password" minlength="8" placeholder="At least 8 characters" required />
+            <input class="form-control" id="register-password" v-model="password" :type="showPassword ? 'text' : 'password'" autocomplete="new-password" minlength="8" placeholder="At least 8 characters" required />
             <button class="visibility-button" type="button" :aria-label="showPassword ? 'Hide password' : 'Show password'" @click="showPassword = !showPassword">
               <svg v-if="!showPassword" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2.8 12s3.2-6 9.2-6 9.2 6 9.2 6-3.2 6-9.2 6-9.2-6-9.2-6Z" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="2.5" stroke="currentColor" stroke-width="1.6"/></svg>
               <svg v-else viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m3 3 18 18M10.6 6.2A9.5 9.5 0 0 1 12 6c6 0 9.2 6 9.2 6a15 15 0 0 1-2.8 3.4M6.2 6.3C3.9 8 2.8 12 2.8 12s3.2 6 9.2 6c1.1 0 2.1-.2 3-.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
@@ -98,12 +98,12 @@ async function handleSubmit() {
           <label class="field-label" for="register-confirm">Confirm password</label>
           <div class="input-wrap confirm-wrap">
             <svg class="field-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4.5" y="10" width="15" height="10" rx="2.5" stroke="currentColor" stroke-width="1.6"/><path d="M8 10V7a4 4 0 1 1 8 0v3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-            <input id="register-confirm" v-model="confirmPassword" :type="showPassword ? 'text' : 'password'" autocomplete="new-password" placeholder="Type it one more time" required />
+            <input class="form-control" id="register-confirm" v-model="confirmPassword" :type="showPassword ? 'text' : 'password'" autocomplete="new-password" placeholder="Type it one more time" required />
           </div>
 
           <label class="remember-row terms-row"><input v-model="acceptedTerms" type="checkbox" /><span class="custom-check"><svg viewBox="0 0 12 10" fill="none"><path d="m1.5 5 3 3 6-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>I agree to the <a href="#terms">Terms</a> and <a href="#privacy">Privacy Policy</a></span></label>
           <p v-if="errorMessage" class="error-message register-error" role="alert">{{ errorMessage }}</p>
-          <button class="submit-button" type="submit" :disabled="loading">
+          <button class="submit-button btn btn-primary" type="submit" :disabled="loading">
             <span>{{ loading ? 'Setting your place…' : 'Create account' }}</span>
             <svg v-if="!loading" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3.5 10h12m-5-5 5 5-5 5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
             <span v-else class="spinner" aria-hidden="true"></span>

@@ -28,6 +28,7 @@ import AnalyticsView from "../views/admin/AnalyticsView.vue";
 import ExportDataView from "../views/admin/ExportDataView.vue";
 import SystemSettingsView from "../views/admin/SystemSettingsView.vue";
 import BackupDataView from "../views/admin/BackupDataView.vue";
+import ViewContactsView from "../views/admin/ViewContactsView.vue";
 
 const router = createRouter({
   history: createWebHistory(),
@@ -111,6 +112,7 @@ const router = createRouter({
     { path: "/admin/export", name: "admin-export", component: ExportDataView },
     { path: "/admin/settings", name: "admin-settings", component: SystemSettingsView },
     { path: "/admin/backup", name: "admin-backup", component: BackupDataView },
+    { path: "/admin/contacts", name: "admin-contacts", component: ViewContactsView },
     {
       path: "/kitchen",
       component: KitchenLayout,

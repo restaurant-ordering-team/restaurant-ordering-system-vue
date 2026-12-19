@@ -9,17 +9,17 @@ const image = props.item.imageUrl || props.item.image || props.item.imagePath
 </script>
 
 <template>
-  <article class="menu-card">
+  <article class="menu-card card h-100">
     <RouterLink :to="`/menu/${item.id ?? item._id}`" class="menu-card-image" :aria-label="`View ${item.name}`">
       <img v-if="image" :src="image" :alt="item.name" loading="lazy" />
       <span v-else class="food-placeholder" aria-hidden="true">✳</span>
       <span v-if="featured" class="featured-pill">HOUSE FAVORITE</span>
     </RouterLink>
-    <div class="menu-card-content">
+    <div class="menu-card-content card-body">
       <span class="menu-category">{{ item.category?.name || item.categoryName || 'FROM OUR KITCHEN' }}</span>
       <RouterLink :to="`/menu/${item.id ?? item._id}`" class="menu-card-title">{{ item.name }}</RouterLink>
       <p>{{ item.description || 'Thoughtfully prepared with fresh, seasonal ingredients.' }}</p>
-      <div class="menu-card-bottom"><strong>{{ money(item.price) }}</strong><button type="button" :aria-label="`Add ${item.name} to cart`" @click="add">＋ <span>Add</span></button></div>
+      <div class="menu-card-bottom"><strong>{{ money(item.price) }}</strong><button class="btn btn-sm btn-outline-success" type="button" :aria-label="`Add ${item.name} to cart`" @click="add">＋ <span>Add</span></button></div>
     </div>
   </article>
 </template>

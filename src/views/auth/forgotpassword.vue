@@ -63,19 +63,19 @@ async function resetPassword() {
 
       <form v-if="!codeSent" @submit.prevent="requestCode">
         <label for="recovery-email">Email address</label>
-        <input id="recovery-email" v-model.trim="email" type="email" autocomplete="email" placeholder="you@example.com" required />
+        <input class="form-control" id="recovery-email" v-model.trim="email" type="email" autocomplete="email" placeholder="you@example.com" required />
         <button type="submit" :disabled="loading">{{ loading ? 'Sending…' : 'Send verification code' }}</button>
       </form>
 
       <form v-else @submit.prevent="resetPassword">
         <label for="recovery-email-confirm">Email address</label>
-        <input id="recovery-email-confirm" v-model.trim="email" type="email" autocomplete="email" required />
+        <input class="form-control" id="recovery-email-confirm" v-model.trim="email" type="email" autocomplete="email" required />
         <label for="recovery-code">Verification code</label>
-        <input id="recovery-code" v-model.trim="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="6-digit code" required />
+        <input class="form-control" id="recovery-code" v-model.trim="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="6-digit code" required />
         <label for="new-password">New password</label>
-        <input id="new-password" v-model="newPassword" type="password" autocomplete="new-password" minlength="8" placeholder="At least 8 characters" required />
+        <input class="form-control" id="new-password" v-model="newPassword" type="password" autocomplete="new-password" minlength="8" placeholder="At least 8 characters" required />
         <label for="confirm-password">Confirm new password</label>
-        <input id="confirm-password" v-model="confirmPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Enter it again" required />
+        <input class="form-control" id="confirm-password" v-model="confirmPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Enter it again" required />
         <button type="submit" :disabled="loading">{{ loading ? 'Resetting…' : 'Reset password' }}</button>
         <button class="secondary" type="button" :disabled="loading" @click="requestCode">Send a new code</button>
       </form>
