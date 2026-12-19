@@ -17,44 +17,44 @@ const readyOrders = computed(() =>
 </script>
 
 <template>
-  <div class="space-y-5">
-    <div class="flex items-center gap-3">
-      <div class="bg-green-100 text-green-600 p-3 rounded-xl">
+  <div class="d-grid gap-4">
+    <div class="d-flex align-items-center gap-3">
+      <div class="bg-success-subtle text-success p-3 rounded-3">
         <CheckCircle :size="26" />
       </div>
 
       <div>
-        <h1 class="text-2xl font-bold">Ready Orders</h1>
-        <p class="text-sm text-slate-500">
+        <h1 class="h2 fw-bold mb-1">Ready Orders</h1>
+        <p class="small text-secondary mb-0">
           Orders ready to be served to guests
         </p>
       </div>
     </div>
 
-    <div class="bg-green-50 rounded-xl p-5">
-      <p class="text-sm text-green-700">Total Ready Orders</p>
-      <h2 class="text-3xl font-bold text-green-700">
+    <div class="card border-0 bg-success-subtle shadow-sm"><div class="card-body p-4">
+      <p class="small text-success-emphasis mb-1">Total Ready Orders</p>
+      <h2 class="display-6 fw-bold text-success-emphasis mb-0">
         {{ readyOrders.length }}
       </h2>
-    </div>
+    </div></div>
 
     <div
       v-if="readyOrders.length"
-      class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"
+      class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3"
     >
-      <div v-for="order in readyOrders" :key="order.id" class="space-y-2">
+      <div v-for="order in readyOrders" :key="order.id" class="col d-grid gap-2 align-content-start">
         <OrderCard :order="order" @view="selectedOrder = $event" />
 
         <button
           @click="completeOrder(order.id)"
-          class="w-full bg-green-600 hover:bg-green-700 text-white rounded-lg py-2.5 text-sm font-semibold"
+          class="btn btn-success w-100"
         >
           Complete Order
         </button>
       </div>
     </div>
 
-    <div v-else class="bg-white rounded-xl">
+    <div v-else class="card border-0 shadow-sm">
       <KitchenEmptyState title="No ready orders" />
     </div>
 

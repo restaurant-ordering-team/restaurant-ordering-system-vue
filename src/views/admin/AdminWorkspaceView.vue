@@ -391,8 +391,8 @@ function saveSettings() { localStorage.setItem('restoadmin-settings', JSON.strin
 .menu-grid { align-items: start; }
 .menu-item-card { transition: transform .18s ease, box-shadow .18s ease; }
 .menu-item-card:hover { transform: translateY(-3px); box-shadow: 0 21px 42px -7px #0f172a45, 0 8px 18px -3px #0f172a2c; }
-.menu-art { position: relative; height: 164px; overflow: hidden; background: radial-gradient(ellipse at 50% 110%, #eed8c2 0, #f6e9dc 42%, #fff8f1 100%); }
-.menu-art > img { width: 100%; height: 100%; object-fit: cover; }
+.menu-art { position: relative; height: 280px; overflow: hidden; background: radial-gradient(ellipse at 50% 110%, #eed8c2 0, #f6e9dc 42%, #fff8f1 100%); }
+.menu-art > img { display: block; width: 100%; height: 100%; object-fit: contain !important; object-position: center; }
 .menu-art > span:first-child { filter: drop-shadow(0 8px 7px #704d3224); transition: transform .2s ease; }
 .menu-item-card:hover .menu-art > span:first-child { transform: scale(1.08) rotate(-3deg); }
 .menu-availability { position: absolute; top: 13px; left: 13px; padding: 6px 10px; border-radius: 99px; background: #ffffffdf; font-size: 11px; font-weight: 700; }
@@ -421,7 +421,7 @@ function saveSettings() { localStorage.setItem('restoadmin-settings', JSON.strin
 .menu-item-modal textarea:focus, .menu-item-modal input:focus, .menu-item-modal select:focus { outline: 3px solid #0d8aff20; border-color: #0d8aff; }
 .menu-image-field { margin: 0 0 17px; display: grid; grid-template-columns: 76px 1fr; align-items: center; gap: 4px 13px; }
 .menu-image-preview { width: 76px; height: 68px; grid-row: span 2; display: grid; place-items: center; overflow: hidden; border: 1px dashed #ccd7e3; border-radius: 10px; background: #f5f8fb; color: #8ca0b4; font-size: 25px; }
-.menu-image-preview img { width: 100%; height: 100%; object-fit: cover; }
+.menu-image-preview img { width: 100%; height: 100%; object-fit: contain; }
 .menu-image-picker { width: max-content; padding: 8px 11px; border: 1px solid #dbe3ed; border-radius: 8px; background: #fff; color: #43536a; font-size: 12px; font-weight: 700; cursor: pointer; }
 .menu-image-picker input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
 .menu-image-field > small { color: #8792a1; font-size: 10px; }

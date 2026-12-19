@@ -4,15 +4,15 @@ import { RouterLink } from 'vue-router'
 import MenuCard from '../../components/menu/MenuCard.vue'
 import { menuItems, menuLoading, menuError, loadMenu } from '../../stores/menu'
 
-const featured = computed(() => menuItems.value.filter(item => item.available !== false && item.isAvailable !== false).slice(0, 3))
+const featured = computed(() => menuItems.value.filter(item => item.available !== false && item.isAvailable !== false).slice(0, 4))
 onMounted(loadMenu)
 </script>
 
 <template>
   <section class="hero">
-    <div class="hero-inner container-xl row g-4">
+    <div class="hero-inner container-xl row g-4 align-items-center">
       <div class="hero-copy col-12 col-lg-6"><span class="hero-label"><i></i> A LITTLE SOMETHING FRESH</span><h1>Gather around<br />something <em>good.</em></h1><p>Seasonal plates, familiar favorites, and a seat saved just for you.</p><RouterLink to="/menu" class="primary-button btn btn-success">Explore the menu <span>↗</span></RouterLink><div class="hero-note"><span>✳</span> Made fresh, every day</div></div>
-      <div class="hero-art col-12 col-lg-6" aria-label="Freshly prepared seasonal food"><div class="sun-shape"></div><div class="hero-dish"><div class="dish-greens"></div><div class="dish-tomato"></div><div class="dish-herbs">✳</div><div class="dish-ribbon"></div></div><span class="art-sparkle sparkle-a">✳</span><span class="art-sparkle sparkle-b">✳</span><span class="art-stamp">FRESH<br />FROM<br />OUR KITCHEN</span></div>
+      <div class="hero-art col-12 col-lg-6" role="img" aria-label="A freshly prepared seasonal dish"><div class="sun-shape"></div><div class="hero-dish"><div class="dish-greens"></div><div class="dish-tomato"></div><div class="dish-herbs">✳</div><div class="dish-ribbon"></div></div><span class="art-sparkle sparkle-a">✳</span><span class="art-sparkle sparkle-b">✳</span><span class="art-stamp">FRESH<br />FROM<br />OUR KITCHEN</span></div>
     </div>
     <div class="hero-bottom"><span>GOOD FOOD · GOOD COMPANY</span><span>SCROLL TO DISCOVER ↓</span></div>
   </section>
@@ -20,7 +20,7 @@ onMounted(loadMenu)
     <div class="section-heading"><div><span class="eyebrow">A FEW THINGS WE LOVE</span><h2 class="section-title">Made for sharing.</h2><p>Meet a few favorites from our kitchen.</p></div><RouterLink to="/menu" class="text-link">See the full menu <span>→</span></RouterLink></div>
     <p v-if="menuError" class="error-box">{{ menuError }}</p>
     <div v-else-if="menuLoading && !menuItems.length" class="loading-state">Setting the table…</div>
-    <div v-else-if="featured.length" class="featured-grid row row-cols-1 row-cols-md-2 row-cols-xl-3 g-4"><MenuCard v-for="(item,index) in featured" :key="item.id ?? item._id" :item="item" :featured="index === 0" class="col" /></div>
+    <div v-else-if="featured.length" class="featured-grid row row-cols-1 row-cols-md-2 row-cols-xl-4 g-4"><MenuCard v-for="(item,index) in featured" :key="item.id ?? item._id" :item="item" :featured="index === 0" class="col" /></div>
     <div v-else class="feature-empty"><span>✳</span><p>Our menu is getting ready. Come back soon or explore the full menu.</p><RouterLink to="/menu" class="secondary-button btn btn-outline-success">Browse menu</RouterLink></div>
   </section>
   <section class="visit-banner container-xl"><div><span class="eyebrow">GOOD THINGS ARE BETTER TOGETHER</span><h2>There’s a place<br />for you here.</h2><p>Find your next favorite, then let us take care of the rest.</p><RouterLink to="/menu" class="light-button btn btn-light">Find something delicious <span>→</span></RouterLink></div><div class="banner-mark" aria-hidden="true">✳</div><span class="banner-caption">GATHER · EAT WELL · BE WELL</span></section>
@@ -31,10 +31,27 @@ onMounted(loadMenu)
 </style>
 
 <style scoped>
+.featured-grid :deep(.menu-card-image) { height: auto; aspect-ratio: 1 / 1; }
+</style>
+
+<style scoped>
 .hero-inner.row { display: flex; flex-wrap: wrap; }
-.hero-inner.row > .hero-copy, .hero-inner.row > .hero-art { width: 50%; }
 .featured-grid.row { display: flex; flex-wrap: wrap; gap: 0; }
+</style>
+
+<style scoped>
+.featured-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 1200px) { .featured-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 991px) { .featured-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 740px) { .featured-grid { grid-template-columns: 1fr; } }
+</style>
+
+<style scoped>
 .hero .btn-success { --bs-btn-bg: #486442; --bs-btn-border-color: #486442; --bs-btn-hover-bg: #354e32; --bs-btn-hover-border-color: #354e32; }
-@media (max-width: 991px) { .hero-inner.row > .hero-copy { width: 100%; }.hero-inner.row > .hero-art { width: min(88%, 440px); margin-inline: auto; } }
-@media (max-width: 740px) { .hero-inner.row > .hero-art { width: min(88%, 360px); } }
+@media (max-width: 991px) { .featured-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 991px) { .hero-inner { grid-template-columns: 1fr; }.hero-art { width: min(88%, 440px); margin-inline: auto; } }
+@media (max-width: 740px) { .hero-art { width: min(88%, 360px); } }
+.hero-inner.container-xl,.featured-section.container-xl,.visit-banner.container-xl{width:100%;max-width:none}
+.hero-inner.container-xl,.featured-section.container-xl{padding-inline:clamp(20px,4vw,64px)}
+.visit-banner.container-xl{margin-inline:0;border-radius:0;padding-inline:clamp(24px,6vw,96px)}
 </style>

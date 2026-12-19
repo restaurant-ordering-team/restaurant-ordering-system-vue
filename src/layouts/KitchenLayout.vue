@@ -98,15 +98,21 @@ provide("getOrderById", getOrderById);
 </script>
 
 <template>
-  <div class="min-h-screen bg-slate-100">
+  <div class="min-vh-100 bg-body-tertiary">
     <KitchenSidebar />
 
-    <div class="md:ml-64 min-h-screen">
+    <div class="kitchen-main min-vh-100">
       <KitchenHeader />
 
-      <main class="p-4 md:p-6 max-w-[1600px] mx-auto">
+      <main class="container-fluid kitchen-content px-3 px-md-4 py-4 py-md-5">
         <RouterView />
       </main>
     </div>
   </div>
 </template>
+
+<style>
+.kitchen-main { min-height: 100vh; }
+.kitchen-content { max-width: 1680px; margin-inline: auto; }
+@media (min-width: 768px) { .kitchen-main { margin-left: 16rem; } }
+</style>

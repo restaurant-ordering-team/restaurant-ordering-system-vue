@@ -25,7 +25,7 @@ function clearSearch() {
       v-model="model"
       type="text"
       placeholder="Search Order ID or dish name..."
-      class="w-full pl-10 pr-10 py-3 border border-gray-200 rounded-xl text-sm text-gray-700 bg-white outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 placeholder:text-gray-400"
+      class="form-control kitchen-search-input"
     />
 
     <!-- Clear Button -->
@@ -41,3 +41,7 @@ function clearSearch() {
 
   </div>
 </template>
+
+<style scoped>
+.kitchen-search-input { min-height: 44px; padding-left: 2.6rem; padding-right: 2.6rem; }
+</style>

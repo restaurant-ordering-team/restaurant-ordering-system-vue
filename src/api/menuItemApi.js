@@ -7,7 +7,8 @@ export const menuItemApi = {
     const form = new FormData()
     form.append('data', new Blob([JSON.stringify(data)], { type: 'application/json' }))
     images.forEach(image => form.append('images', image))
-    return api.post('/menu-items', form, { headers: { 'Content-Type': 'multipart/form-data' } })
+    // Let the browser add the multipart boundary required by the server.
+    return api.post('/menu-items', form)
   },
   update(id, data) { return api.put(`/menu-items/${id}`, data) },
   delete(id) { return api.delete(`/menu-items/${id}`) },

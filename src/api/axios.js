@@ -29,7 +29,8 @@ api.interceptors.response.use(
      },
      (error) => {
           const isAuthRequest = error.config?.url?.startsWith('/auth/')
-          if(error.response?.status === 401 && !isAuthRequest){
+          const isOrderRequest = error.config?.url?.startsWith('/orders')
+          if(error.response?.status === 401 && !isAuthRequest && !isOrderRequest){
                localStorage.removeItem('token')
                window.location.href = '/login'
           }

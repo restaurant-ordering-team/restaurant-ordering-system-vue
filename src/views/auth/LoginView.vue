@@ -1,7 +1,10 @@
 <script setup>
 import { onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { authApi } from '../../api/authApi'
 
+const route = useRoute()
+const router = useRouter()
 const email = ref('')
 const password = ref('')
 const showPassword = ref(false)
@@ -13,8 +16,11 @@ const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID
 
 function saveLogin(data) {
   if (data?.token) localStorage.setItem('token', data.token)
-  if (data?.username) localStorage.setItem('user', JSON.stringify({ username: data.username, roles: data.roles || [] }))
-  window.location.href = '/'
+  const user = data?.user || data
+  if (user?.username) localStorage.setItem('user', JSON.stringify({ username: user.username, roles: user.roles || [] }))
+  const requested = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
+  const destination = requested.startsWith('/') && !requested.startsWith('//') ? requested : '/'
+  router.replace(destination)
 }
 
 async function handleGoogleCredential(response) {

@@ -20,14 +20,10 @@ const settings = ref({
 const saved = ref(false)
 
 onMounted(() => {
-  const stored = localStorage.getItem('kitchen-settings')
-
-  if (stored) {
-    settings.value = {
-      ...settings.value,
-      ...JSON.parse(stored)
-    }
-  }
+  try {
+    const stored = localStorage.getItem('kitchen-settings')
+    if (stored) settings.value = { ...settings.value, ...JSON.parse(stored) }
+  } catch { localStorage.removeItem('kitchen-settings') }
 })
 
 function saveSettings() {
@@ -53,73 +49,73 @@ function resetSettings() {
 </script>
 
 <template>
-  <div class="space-y-5">
+  <div class="d-grid gap-4">
 
-    <div class="flex items-center gap-3">
-      <div class="bg-blue-100 text-blue-700 p-3 rounded-xl">
+    <div class="d-flex align-items-center gap-3">
+      <div class="bg-primary-subtle text-primary p-3 rounded-3">
         <Settings :size="25" />
       </div>
 
       <div>
-        <h1 class="text-2xl font-bold">Settings</h1>
-        <p class="text-sm text-slate-500">
+        <h1 class="h2 fw-bold mb-1">Settings</h1>
+        <p class="small text-secondary mb-0">
           Manage kitchen system settings
         </p>
       </div>
     </div>
 
-    <div class="bg-white rounded-xl shadow-sm p-5 md:p-7 space-y-7">
+    <div class="card border-0 shadow-sm"><div class="card-body p-3 p-md-4 p-xl-5 d-grid gap-4">
 
       <section>
-        <h2 class="font-bold text-lg mb-5">General Information</h2>
+        <h2 class="h5 fw-bold mb-4">General Information</h2>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div class="row g-4">
 
-          <div>
-            <label class="block text-sm font-semibold mb-2">
+          <div class="col-12 col-md-6">
+            <label class="form-label fw-semibold small mb-2">
               Kitchen Name
             </label>
 
-            <div class="relative">
+            <div class="position-relative">
               <ChefHat
                 :size="18"
-                class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                class="position-absolute top-50 start-0 translate-middle-y ms-3 text-secondary"
               />
 
               <input
                 v-model="settings.kitchenName"
-                class="w-full border rounded-lg pl-10 pr-4 py-3 text-sm outline-none focus:ring-2 focus:ring-blue-500"
+                class="form-control ps-5"
               />
             </div>
           </div>
 
-          <div>
-            <label class="block text-sm font-semibold mb-2">
+          <div class="col-12 col-md-6">
+            <label class="form-label fw-semibold small mb-2">
               User Name
             </label>
 
-            <input
+              <input
               v-model="settings.chefName"
-              class="w-full border rounded-lg px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-blue-500"
+                class="form-control"
             />
           </div>
 
         </div>
       </section>
 
-      <div class="border-t" />
+      <hr class="my-0" />
 
       <section>
-        <h2 class="font-bold text-lg mb-5">Notifications</h2>
+        <h2 class="h5 fw-bold mb-4">Notifications</h2>
 
-        <div class="space-y-5">
+        <div class="d-grid gap-4">
 
-          <div class="flex justify-between items-center">
-            <div class="flex gap-3 items-center">
-              <Bell :size="21" class="text-blue-600" />
+          <div class="d-flex justify-content-between align-items-center gap-3">
+            <div class="d-flex gap-3 align-items-center">
+              <Bell :size="21" class="text-primary" />
               <div>
-                <p class="font-semibold text-sm">New Notifications</p>
-                <p class="text-xs text-slate-500">
+                <p class="fw-semibold small mb-1">New Notifications</p>
+                <p class="small text-secondary mb-0">
                   Receive notifications when a new order arrives
                 </p>
               </div>
@@ -128,16 +124,16 @@ function resetSettings() {
             <input
               v-model="settings.notifications"
               type="checkbox"
-              class="w-5 h-5 accent-blue-600"
+              class="form-check-input"
             />
           </div>
 
-          <div class="flex justify-between items-center">
-            <div class="flex gap-3 items-center">
-              <Volume2 :size="21" class="text-blue-600" />
+          <div class="d-flex justify-content-between align-items-center gap-3">
+            <div class="d-flex gap-3 align-items-center">
+              <Volume2 :size="21" class="text-primary" />
               <div>
-                <p class="font-semibold text-sm">Notification Sound</p>
-                <p class="text-xs text-slate-500">
+                <p class="fw-semibold small mb-1">Notification Sound</p>
+                <p class="small text-secondary mb-0">
                   Enable sound when receiving orders
                 </p>
               </div>
@@ -146,16 +142,16 @@ function resetSettings() {
             <input
               v-model="settings.sound"
               type="checkbox"
-              class="w-5 h-5 accent-blue-600"
+              class="form-check-input"
             />
           </div>
 
-          <div class="flex justify-between items-center">
-            <div class="flex gap-3 items-center">
-              <RotateCcw :size="21" class="text-blue-600" />
+          <div class="d-flex justify-content-between align-items-center gap-3">
+            <div class="d-flex gap-3 align-items-center">
+              <RotateCcw :size="21" class="text-primary" />
               <div>
-                <p class="font-semibold text-sm">Auto Refresh</p>
-                <p class="text-xs text-slate-500">
+                <p class="fw-semibold small mb-1">Auto Refresh</p>
+                <p class="small text-secondary mb-0">
                   Configure automatic data updates
                 </p>
               </div>
@@ -164,20 +160,20 @@ function resetSettings() {
             <input
               v-model="settings.autoRefresh"
               type="checkbox"
-              class="w-5 h-5 accent-blue-600"
+              class="form-check-input"
             />
           </div>
 
         </div>
       </section>
 
-      <div class="border-t" />
+      <hr class="my-0" />
 
-      <div class="flex flex-wrap gap-3">
+      <div class="d-flex flex-wrap gap-2">
 
         <button
           @click="saveSettings"
-          class="flex items-center gap-2 px-5 py-3 bg-blue-700 hover:bg-blue-800 text-white rounded-lg text-sm font-semibold"
+          class="btn btn-primary d-inline-flex align-items-center gap-2"
         >
           <Save :size="17" />
           Save
@@ -185,7 +181,7 @@ function resetSettings() {
 
         <button
           @click="resetSettings"
-          class="flex items-center gap-2 px-5 py-3 border rounded-lg text-sm font-semibold hover:bg-slate-50"
+          class="btn btn-outline-secondary d-inline-flex align-items-center gap-2"
         >
           <RotateCcw :size="17" />
           Reset
@@ -193,11 +189,11 @@ function resetSettings() {
 
       </div>
 
-      <p v-if="saved" class="text-sm text-green-600 font-semibold">
+      <p v-if="saved" class="small text-success fw-semibold mb-0" role="status">
         Settings saved successfully!
       </p>
 
-    </div>
+    </div></div>
 
   </div>
 </template>

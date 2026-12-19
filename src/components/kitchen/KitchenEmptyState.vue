@@ -10,14 +10,18 @@ defineProps({
 </script>
 
 <template>
-  <div class="w-full py-16 flex flex-col items-center justify-center text-center">
-    <div class="bg-slate-100 rounded-full p-5 mb-4">
-      <ClipboardList :size="35" class="text-slate-400" />
+  <div class="w-100 py-5 py-md-7 d-flex flex-column align-items-center justify-content-center text-center kitchen-empty-state">
+    <div class="bg-body-tertiary rounded-circle p-4 mb-3">
+      <ClipboardList :size="35" class="text-secondary" />
     </div>
 
-    <h3 class="font-bold text-slate-700">{{ title }}</h3>
-    <p class="text-sm text-slate-400 mt-1">
+    <h3 class="h5 fw-bold text-body-secondary">{{ title }}</h3>
+    <p class="small text-secondary mt-1 mb-0">
       Please check back again later
     </p>
   </div>
 </template>
+
+<style scoped>
+.kitchen-empty-state { min-height: 15rem; }
+</style>

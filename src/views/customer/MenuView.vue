@@ -24,7 +24,7 @@ onMounted(loadMenu)
   </section>
   <p v-if="menuError" class="error-box">{{ menuError }} <button class="retry-link" @click="loadMenu">Try again</button></p>
   <div v-else-if="menuLoading && !menuItems.length" class="loading-state">Bringing the menu to your table…</div>
-  <div v-else-if="visibleItems.length" class="menu-grid row row-cols-1 row-cols-md-2 row-cols-xl-3 g-4"><MenuCard v-for="item in visibleItems" :key="item.id ?? item._id" :item="item" class="col" /></div>
+  <div v-else-if="visibleItems.length" class="menu-grid row row-cols-1 row-cols-sm-2 row-cols-lg-3 row-cols-xl-4 g-4"><MenuCard v-for="item in visibleItems" :key="item.id ?? item._id" :item="item" class="col" /></div>
   <div v-else class="empty-state"><div class="empty-icon">⌕</div><h2>{{ search ? 'Nothing on the menu by that name.' : 'We’re preparing something delicious.' }}</h2><p>{{ search ? 'Try another dish or clear your search.' : 'Check back soon for our seasonal menu.' }}</p><button v-if="search || selected !== 'All'" class="secondary-button btn btn-outline-success" @click="search = ''; selected = 'All'">Clear filters</button></div>
 </template>
 
@@ -33,8 +33,22 @@ onMounted(loadMenu)
 </style>
 
 <style scoped>
+.menu-grid :deep(.menu-card-image) { height: auto; aspect-ratio: 1 / 1; }
+</style>
+
+<style scoped>
 .menu-grid.row { display: flex; flex-wrap: wrap; gap: 0; }
+</style>
+
+<style scoped>
+.menu-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 1200px) { .menu-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 1000px) { .menu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 740px) { .menu-grid { grid-template-columns: 1fr; } }
+</style>
+
+<style scoped>
 .category-tabs .btn { border-radius: 4px; }
 .search-field .form-control { min-width: 0; width: 100%; padding: 0; border: 0; background: transparent; box-shadow: none; }
-@media(max-width:740px) { .menu-grid.row { gap: 0; } }
+@media (min-width: 741px) and (max-width: 1000px) { .menu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>

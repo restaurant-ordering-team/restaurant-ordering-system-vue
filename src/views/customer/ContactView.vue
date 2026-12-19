@@ -32,14 +32,14 @@ async function submitMessage() {
     </header>
 
     <div class="contact-layout row g-0">
-      <aside class="contact-info col-12 col-md-4">
+      <aside class="contact-info col-12 col-lg-4">
         <span class="info-mark" aria-hidden="true">✳</span>
         <h2>Let’s talk</h2>
         <p>We’re happy to help with menu questions, reservations, or feedback about your experience.</p>
         <div class="response-note"><b>✉</b><span><strong>Direct message</strong><small>Your note goes straight to our restaurant team.</small></span></div>
       </aside>
 
-      <form class="contact-form col-12 col-md-8" @submit.prevent="submitMessage">
+      <form class="contact-form col-12 col-lg-8" @submit.prevent="submitMessage">
         <div class="field-row">
           <div class="form-field"><label for="contact-name">Your name</label><input id="contact-name" class="form-control" v-model.trim="form.name" autocomplete="name" maxlength="100" required placeholder="Name" /></div>
           <div class="form-field"><label for="contact-email">Email address</label><input id="contact-email" class="form-control" v-model.trim="form.email" type="email" autocomplete="email" maxlength="254" required placeholder="you@example.com" /></div>
@@ -55,9 +55,10 @@ async function submitMessage() {
 </template>
 
 <style scoped>
+.contact-layout.row { display: flex; flex-wrap: wrap; }
 .page-heading { margin-bottom: 34px; }
-.contact-layout { display: grid; grid-template-columns: .8fr 1.2fr; max-width: 960px; overflow: hidden; border: 1px solid #e7e8df; border-radius: 12px; background: #fffefa; }
-.contact-info { padding: 36px; background: #edf1e8; }
+.contact-layout { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); width: min(100%, 960px); overflow: hidden; border: 1px solid #e7e8df; border-radius: 12px; background: #fffefa; }
+.contact-info { min-width: 0; padding: 36px; background: #edf1e8; }
 .info-mark { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: #fffefa; color: #58744e; font-size: 24px; }
 .contact-info h2 { margin: 25px 0 10px; color: #283b2d; font: 600 27px 'Playfair Display', serif; }
 .contact-info p { margin: 0; color: #697365; font-size: 13px; line-height: 1.7; }
@@ -66,22 +67,21 @@ async function submitMessage() {
 .response-note strong,.response-note small { display: block; }
 .response-note strong { font-size: 12px; }
 .response-note small { margin-top: 5px; color: #737b6f; font-size: 11px; line-height: 1.5; }
-.contact-form { display: grid; gap: 5px; padding: 34px; }
-.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.contact-form { display: grid; min-width: 0; gap: 5px; padding: 34px; }
+.field-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.contact-form .form-field { min-width: 0; }
 .contact-form .form-field { margin-bottom: 12px; }
 .contact-form textarea { min-height: 135px; }
 .contact-form .primary-button { justify-self: start; }
 .success-box { padding: 13px 16px; border: 1px solid #c8ddc2; border-radius: 7px; background: #f0f7ed; color: #426b3b; font-size: 13px; }
 @media (max-width: 700px) { .contact-layout { grid-template-columns: 1fr; }.contact-info { padding: 25px; }.contact-info h2 { margin-top: 15px; }.response-note { margin-top: 20px; }.contact-form { padding: 23px; } }
 @media (max-width: 460px) { .field-row { grid-template-columns: 1fr; gap: 0; } }
+@media (min-width: 701px) and (max-width: 900px) { .contact-layout { grid-template-columns: minmax(0, 1fr); }.contact-info { padding: 26px 30px; }.contact-info h2 { margin-top: 14px; }.response-note { margin-top: 18px; }.contact-form { padding: 28px 30px; } }
+.contact-form :is(.error-box, .success-box) { overflow-wrap: anywhere; }
 </style>
 
 <style scoped>
-.contact-layout.row { display: flex; flex-wrap: wrap; }
-.contact-layout.row > .contact-info { width: 33.333333%; }
-.contact-layout.row > .contact-form { width: 66.666667%; }
 .contact-form .form-control { min-height: 45px; border-color: #ddded6; border-radius: 6px; font-size: 13px; }
 .contact-form textarea.form-control { min-height: 135px; }
 .contact-form .btn-success { --bs-btn-bg: #486442; --bs-btn-border-color: #486442; --bs-btn-hover-bg: #354e32; --bs-btn-hover-border-color: #354e32; }
-@media(max-width:767.98px) { .contact-layout.row > .contact-info, .contact-layout.row > .contact-form { width: 100%; } }
 </style>
