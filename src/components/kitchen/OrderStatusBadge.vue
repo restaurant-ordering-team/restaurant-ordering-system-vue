@@ -9,26 +9,26 @@ defineProps({
 const statusConfig = {
   Pending: {
     label: "Pending",
-    class: "bg-orange-100 text-orange-700",
+    class: "bg-warning-subtle text-warning-emphasis",
   },
   Preparing: {
     label: "Preparing",
-    class: "bg-blue-100 text-blue-700",
+    class: "bg-primary-subtle text-primary",
   },
   Ready: {
     label: "Ready",
-    class: "bg-green-100 text-green-700",
+    class: "bg-success-subtle text-success",
   },
   Completed: {
     label: "Completed",
-    class: "bg-slate-100 text-slate-600",
+    class: "bg-secondary-subtle text-secondary-emphasis",
   },
 };
 </script>
 
 <template>
   <span
-    class="inline-flex items-center px-3 py-1.5 rounded-full text-xs font-bold"
+    class="badge rounded-pill px-3 py-2"
     :class="statusConfig[status]?.class"
   >
     {{ statusConfig[status]?.label || status }}

@@ -8,16 +8,20 @@ defineProps({
 </script>
 
 <template>
-  <div class="flex justify-between items-start py-2 border-b border-dashed border-slate-200 last:border-0">
+  <div class="d-flex justify-content-between align-items-start gap-3 py-2 border-bottom border-dashed kitchen-order-line">
     <div>
-      <p class="font-semibold text-sm">{{ item.name }}</p>
-      <p v-if="item.note" class="text-xs text-orange-600 mt-1">
+      <p class="fw-semibold small mb-0">{{ item.name }}</p>
+      <p v-if="item.note" class="small text-warning-emphasis mt-1 mb-0">
         Note: {{ item.note }}
       </p>
     </div>
 
-    <span class="font-bold text-sm">
+    <span class="fw-bold small text-nowrap">
       x{{ item.quantity }}
     </span>
   </div>
 </template>
+
+<style scoped>
+.kitchen-order-line:last-child { border-bottom: 0 !important; }
+</style>

@@ -1,25 +1,71 @@
 <script setup>
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { authApi } from '../../api/authApi'
 
+const route = useRoute()
+const router = useRouter()
 const email = ref('')
 const password = ref('')
-const role = ref('waiter')
 const showPassword = ref(false)
 const rememberMe = ref(true)
 const loading = ref(false)
 const errorMessage = ref('')
+const googleButton = ref(null)
+const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID
+
+function saveLogin(data) {
+  if (data?.token) localStorage.setItem('token', data.token)
+  const user = data?.user || data
+  if (user?.username) localStorage.setItem('user', JSON.stringify({ username: user.username, roles: user.roles || [] }))
+  const requested = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
+  const destination = requested.startsWith('/') && !requested.startsWith('//') ? requested : '/'
+  router.replace(destination)
+}
+
+async function handleGoogleCredential(response) {
+  errorMessage.value = ''
+  loading.value = true
+  try {
+    const { data } = await authApi.googleLogin(response.credential)
+    saveLogin(data)
+  } catch (error) {
+    errorMessage.value = error.response?.data?.message || 'Google sign in failed. Please try again.'
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(() => {
+  if (!googleClientId) return
+  const renderGoogleButton = () => {
+    if (!window.google?.accounts?.id || !googleButton.value) return
+    window.google.accounts.id.initialize({ client_id: googleClientId, callback: handleGoogleCredential })
+    window.google.accounts.id.renderButton(googleButton.value, {
+      type: 'standard', theme: 'outline', size: 'large', text: 'signin_with',
+      shape: 'rectangular', width: Math.min(360, googleButton.value.clientWidth || 360),
+    })
+  }
+  if (window.google?.accounts?.id) {
+    renderGoogleButton()
+    return
+  }
+  const script = document.createElement('script')
+  script.src = 'https://accounts.google.com/gsi/client'
+  script.async = true
+  script.defer = true
+  script.onload = renderGoogleButton
+  script.onerror = () => { errorMessage.value = 'Google sign in could not load. Please try again.' }
+  document.head.appendChild(script)
+})
 
 async function handleSubmit() {
   errorMessage.value = ''
   loading.value = true
 
   try {
-    const { data } = await authApi.login({ email: email.value, password: password.value, role: role.value })
-    const token = data?.token || data?.accessToken
-    if (token) localStorage.setItem('token', token)
-    if (data?.user) localStorage.setItem('user', JSON.stringify(data.user))
-    window.location.href = '/'
+    const { data } = await authApi.login({ username: email.value.trim(), password: password.value })
+    saveLogin(data)
   } catch (error) {
     errorMessage.value = error.response?.data?.message || 'We couldn’t sign you in. Check your details and try again.'
   } finally {
@@ -74,29 +120,19 @@ async function handleSubmit() {
         </div>
 
         <form @submit.prevent="handleSubmit">
-          <label class="field-label" for="email">Email address</label>
+          <label class="field-label" for="email">Username or email</label>
           <div class="input-wrap">
             <svg class="field-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="3" stroke="currentColor" stroke-width="1.6"/><path d="m5 7 7 5.5L19 7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <input id="email" v-model.trim="email" type="email" autocomplete="email" placeholder="you@example.com" required />
-          </div>
-
-          <label class="field-label" for="login-role">Sign in as</label>
-          <div class="input-wrap role-wrap">
-            <select id="login-role" v-model="role" required>
-              <option value="waiter">Waiter</option>
-              <option value="kitchen">Kitchen</option>
-              <option value="cashier">Cashier</option>
-              <option value="admin">Admin</option>
-            </select>
+            <input class="form-control" id="email" v-model.trim="email" type="text" autocomplete="username" placeholder="your username or email" required />
           </div>
 
           <div class="password-label-row">
             <label class="field-label" for="password">Password</label>
-            <a class="forgot-link" href="#forgot-password">Forgot password?</a>
+            <RouterLink class="forgot-link" to="/forgot-password">Forgot password?</RouterLink>
           </div>
           <div class="input-wrap">
             <svg class="field-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4.5" y="10" width="15" height="10" rx="2.5" stroke="currentColor" stroke-width="1.6"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 4v2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-            <input id="password" v-model="password" :type="showPassword ? 'text' : 'password'" autocomplete="current-password" placeholder="Enter your password" required />
+            <input class="form-control" id="password" v-model="password" :type="showPassword ? 'text' : 'password'" autocomplete="current-password" placeholder="Enter your password" required />
             <button class="visibility-button" type="button" :aria-label="showPassword ? 'Hide password' : 'Show password'" @click="showPassword = !showPassword">
               <svg v-if="!showPassword" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2.8 12s3.2-6 9.2-6 9.2 6 9.2 6-3.2 6-9.2 6-9.2-6-9.2-6Z" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="2.5" stroke="currentColor" stroke-width="1.6"/></svg>
               <svg v-else viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m3 3 18 18M10.6 6.2A9.5 9.5 0 0 1 12 6c6 0 9.2 6 9.2 6a15 15 0 0 1-2.8 3.4M6.2 6.3C3.9 8 2.8 12 2.8 12s3.2 6 9.2 6c1.1 0 2.1-.2 3-.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
@@ -105,12 +141,15 @@ async function handleSubmit() {
 
           <label class="remember-row"><input v-model="rememberMe" type="checkbox" /><span class="custom-check"><svg viewBox="0 0 12 10" fill="none"><path d="m1.5 5 3 3 6-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Keep me signed in</span></label>
           <p v-if="errorMessage" class="error-message" role="alert">{{ errorMessage }}</p>
-          <button class="submit-button" type="submit" :disabled="loading">
+          <button class="submit-button btn btn-primary" type="submit" :disabled="loading">
             <span>{{ loading ? 'Signing you in…' : 'Sign in' }}</span>
             <svg v-if="!loading" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3.5 10h12m-5-5 5 5-5 5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
             <span v-else class="spinner" aria-hidden="true"></span>
           </button>
         </form>
+
+        <div v-if="googleClientId" class="google-signin" ref="googleButton" aria-label="Sign in with Google"></div>
+        <p v-else class="google-config-note">Google sign in is not configured.</p>
 
         <div class="signup-prompt">New guest? <a href="/register">Create an account <span aria-hidden="true">↗</span></a></div>
         <div class="form-note"><span></span> Your next meal is just a few steps away.</div>
@@ -128,6 +167,8 @@ async function handleSubmit() {
 body { margin: 0; min-width: 320px; }
 button, input { font: inherit; }
 .login-page { min-height: 100vh; display: grid; grid-template-columns: minmax(420px, 1fr) minmax(480px, 0.92fr); background: #fffefa; }
+.google-signin { display: flex; justify-content: center; min-height: 40px; margin-top: 18px; }
+.google-config-note { margin: 18px 0 0; color: #74776f; text-align: center; font-size: 12px; }
 .welcome-panel { position: relative; overflow: hidden; min-height: 100vh; padding: 38px clamp(36px, 6vw, 90px) 30px; color: #fffdf4; background: #273b2e; display: flex; flex-direction: column; }
 .welcome-grain { position: absolute; inset: 0; opacity: .12; pointer-events: none; background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.88' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.3'/%3E%3C/svg%3E"); }
 .brand { display: inline-flex; align-items: center; gap: 11px; width: fit-content; color: inherit; text-decoration: none; position: relative; z-index: 1; font-family: 'DM Sans', sans-serif; font-size: 18px; font-weight: 700; letter-spacing: -.5px; }

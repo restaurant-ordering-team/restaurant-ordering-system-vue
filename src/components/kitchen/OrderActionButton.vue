@@ -15,10 +15,10 @@ defineEmits(['update'])
   <button
     v-if="status !== 'Ready' && status !== 'Completed'"
     @click="$emit('update')"
-    class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-white text-xs font-semibold transition"
+    class="btn btn-sm d-inline-flex align-items-center justify-content-center gap-2"
     :class="status === 'Pending'
-      ? 'bg-orange-500 hover:bg-orange-600'
-      : 'bg-blue-600 hover:bg-blue-700'"
+      ? 'btn-warning'
+      : 'btn-primary'"
   >
     <ArrowRight :size="15" />
 
@@ -27,7 +27,7 @@ defineEmits(['update'])
 
   <span
     v-else
-    class="inline-flex items-center gap-2 text-green-600 text-sm font-semibold"
+    class="d-inline-flex align-items-center gap-2 text-success small fw-semibold"
   >
     <Check :size="16" />
     {{ status === 'Ready' ? 'Ready' : 'Completed' }}

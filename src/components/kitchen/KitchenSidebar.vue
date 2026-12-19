@@ -68,7 +68,11 @@ function isActive(path) {
 <template>
   <button
     @click="isOpen = !isOpen"
-    class="md:hidden fixed top-4 left-4 z-[60] bg-[#123c80] text-white p-2 rounded-lg"
+    class="btn btn-primary d-md-none position-fixed top-0 start-0 m-3 z-3 kitchen-mobile-toggle"
+    type="button"
+    :aria-label="isOpen ? 'Close kitchen navigation' : 'Open kitchen navigation'"
+    :aria-expanded="isOpen"
+    aria-controls="kitchen-navigation"
   >
     <X v-if="isOpen" :size="22" />
     <Menu v-else :size="22" />
@@ -77,12 +81,13 @@ function isActive(path) {
   <div
     v-if="isOpen"
     @click="isOpen = false"
-    class="fixed inset-0 bg-black/40 z-40 md:hidden"
+    class="kitchen-sidebar-backdrop position-fixed top-0 start-0 w-100 h-100 d-md-none"
   />
 
   <aside
-    :class="isOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'"
-    class="fixed top-0 left-0 z-50 h-screen w-64 bg-[#123c80] text-white p-5 transition-transform duration-300"
+    id="kitchen-navigation"
+    class="kitchen-sidebar position-fixed top-0 start-0 d-flex flex-column text-white p-4"
+    :class="{ 'is-open': isOpen }"
   >
     <div class="flex items-center gap-3 mb-10">
       <div class="bg-white/15 p-3 rounded-xl">
@@ -97,18 +102,14 @@ function isActive(path) {
 
     <p class="text-xs uppercase text-blue-300 font-bold mb-3">Kitchen Menu</p>
 
-    <nav class="space-y-2">
+    <nav class="nav flex-column gap-2">
       <RouterLink
         v-for="item in menuItems"
         :key="item.path"
         :to="item.path"
         @click="isOpen = false"
-        class="flex items-center gap-3 px-4 py-3 rounded-lg text-sm transition"
-        :class="
-          isActive(item.path)
-            ? 'bg-white/20 text-white font-bold'
-            : 'text-blue-100 hover:bg-white/10'
-        "
+        class="nav-link d-flex align-items-center gap-3 px-3 py-3 rounded-3"
+        :class="{ active: isActive(item.path) }"
       >
         <component :is="item.icon" :size="19" />
         <span>{{ item.title }}</span>
@@ -131,3 +132,17 @@ function isActive(path) {
     </div>
   </aside>
 </template>
+
+<style scoped>
+.kitchen-sidebar { z-index: 1040; width: 16rem; height: 100vh; overflow-y: auto; background: #123c80; transition: transform .25s ease; }
+.kitchen-sidebar .nav-link { color: #d8e7ff; font-size: .92rem; transition: background .15s ease; }
+.kitchen-sidebar .nav-link:hover { color: #fff; background: #ffffff16; }
+.kitchen-sidebar .nav-link.active { color: #fff; background: #ffffff26; font-weight: 700; }
+.kitchen-mobile-toggle { z-index: 1050; background-color: #123c80; border-color: #123c80; }
+.kitchen-sidebar-backdrop { z-index: 1030; background: #14203380; }
+@media (max-width: 767.98px) {
+  .kitchen-sidebar { transform: translateX(-100%); }
+  .kitchen-sidebar.is-open { transform: translateX(0); }
+}
+@media (min-width: 768px) { .kitchen-sidebar { transform: translateX(0); } }
+</style>

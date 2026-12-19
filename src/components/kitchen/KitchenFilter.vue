@@ -5,12 +5,12 @@ const model = defineModel({ default: 'All' })
 </script>
 
 <template>
-  <div class="flex items-center gap-2">
-    <SlidersHorizontal :size="18" class="text-slate-500" />
+  <div class="d-flex align-items-center gap-2">
+    <SlidersHorizontal :size="18" class="text-secondary" />
 
     <select
       v-model="model"
-      class="border rounded-lg px-3 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-blue-500"
+      class="form-select"
     >
       <option value="All">All Tables</option>
       <option value="T01">Table T01</option>

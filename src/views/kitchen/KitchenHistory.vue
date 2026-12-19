@@ -18,20 +18,20 @@ const historyOrders = computed(() =>
 </script>
 
 <template>
-  <div class="space-y-5">
-    <div class="flex items-center gap-3">
-      <div class="bg-slate-200 p-3 rounded-xl">
+  <div class="d-grid gap-4">
+    <div class="d-flex align-items-center gap-3">
+      <div class="bg-secondary-subtle text-secondary p-3 rounded-3">
         <History :size="25" />
       </div>
 
       <div>
-        <h1 class="text-2xl font-bold">Order History</h1>
-        <p class="text-sm text-slate-500">List of completed orders</p>
+        <h1 class="h2 fw-bold mb-1">Order History</h1>
+        <p class="small text-secondary mb-0">List of completed orders</p>
       </div>
     </div>
 
-    <div class="bg-white p-4 rounded-xl shadow-sm">
-      <div class="relative max-w-sm">
+    <div class="card border-0 shadow-sm"><div class="card-body p-3 p-md-4">
+      <div class="position-relative kitchen-history-search">
         <Search
           :size="18"
           class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
@@ -40,37 +40,39 @@ const historyOrders = computed(() =>
         <input
           v-model="search"
           placeholder="Search Order ID or Table..."
-          class="w-full border rounded-lg py-2.5 pl-10 pr-4 text-sm outline-none focus:ring-2 focus:ring-blue-500"
+          class="form-control kitchen-history-input"
         />
       </div>
-    </div>
+    </div></div>
 
-    <div class="bg-white rounded-xl shadow-sm overflow-x-auto">
-      <table class="w-full text-left whitespace-nowrap">
-        <thead class="bg-slate-50 text-slate-600 text-sm">
+    <div class="card border-0 shadow-sm overflow-hidden">
+      <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0 text-nowrap">
+        <thead class="table-light small">
           <tr>
-            <th class="px-5 py-4">Order ID</th>
-            <th class="px-5 py-4">Table</th>
-            <th class="px-5 py-4">Items Count</th>
-            <th class="px-5 py-4">Time</th>
-            <th class="px-5 py-4">Status</th>
+            <th class="px-3 px-md-4 py-3">Order ID</th>
+            <th class="px-3 px-md-4 py-3">Table</th>
+            <th class="px-3 px-md-4 py-3">Items Count</th>
+            <th class="px-3 px-md-4 py-3">Time</th>
+            <th class="px-3 px-md-4 py-3">Status</th>
           </tr>
         </thead>
 
-        <tbody class="divide-y">
+        <tbody>
           <tr v-for="order in historyOrders" :key="order.id">
-            <td class="px-5 py-4 font-semibold">{{ order.id }}</td>
-            <td class="px-5 py-4">{{ order.table }}</td>
-            <td class="px-5 py-4">
+            <td class="px-3 px-md-4 fw-semibold">{{ order.id }}</td>
+            <td class="px-3 px-md-4">{{ order.table }}</td>
+            <td class="px-3 px-md-4">
               {{ order.items.reduce((sum, item) => sum + item.quantity, 0) }}
             </td>
-            <td class="px-5 py-4">{{ order.time }}</td>
-            <td class="px-5 py-4">
+            <td class="px-3 px-md-4">{{ order.time }}</td>
+            <td class="px-3 px-md-4">
               <OrderStatusBadge :status="order.status" />
             </td>
           </tr>
         </tbody>
       </table>
+      </div>
 
       <KitchenEmptyState
         v-if="historyOrders.length === 0"
@@ -79,3 +81,8 @@ const historyOrders = computed(() =>
     </div>
   </div>
 </template>
+
+<style scoped>
+.kitchen-history-search { max-width: 24rem; }
+.kitchen-history-input { padding-left: 2.5rem; }
+</style>

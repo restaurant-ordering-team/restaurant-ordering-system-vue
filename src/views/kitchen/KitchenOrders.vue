@@ -52,45 +52,46 @@ function handleUpdate(order) {
 </script>
 
 <template>
-  <div class="space-y-5">
-    <div class="flex items-center gap-3">
-      <div class="bg-blue-100 text-blue-700 p-3 rounded-xl">
+  <div class="d-grid gap-4">
+    <div class="d-flex align-items-center gap-3">
+      <div class="bg-primary-subtle text-primary p-3 rounded-3">
         <ClipboardList :size="25" />
       </div>
 
       <div>
-        <h1 class="text-2xl font-bold">All Orders</h1>
-        <p class="text-sm text-slate-500">Manage food orders in the kitchen</p>
+        <h1 class="h2 fw-bold mb-1">All Orders</h1>
+        <p class="small text-secondary mb-0">Manage food orders in the kitchen</p>
       </div>
     </div>
 
-    <div class="bg-white rounded-xl p-4 shadow-sm space-y-4">
+    <div class="card border-0 shadow-sm"><div class="card-body p-3 p-md-4 d-grid gap-3">
       <KitchenStatusTabs v-model="activeTab" :tabs="tabs" />
 
-      <div class="flex flex-col md:flex-row gap-3 md:items-center">
+      <div class="d-flex flex-column flex-md-row gap-3 align-items-md-center">
         <KitchenSearch v-model="search" />
         <KitchenFilter v-model="selectedTable" />
       </div>
 
-      <p class="text-xs text-slate-500">
+      <p class="small text-secondary mb-0">
         Found {{ filteredOrders.length }} orders
       </p>
-    </div>
+    </div></div>
 
     <div
       v-if="filteredOrders.length"
-      class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"
+      class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3"
     >
       <OrderCard
         v-for="order in filteredOrders"
         :key="order.id"
         :order="order"
+        class="col"
         @update="handleUpdate"
         @view="selectedOrder = $event"
       />
     </div>
 
-    <div v-else class="bg-white rounded-xl">
+    <div v-else class="card border-0 shadow-sm">
       <KitchenEmptyState />
     </div>
 

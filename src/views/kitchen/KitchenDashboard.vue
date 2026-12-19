@@ -25,63 +25,64 @@ function handleUpdate(order) {
 </script>
 
 <template>
-  <div class="space-y-6">
+  <div class="d-grid gap-4">
     <div
-      class="flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+      class="d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-3"
     >
       <div>
-        <h1 class="text-2xl font-bold text-slate-800">Dashboard</h1>
-        <p class="text-sm text-slate-500 mt-1">
+        <h1 class="h2 fw-bold text-body-emphasis mb-1">Dashboard</h1>
+        <p class="small text-secondary mb-0">
           Welcome to the Kitchen Management System
         </p>
       </div>
 
-      <div class="text-sm text-slate-500">
+      <div class="small text-secondary">
         Today: {{ new Date().toLocaleDateString() }}
       </div>
     </div>
 
     <KitchenStats :counts="counts" />
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
-      <div class="lg:col-span-2 space-y-4">
-        <div class="flex justify-between items-center">
-          <h2 class="text-lg font-bold">Recent Orders</h2>
+    <div class="row g-4">
+      <div class="col-12 col-xxl-8 d-grid gap-3">
+        <div class="d-flex justify-content-between align-items-center">
+          <h2 class="h5 fw-bold mb-0">Recent Orders</h2>
 
           <RouterLink
             to="/kitchen/orders"
-            class="text-sm text-blue-600 font-semibold flex items-center gap-1"
+            class="btn btn-link btn-sm text-decoration-none d-flex align-items-center gap-1"
           >
             View All
             <ArrowRight :size="16" />
           </RouterLink>
         </div>
 
-        <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+        <div class="row row-cols-1 row-cols-xl-2 g-3">
           <OrderCard
             v-for="order in latestOrders"
             :key="order.id"
             :order="order"
+            class="col"
             @update="handleUpdate"
             @view="selectedOrder = $event"
           />
         </div>
       </div>
 
-      <div class="space-y-4">
-        <h2 class="text-lg font-bold">Kitchen Status</h2>
+      <div class="col-12 col-xxl-4 d-grid gap-3 align-content-start">
+        <h2 class="h5 fw-bold mb-0">Kitchen Status</h2>
 
-        <div class="bg-white rounded-xl shadow-sm p-5 space-y-5">
+        <div class="card border-0 shadow-sm"><div class="card-body p-4 d-grid gap-4">
           <div>
-            <div class="flex justify-between text-sm mb-2">
-              <span class="text-slate-600">Pending</span>
-              <span class="font-bold text-orange-600">
+            <div class="d-flex justify-content-between small mb-2">
+              <span class="text-secondary">Pending</span>
+              <span class="fw-bold text-warning-emphasis">
                 {{ counts.pending }}
               </span>
             </div>
-            <div class="h-2 bg-slate-100 rounded-full overflow-hidden">
+            <div class="progress" role="progressbar" :aria-valuenow="counts.pending" :aria-valuemax="counts.all" :aria-label="`${counts.pending} pending orders`">
               <div
-                class="h-full bg-orange-500 rounded-full"
+                class="progress-bar bg-warning"
                 :style="{
                   width: `${counts.all ? (counts.pending / counts.all) * 100 : 0}%`,
                 }"
@@ -90,15 +91,15 @@ function handleUpdate(order) {
           </div>
 
           <div>
-            <div class="flex justify-between text-sm mb-2">
-              <span class="text-slate-600">Preparing</span>
-              <span class="font-bold text-blue-600">
+            <div class="d-flex justify-content-between small mb-2">
+              <span class="text-secondary">Preparing</span>
+              <span class="fw-bold text-primary">
                 {{ counts.preparing }}
               </span>
             </div>
-            <div class="h-2 bg-slate-100 rounded-full overflow-hidden">
+            <div class="progress" role="progressbar" :aria-valuenow="counts.preparing" :aria-valuemax="counts.all" :aria-label="`${counts.preparing} preparing orders`">
               <div
-                class="h-full bg-blue-500 rounded-full"
+                class="progress-bar"
                 :style="{
                   width: `${counts.all ? (counts.preparing / counts.all) * 100 : 0}%`,
                 }"
@@ -107,15 +108,15 @@ function handleUpdate(order) {
           </div>
 
           <div>
-            <div class="flex justify-between text-sm mb-2">
-              <span class="text-slate-600">Ready</span>
-              <span class="font-bold text-green-600">
+            <div class="d-flex justify-content-between small mb-2">
+              <span class="text-secondary">Ready</span>
+              <span class="fw-bold text-success">
                 {{ counts.ready }}
               </span>
             </div>
-            <div class="h-2 bg-slate-100 rounded-full overflow-hidden">
+            <div class="progress" role="progressbar" :aria-valuenow="counts.ready" :aria-valuemax="counts.all" :aria-label="`${counts.ready} ready orders`">
               <div
-                class="h-full bg-green-500 rounded-full"
+                class="progress-bar bg-success"
                 :style="{
                   width: `${counts.all ? (counts.ready / counts.all) * 100 : 0}%`,
                 }"
@@ -123,17 +124,19 @@ function handleUpdate(order) {
             </div>
           </div>
         </div>
+        </div>
 
-        <div class="bg-blue-700 rounded-xl p-5 text-white">
-          <div class="flex items-center gap-2 mb-3">
+        <div class="card border-0 bg-primary text-white shadow-sm"><div class="card-body p-4">
+          <div class="d-flex align-items-center gap-2 mb-3">
             <Clock :size="20" />
-            <h3 class="font-bold">Kitchen Workload</h3>
+            <h3 class="h6 fw-bold mb-0">Kitchen Workload</h3>
           </div>
 
-          <p class="text-3xl font-bold">
+          <p class="display-5 fw-bold mb-0">
             {{ counts.pending + counts.preparing }}
           </p>
-          <p class="text-sm text-blue-100 mt-1">Orders in progress</p>
+          <p class="small text-white-50 mt-1 mb-0">Orders in progress</p>
+        </div>
         </div>
       </div>
     </div>

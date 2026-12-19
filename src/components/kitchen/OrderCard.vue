@@ -15,31 +15,32 @@ defineEmits(['update', 'view'])
 </script>
 
 <template>
-  <div class="bg-white rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition p-5">
+  <article class="card h-100 border-0 shadow-sm kitchen-order-card">
+    <div class="card-body p-3 p-md-4">
 
-    <div class="flex justify-between items-center mb-4">
+    <div class="d-flex justify-content-between align-items-start gap-3 mb-3">
       <div>
-        <p class="text-xs text-slate-400">Order ID</p>
-        <h3 class="font-bold text-blue-700">{{ order.id }}</h3>
+        <p class="small text-secondary mb-1">Order ID</p>
+        <h3 class="h5 fw-bold text-primary mb-0">{{ order.id }}</h3>
       </div>
 
       <OrderStatusBadge :status="order.status" />
     </div>
 
-    <div class="flex justify-between items-center py-3 border-y border-slate-100">
-      <div class="flex items-center gap-2 text-sm">
+    <div class="d-flex justify-content-between align-items-center gap-2 py-3 border-top border-bottom">
+      <div class="d-flex align-items-center gap-2 small">
         <Hash :size="17" class="text-slate-400" />
-        <span class="font-bold">{{ order.table }}</span>
+        <span class="fw-bold">{{ order.table }}</span>
       </div>
 
-      <div class="flex items-center gap-2 text-xs text-slate-500">
+      <div class="d-flex align-items-center gap-2 small text-secondary">
         <Clock :size="15" />
         {{ order.time }}
       </div>
     </div>
 
     <div class="py-3">
-      <p class="text-xs font-bold text-slate-500 mb-2">
+      <p class="small fw-bold text-secondary mb-2">
         Menu Items
       </p>
 
@@ -50,10 +51,10 @@ defineEmits(['update', 'view'])
       />
     </div>
 
-    <div class="flex justify-between items-center gap-2 pt-3 border-t border-slate-100">
+    <div class="d-flex justify-content-between align-items-center gap-2 pt-3 border-top mt-auto">
       <button
         @click="$emit('view', order)"
-        class="flex items-center gap-1 text-sm text-blue-600 font-semibold"
+        class="btn btn-link btn-sm text-decoration-none p-0 d-flex align-items-center gap-1 fw-semibold"
       >
         <Eye :size="16" />
         Details
@@ -64,5 +65,11 @@ defineEmits(['update', 'view'])
         @update="$emit('update', order)"
       />
     </div>
-  </div>
+    </div>
+  </article>
 </template>
+
+<style scoped>
+.kitchen-order-card { border-radius: .9rem; transition: transform .16s ease, box-shadow .16s ease; }
+.kitchen-order-card:hover { transform: translateY(-2px); box-shadow: 0 .65rem 1.4rem rgba(21, 43, 73, .1) !important; }
+</style>

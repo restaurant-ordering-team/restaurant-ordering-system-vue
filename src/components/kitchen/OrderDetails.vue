@@ -16,52 +16,56 @@ defineEmits(['close'])
 <template>
   <div
     v-if="order"
-    class="fixed inset-0 z-[80] bg-black/40 flex items-center justify-center p-4"
+    class="kitchen-modal-backdrop position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center p-3"
     @click.self="$emit('close')"
   >
-    <div class="bg-white w-full max-w-lg rounded-2xl shadow-xl overflow-hidden">
+    <div class="card kitchen-order-modal shadow-lg border-0 overflow-hidden">
 
-      <div class="flex justify-between items-center p-5 border-b">
+      <div class="d-flex justify-content-between align-items-center p-3 p-md-4 border-bottom">
         <div>
-          <h2 class="font-bold text-lg">Order Details</h2>
-          <p class="text-sm text-slate-500">{{ order.id }}</p>
+          <h2 class="h5 fw-bold mb-1">Order Details</h2>
+          <p class="small text-secondary mb-0">{{ order.id }}</p>
         </div>
 
-        <button @click="$emit('close')" class="p-2 hover:bg-slate-100 rounded-lg">
+        <button @click="$emit('close')" class="btn btn-light p-2" aria-label="Close order details">
           <X :size="20" />
         </button>
       </div>
 
-      <div class="p-5 space-y-5">
+      <div class="card-body p-3 p-md-4 d-grid gap-4">
 
-        <div class="flex justify-between">
-          <span class="text-sm text-slate-500">Status</span>
+        <div class="d-flex justify-content-between align-items-center">
+          <span class="small text-secondary">Status</span>
           <OrderStatusBadge :status="order.status" />
         </div>
 
-        <div class="grid grid-cols-2 gap-4">
-          <div class="bg-slate-50 p-3 rounded-lg">
-            <div class="flex items-center gap-2 text-slate-500 text-xs mb-2">
+        <div class="row g-3">
+          <div class="col-6">
+          <div class="bg-body-tertiary p-3 rounded-3 h-100">
+            <div class="d-flex align-items-center gap-2 text-secondary small mb-2">
               <Hash :size="15" /> Table Number
             </div>
-            <p class="font-bold">{{ order.table }}</p>
+            <p class="fw-bold mb-0">{{ order.table }}</p>
+          </div>
           </div>
 
-          <div class="bg-slate-50 p-3 rounded-lg">
-            <div class="flex items-center gap-2 text-slate-500 text-xs mb-2">
+          <div class="col-6">
+          <div class="bg-body-tertiary p-3 rounded-3 h-100">
+            <div class="d-flex align-items-center gap-2 text-secondary small mb-2">
               <Clock :size="15" /> Time
             </div>
-            <p class="font-bold">{{ order.time }}</p>
+            <p class="fw-bold mb-0">{{ order.time }}</p>
+          </div>
           </div>
         </div>
 
         <div>
-          <div class="flex items-center gap-2 mb-3">
+          <div class="d-flex align-items-center gap-2 mb-3">
             <User :size="17" class="text-slate-500" />
             <span class="font-semibold">{{ order.customer }}</span>
           </div>
 
-          <h3 class="font-bold mb-2">Menu Items</h3>
+          <h3 class="h6 fw-bold mb-2">Menu Items</h3>
 
           <OrderItem
             v-for="(item, index) in order.items"
@@ -72,10 +76,10 @@ defineEmits(['close'])
 
       </div>
 
-      <div class="p-5 border-t">
+      <div class="p-3 p-md-4 border-top">
         <button
           @click="$emit('close')"
-          class="w-full py-3 rounded-lg bg-blue-700 text-white font-semibold"
+          class="btn btn-primary w-100 py-2"
         >
           Close
         </button>
@@ -84,3 +88,8 @@ defineEmits(['close'])
     </div>
   </div>
 </template>
+
+<style scoped>
+.kitchen-modal-backdrop { z-index: 1080; background: rgba(15, 23, 42, .55); }
+.kitchen-order-modal { width: min(100%, 34rem); max-height: min(90vh, 52rem); overflow-y: auto; border-radius: 1rem; }
+</style>
