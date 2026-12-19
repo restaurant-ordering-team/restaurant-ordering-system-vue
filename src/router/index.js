@@ -19,6 +19,15 @@ import KitchenReady from "../views/kitchen/KitchenReady.vue";
 import KitchenHistory from "../views/kitchen/KitchenHistory.vue";
 import KitchenSettings from "../views/kitchen/KitchenSettings.vue";
 import AdminDashboardView from "../views/admin/DashboardView.vue";
+import ManageMenuView from "../views/admin/ManageMenuView.vue";
+import ManageUsersView from "../views/admin/ManageUsersView.vue";
+import ManageTablesView from "../views/admin/ManageTablesView.vue";
+import ManageOrdersView from "../views/admin/ManageOrdersView.vue";
+import ViewReportsView from "../views/admin/ViewReportsView.vue";
+import AnalyticsView from "../views/admin/AnalyticsView.vue";
+import ExportDataView from "../views/admin/ExportDataView.vue";
+import SystemSettingsView from "../views/admin/SystemSettingsView.vue";
+import BackupDataView from "../views/admin/BackupDataView.vue";
 
 const router = createRouter({
   history: createWebHistory(),
@@ -89,6 +98,19 @@ const router = createRouter({
       name: "admin-dashboard",
       component: AdminDashboardView,
     },
+    {
+      path: "/admin/menu",
+      name: "admin-menu",
+      component: ManageMenuView,
+    },
+    { path: "/admin/users", name: "admin-users", component: ManageUsersView },
+    { path: "/admin/tables", name: "admin-tables", component: ManageTablesView },
+    { path: "/admin/orders", name: "admin-orders", component: ManageOrdersView },
+    { path: "/admin/reports", name: "admin-reports", component: ViewReportsView },
+    { path: "/admin/analytics", name: "admin-analytics", component: AnalyticsView },
+    { path: "/admin/export", name: "admin-export", component: ExportDataView },
+    { path: "/admin/settings", name: "admin-settings", component: SystemSettingsView },
+    { path: "/admin/backup", name: "admin-backup", component: BackupDataView },
     {
       path: "/kitchen",
       component: KitchenLayout,
