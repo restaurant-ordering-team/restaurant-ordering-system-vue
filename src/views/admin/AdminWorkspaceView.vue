@@ -5,10 +5,12 @@ import { menuItemApi } from '../../api/menuItemApi'
 import { menuImageApi } from '../../api/menuImageApi'
 import { categoryApi } from '../../api/categoryApi'
 import { userApi } from '../../api/userApi'
+import { useCurrentUser } from '../../composables/useCurrentUser'
 import { menuItems, categories, menuLoading, menuError, menuSource, loadMenu } from '../../stores/menu'
 
 const props = defineProps({ page: { type: String, required: true } })
 const route = useRoute()
+const { name: currentUserName, role: currentUserRole, initials: currentUserInitials, loadCurrentUser } = useCurrentUser()
 const navigation = [
   ['Dashboard', '/admin/dashboard', '▦'], ['Manage Users', '/admin/users', '♙'], ['Manage Menu', '/admin/menu', '☷'],
   ['Manage Tables', '/admin/tables', '▤'], ['Manage Orders', '/admin/orders', '▣'], ['View Contacts', '/admin/contacts', '✉'], ['View Reports', '/admin/reports', '▥'],
@@ -88,6 +90,7 @@ const categoryName = ref('')
 const categorySaving = ref(false)
 const continueToMenuAfterCategory = ref(false)
 onMounted(() => {
+  loadCurrentUser()
   if (props.page === 'menu') loadMenu()
   if (props.page === 'users') loadUsers()
 })
@@ -389,7 +392,7 @@ function saveSettings() { localStorage.setItem('restoadmin-settings', JSON.strin
       <button class="workspace-logout" @click="logout">↪　Logout</button>
     </aside>
     <section class="workspace-main d-flex flex-column flex-grow-1">
-      <header class="workspace-header"><label class="workspace-search">⌕ <input v-model="search" placeholder="Search orders, tables, items..." /><kbd>⌘K</kbd></label><span class="workspace-role">Super Administrator</span><div class="workspace-user"><span class="avatar">EV</span><span><b>Elena Vance</b><small>General Manager</small></span></div></header>
+      <header class="workspace-header"><label class="workspace-search">⌕ <input v-model="search" placeholder="Search orders, tables, items..." /><kbd>⌘K</kbd></label><span class="workspace-role">{{ currentUserRole }}</span><div class="workspace-user"><span class="avatar">{{ currentUserInitials }}</span><span><b>{{ currentUserName }}</b><small>{{ currentUserRole }}</small></span></div></header>
       <main class="workspace-content container-fluid flex-grow-1 overflow-auto">
         <p class="workspace-eyebrow"><i></i> LIVE OPERATIONS · FLOOR ACTIVE</p><div class="workspace-title"><div><h1>{{ title }}</h1><p>{{ description }}</p></div><span class="date-label">Grand Central Bistro</span></div>
 

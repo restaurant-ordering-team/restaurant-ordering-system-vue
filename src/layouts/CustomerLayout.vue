@@ -1,10 +1,18 @@
 <script setup>
-import { RouterLink, RouterView, useRoute } from 'vue-router'
+import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { useCartStore } from '../stores/cart'
 
 const route = useRoute()
+const router = useRouter()
 const cart = useCartStore()
 const currentYear = new Date().getFullYear()
+function openSignIn() {
+  if (localStorage.getItem('token')) {
+    localStorage.removeItem('token')
+    localStorage.removeItem('user')
+  }
+  router.push('/login')
+}
 </script>
 
 <template>
@@ -20,7 +28,7 @@ const currentYear = new Date().getFullYear()
         </nav>
         <div class="header-actions">
           <RouterLink to="/cart" class="cart-link" aria-label="View cart"><svg viewBox="0 0 24 24" fill="none"><path d="M3 4h2l2.1 11.2a2 2 0 0 0 2 1.6h8.6a2 2 0 0 0 1.9-1.4L21 9H6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="20" r="1" fill="currentColor"/><circle cx="18" cy="20" r="1" fill="currentColor"/></svg><span>Cart</span><b>{{ cart.count }}</b></RouterLink>
-          <RouterLink to="/login" class="account-link">Sign in <span>↗</span></RouterLink>
+          <RouterLink to="/login" class="account-link" @click.prevent="openSignIn">Sign in <span>↗</span></RouterLink>
         </div>
       </div>
     </header>

@@ -14,12 +14,26 @@ const errorMessage = ref('')
 const googleButton = ref(null)
 const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID
 
+function normalizeRoles(value) {
+  const values = Array.isArray(value) ? value : value ? [value] : []
+  return values.map(role => String(typeof role === 'object' ? role.name || role.authority || role.role : role)
+    .toUpperCase().replace(/^ROLE_/, '').trim()).filter(Boolean)
+}
+
 function saveLogin(data) {
-  if (data?.token) localStorage.setItem('token', data.token)
-  const user = data?.user || data
-  const roles = Array.isArray(user?.roles) ? user.roles : []
-  if (user?.username) localStorage.setItem('user', JSON.stringify({ username: user.username, roles }))
-  const roleNames = roles.map(role => String(role).toUpperCase().replace(/^ROLE_/, ''))
+  const response = data?.data || data
+  const user = response?.user || response
+  const token = response?.token || response?.accessToken || response?.access_token
+  if (token) localStorage.setItem('token', token)
+  let roles = normalizeRoles(user?.roles || user?.authorities || user?.role || response?.roles || response?.role)
+  if (!roles.length && token) {
+    try {
+      const claims = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))
+      roles = normalizeRoles(claims.role || claims.roles || claims.authorities)
+    } catch { /* Login still succeeds; route guard can use profile fallback. */ }
+  }
+  if (user?.username || user?.email) localStorage.setItem('user', JSON.stringify({ ...user, username: user.username || user.email, roles }))
+  const roleNames = roles
   const home = roleNames.includes('ADMIN') ? '/admin/dashboard' : roleNames.includes('KITCHEN_STAFF') ? '/kitchen' : '/'
   const requested = typeof route.query.redirect === 'string' ? route.query.redirect : ''
   const safeRequested = requested.startsWith('/') && !requested.startsWith('//')
@@ -206,8 +220,8 @@ button, input { font: inherit; }
 .art-caption { position: absolute; bottom: -27px; width: 100%; text-align: center; color: #c1b9a3; font-size: 8px; letter-spacing: 2.6px; }
 .welcome-footer { position: relative; z-index: 1; margin-top: auto; display: flex; gap: 12px; align-items: center; color: #63768c; font-size: 8px; letter-spacing: 1.3px; white-space: nowrap; }
 .welcome-footer b { color: #3377bd; font-size: 12px; }
-.form-panel { position: relative; display: flex; flex-direction: column; justify-content: center; padding: 64px clamp(40px, 8vw, 126px) 82px; background: #fffefa; }
-.form-content { width: 100%; max-width: 400px; margin: 0 auto; }
+.form-panel { position: relative; z-index: 1; display: flex; flex-direction: column; justify-content: center; padding: 64px clamp(40px, 8vw, 126px) 82px; background: #fffefa; }
+.form-content { position: relative; z-index: 1; width: 100%; max-width: 400px; margin: 0 auto; }
 .form-heading { margin-bottom: 38px; }
 .form-kicker { color: #3677bd; }
 .form-heading h2 { margin: 13px 0 8px; color: #1e3048; font: 700 clamp(32px, 3vw, 39px)/1.2 'DM Sans', sans-serif; letter-spacing: -.8px; }

@@ -4,9 +4,11 @@ import { orderApi } from '../../api/orderApi'
 import { menuItemApi } from '../../api/menuItemApi'
 import { categoryApi } from '../../api/categoryApi'
 import { authApi } from '../../api/authApi'
+import { useCurrentUser } from '../../composables/useCurrentUser'
 import { useRoute } from 'vue-router'
 
 const route = useRoute()
+const { name: currentUserName, role: currentUserRole, initials: currentUserInitials, loadCurrentUser } = useCurrentUser()
 
 const period = ref('Today')
 const searchQuery = ref('')
@@ -293,7 +295,7 @@ async function loadDashboard() {
   if (!failedRequest) dashboardError.value = ''
   dashboardLoading.value = false
 }
-onMounted(loadDashboard)
+onMounted(() => { loadDashboard(); loadCurrentUser() })
 watch(period, () => { currentPage.value = 1 })
 
 function toggleNotifications() {
@@ -332,7 +334,7 @@ function handleLogout() {
       <header class="dashboard-topbar">
         <div class="mobile-brand">RestoAdmin</div>
         <label class="dashboard-search"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3" stroke="currentColor" stroke-width="1.7"/><path d="m16 16 4.3 4.3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><input v-model="searchQuery" type="search" placeholder="Search orders, tables, items..." /><kbd>⌘K</kbd></label>
-        <span class="role-pill">Super Administrator</span>
+        <span class="role-pill">{{ currentUserRole }}</span>
         <span v-if="isOffline" class="offline-pill" :title="dashboardError">Demo data</span>
         <div class="header-popovers">
           <div class="popover-anchor">
@@ -348,10 +350,10 @@ function handleLogout() {
           </div>
           <div class="popover-anchor">
             <button class="profile-trigger" type="button" :aria-expanded="profileOpen" @click.stop="toggleProfile">
-              <span class="avatar">EV</span><span class="profile-name"><b>Elena Vance</b><small>General Manager</small></span><span class="profile-chevron">v</span>
+              <span class="avatar">{{ currentUserInitials }}</span><span class="profile-name"><b>{{ currentUserName }}</b><small>{{ currentUserRole }}</small></span><span class="profile-chevron">v</span>
             </button>
             <section v-if="profileOpen" class="header-dropdown profile-dropdown" aria-label="Profile menu" @click.stop>
-              <div class="dropdown-user"><span class="avatar">EV</span><span><b>Elena Vance</b><small>General Manager</small></span></div>
+              <div class="dropdown-user"><span class="avatar">{{ currentUserInitials }}</span><span><b>{{ currentUserName }}</b><small>{{ currentUserRole }}</small></span></div>
               <RouterLink to="/admin/dashboard">Dashboard</RouterLink>
               <button class="dropdown-logout" type="button" @click="handleLogout"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3m9-9h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1h-8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>Sign out</button>
             </section>

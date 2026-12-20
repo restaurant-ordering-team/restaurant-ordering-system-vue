@@ -164,8 +164,21 @@ const router = createRouter({
 function storedRoles() {
   try {
     const user = JSON.parse(localStorage.getItem('user') || 'null')
-    return (Array.isArray(user?.roles) ? user.roles : [])
-      .map(role => String(role).toUpperCase().replace(/^ROLE_/, ''))
+    const values = user?.roles || user?.authorities || user?.role || []
+    const roles = (Array.isArray(values) ? values : [values])
+      .map(role => String(typeof role === 'object' ? role.name || role.authority || role.role : role).toUpperCase().replace(/^ROLE_/, '').trim())
+      .filter(Boolean)
+    if (roles.length) return roles
+  } catch {
+    // Try the signed token claims if cached profile data is missing or invalid.
+  }
+  try {
+    const token = localStorage.getItem('token')
+    const claims = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))
+    const values = claims.role || claims.roles || claims.authorities || []
+    return (Array.isArray(values) ? values : [values])
+      .map(role => String(typeof role === 'object' ? role.name || role.authority || role.role : role).toUpperCase().replace(/^ROLE_/, '').trim())
+      .filter(Boolean)
   } catch {
     return []
   }
