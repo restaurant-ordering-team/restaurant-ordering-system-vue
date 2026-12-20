@@ -66,7 +66,7 @@ export async function loadMenu() {
     menuError.value = ''
     saveCache()
   } catch (error) {
-    if (!menuItems.value.length) menuError.value = error.response?.data?.message || 'We couldn’t load the menu. Please try again.'
+    menuError.value = error.response?.data?.message || 'We couldn’t load the menu. Please try again.'
   } finally { menuLoading.value = false }
 }
 

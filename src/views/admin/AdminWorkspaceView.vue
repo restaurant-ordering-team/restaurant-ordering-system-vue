@@ -4,7 +4,8 @@ import { useRoute } from 'vue-router'
 import { menuItemApi } from '../../api/menuItemApi'
 import { menuImageApi } from '../../api/menuImageApi'
 import { categoryApi } from '../../api/categoryApi'
-import { menuItems, categories, menuLoading, menuError, menuSource, loadMenu, saveMenuItemLocally, deleteMenuItemLocally } from '../../stores/menu'
+import { userApi } from '../../api/userApi'
+import { menuItems, categories, menuLoading, menuError, menuSource, loadMenu } from '../../stores/menu'
 
 const props = defineProps({ page: { type: String, required: true } })
 const route = useRoute()
@@ -32,23 +33,35 @@ const toast = ref('')
 const toastTimer = ref(0)
 function notify(message) { toast.value = message; window.clearTimeout(toastTimer.value); toastTimer.value = window.setTimeout(() => { toast.value = '' }, 2800) }
 function saveErrorMessage(error, action) {
-  if (error.response?.status === 401) return 'Please sign in again before managing the menu.'
+  if (error.response?.status === 401) return 'Please sign in again before using this admin action.'
   if (error.response?.status === 403) return 'This account does not have the ADMIN role. Accounts created from Register are customer accounts; sign in with an administrator account or ask an existing admin to change your role.'
   return error.response?.data?.message || `Could not ${action}. Check the connection and try again.`
 }
-const users = ref([
-  { id: 1, name: 'Elena Vance', email: 'elena@grandcentral.test', role: 'Admin', shift: 'General Manager', active: true },
-  { id: 2, name: 'Marcus Sterling', email: 'marcus@grandcentral.test', role: 'Manager', shift: 'Evening', active: true },
-  { id: 3, name: 'Nina Patel', email: 'nina@grandcentral.test', role: 'Cashier', shift: 'Morning', active: true },
-  { id: 4, name: 'Liam O’Connor', email: 'liam@grandcentral.test', role: 'Waiter', shift: 'Evening', active: true },
-  { id: 5, name: 'Sophia Chen', email: 'sophia@grandcentral.test', role: 'Chef', shift: 'Morning', active: false },
-  { id: 6, name: 'David Miller', email: 'david@grandcentral.test', role: 'Waiter', shift: 'Afternoon', active: true },
-])
+const users = ref([])
+const usersLoading = ref(false)
+const usersError = ref('')
 const userRole = ref('All roles')
-const userRoles = ['All roles', 'Admin', 'Manager', 'Cashier', 'Waiter', 'Chef']
-const filteredUsers = computed(() => users.value.filter((item) => (userRole.value === 'All roles' || item.role === userRole.value) && `${item.name} ${item.email} ${item.role}`.toLowerCase().includes(search.value.toLowerCase())))
+const userRoles = ['All roles', 'ADMIN', 'WAITER', 'KITCHEN_STAFF', 'CASHIER', 'PUBLIC_USER']
+const roleLabels = { ADMIN: 'Admin', WAITER: 'Waiter', KITCHEN_STAFF: 'Kitchen staff', CASHIER: 'Cashier', PUBLIC_USER: 'Customer' }
+function userRoleLabel(role) { return roleLabels[role] || role || 'Customer' }
+const filteredUsers = computed(() => users.value.filter((item) => (userRole.value === 'All roles' || item.role === userRole.value) && `${item.name} ${item.username} ${item.email} ${userRoleLabel(item.role)}`.toLowerCase().includes(search.value.toLowerCase())))
 function userCount(role) { return role === 'All roles' ? users.value.length : users.value.filter((user) => user.role === role).length }
 function userInitials(name) { return String(name || '').split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() }
+function mapUser(user) {
+  return { ...user, name: user.displayName || user.username, role: user.role || 'PUBLIC_USER', active: user.status === 'ACTIVE' }
+}
+async function loadUsers() {
+  usersLoading.value = true
+  usersError.value = ''
+  try {
+    const { data } = await userApi.getAll()
+    users.value = (Array.isArray(data) ? data : []).map(mapUser)
+  } catch (error) {
+    usersError.value = saveErrorMessage(error, 'load users')
+  } finally {
+    usersLoading.value = false
+  }
+}
 function exportUsers() {
   downloadCsv('restaurant-team.csv', ['Name', 'Email', 'Role', 'Shift', 'Status'], filteredUsers.value.map((user) => [user.name, user.email, user.role, user.shift, user.active ? 'Active' : 'Inactive']))
   notify('Team directory export downloaded.')
@@ -74,7 +87,10 @@ const categoryDialog = ref(false)
 const categoryName = ref('')
 const categorySaving = ref(false)
 const continueToMenuAfterCategory = ref(false)
-onMounted(() => { if (props.page === 'menu') loadMenu() })
+onMounted(() => {
+  if (props.page === 'menu') loadMenu()
+  if (props.page === 'users') loadUsers()
+})
 function startMenuItem() {
   if (!categories.value.length) {
     continueToMenuAfterCategory.value = true
@@ -213,14 +229,14 @@ const staffOnShift = computed(() => users.value.filter((user) => user.active).le
 function money(amount) { return new Intl.NumberFormat('en-US', { style: 'currency', currency: settings.value.currency || 'USD' }).format(Number(amount) || 0) }
 function openAdd(kind) {
   modalKind.value = kind; editingId.value = null
-  draft.value = kind === 'users' ? { name: '', email: '', role: 'Waiter', shift: 'Evening', active: true }
+  draft.value = kind === 'users' ? { username: '', name: '', email: '', role: 'WAITER', password: '' }
     : kind === 'menu' ? { name: '', categoryId: categories.value[0]?.id ?? categories.value[0]?._id ?? '', price: 0, prep: 15, description: '', available: true }
       : { seats: 4, area: 'Main Floor', status: 'Available', guest: '' }
   modal.value = true
 }
 function openEdit(kind, item) {
   modalKind.value = kind; editingId.value = item.id
-  draft.value = kind === 'menu' ? { ...item, categoryId: item.categoryId || '', available: item.available, imageFile: null } : { ...item }
+  draft.value = kind === 'menu' ? { ...item, categoryId: item.categoryId || '', available: item.available, imageFile: null } : { ...item, name: item.displayName || item.name, username: item.username, originalRole: item.role }
   modal.value = true
 }
 function selectMenuImage(event) {
@@ -238,9 +254,27 @@ function selectMenuImage(event) {
 }
 async function saveDraft() {
   if (modalKind.value === 'users') {
-    if (!draft.value.name.trim() || !draft.value.email.trim()) return notify('Enter a name and email address.')
-    if (editingId.value) users.value = users.value.map((item) => item.id === editingId.value ? { ...draft.value } : item)
-    else users.value.unshift({ ...draft.value, id: Date.now() })
+    if (!draft.value.username?.trim() || !draft.value.name?.trim() || !draft.value.email?.trim()) return notify('Enter a username, display name, and email address.')
+    if (!editingId.value && (draft.value.password || '').length < 8) return notify('Enter a password with at least 8 characters.')
+    menuSaving.value = true
+    try {
+      const payload = { username: draft.value.username.trim(), email: draft.value.email.trim(), displayName: draft.value.name.trim(), ...(draft.value.password ? { password: draft.value.password } : {}) }
+      if (editingId.value) {
+        await userApi.update(editingId.value, payload)
+        if (draft.value.role !== draft.value.originalRole) await userApi.updateRole(editingId.value, draft.value.role)
+      } else {
+        await userApi.create({ ...payload, password: draft.value.password, role: draft.value.role })
+      }
+      await loadUsers()
+      modal.value = false
+      notify(editingId.value ? 'User updated.' : 'User created.')
+    } catch (error) {
+      usersError.value = saveErrorMessage(error, 'save user')
+      notify(usersError.value)
+    } finally {
+      menuSaving.value = false
+    }
+    return
   } else if (modalKind.value === 'menu') {
     menuActionError.value = ''
     if (!draft.value.name.trim()) return notify('Enter a dish name.')
@@ -248,15 +282,11 @@ async function saveDraft() {
     const payload = menuPayload(draft.value)
     menuSaving.value = true
     try {
-      if (menuSource.value === 'remote') {
-        if (editingId.value) {
-          await menuItemApi.update(editingId.value, payload)
-          if (draft.value.imageFile) await menuImageApi.add(editingId.value, [draft.value.imageFile])
-        } else await menuItemApi.create(payload, draft.value.imageFile ? [draft.value.imageFile] : [])
-        await loadMenu()
-      } else {
-        saveMenuItemLocally(localMenuRecord(draft.value, editingId.value))
-      }
+      if (editingId.value) {
+        await menuItemApi.update(editingId.value, payload)
+        if (draft.value.imageFile) await menuImageApi.add(editingId.value, [draft.value.imageFile])
+      } else await menuItemApi.create(payload, draft.value.imageFile ? [draft.value.imageFile] : [])
+      await loadMenu()
     } catch (error) {
       menuActionError.value = saveErrorMessage(error, 'save the menu item')
       notify(menuActionError.value)
@@ -271,13 +301,21 @@ async function saveDraft() {
 }
 async function removeItem(kind, item) {
   if (!window.confirm(`Delete ${item.name || item.number}?`)) return
-  if (kind === 'users') users.value = users.value.filter((entry) => entry.id !== item.id)
+  if (kind === 'users') {
+    try {
+      await userApi.delete(item.id)
+      await loadUsers()
+      notify('User deleted.')
+    } catch (error) {
+      usersError.value = saveErrorMessage(error, 'delete user')
+      notify(usersError.value)
+    }
+    return
+  }
   if (kind === 'menu') {
     try {
-      if (menuSource.value === 'remote') {
-        await menuItemApi.delete(item.id)
-        await loadMenu()
-      } else deleteMenuItemLocally(item.id)
+      await menuItemApi.delete(item.id)
+      await loadMenu()
     } catch (error) {
       notify(error.response?.data?.message || 'Could not delete menu item from the server. Check your connection and permissions.')
       return
@@ -286,15 +324,24 @@ async function removeItem(kind, item) {
   if (kind === 'tables') tables.value = tables.value.filter((entry) => entry.id !== item.id)
   notify('Item deleted.')
 }
+async function toggleUserAccess(user) {
+  const enabled = !user.active
+  try {
+    const { data } = user.status === 'LOCKED'
+      ? await userApi.unlock(user.id)
+      : await userApi.setEnabled(user.id, enabled)
+    Object.assign(user, mapUser(data))
+    notify(user.status === 'ACTIVE' ? `${user.name} enabled.` : user.status === 'INACTIVE' ? `${user.name} disabled.` : `${user.name} account updated.`)
+  } catch (error) {
+    usersError.value = saveErrorMessage(error, 'change account access')
+    notify(usersError.value)
+  }
+}
 async function toggleMenuAvailability(item) {
   const nextAvailable = !item.available
   try {
-    if (menuSource.value === 'remote') {
-      await menuItemApi.update(item.id, menuPayload({ ...item, available: nextAvailable }))
-      await loadMenu()
-    } else {
-      saveMenuItemLocally(localMenuRecord({ ...item, available: nextAvailable }, item.id))
-    }
+    await menuItemApi.update(item.id, menuPayload({ ...item, available: nextAvailable }))
+    await loadMenu()
     notify(`${item.name} ${nextAvailable ? 'marked available' : 'marked sold out'}.`)
   } catch (error) {
     notify(error.response?.data?.message || 'Could not update menu availability. Check your connection and permissions.')
@@ -347,8 +394,9 @@ function saveSettings() { localStorage.setItem('restoadmin-settings', JSON.strin
         <p class="workspace-eyebrow"><i></i> LIVE OPERATIONS · FLOOR ACTIVE</p><div class="workspace-title"><div><h1>{{ title }}</h1><p>{{ description }}</p></div><span class="date-label">Grand Central Bistro</span></div>
 
         <template v-if="page === 'users'">
-          <section class="workspace-kpis row row-cols-2 row-cols-xl-4 g-3 user-kpis"><article><small>TEAM MEMBERS</small><strong>{{ users.length }}</strong><span>People with restaurant access</span></article><article><small>ACTIVE ACCOUNTS</small><strong>{{ staffOnShift }}</strong><span>Ready for their shift</span></article><article><small>LEADERSHIP</small><strong>{{ users.filter(user => ['Admin','Manager'].includes(user.role)).length }}</strong><span>Admins and managers</span></article><article><small>SERVICE TEAM</small><strong>{{ users.filter(user => ['Chef','Waiter','Cashier'].includes(user.role)).length }}</strong><span>Kitchen and floor staff</span></article></section>
-          <section class="workspace-card users-panel"><div class="users-panel-heading"><div class="users-title-group"><span class="users-heading-icon">♙</span><div><h2>Team directory</h2><p>Manage staff profiles, roles and shift access.</p></div></div><div class="users-actions"><button class="secondary-button btn btn-outline-secondary" @click="exportUsers">⇩ Export</button><button class="primary-button btn btn-primary" @click="openAdd('users')">＋ Add team member</button></div></div><div class="user-filter-row"><div class="tabs user-role-tabs" aria-label="Filter staff by role"><button v-for="role in userRoles" :key="role" :class="{ selected: userRole === role }" @click="userRole = role">{{ role === 'All roles' ? 'Everyone' : role }}<span>{{ userCount(role) }}</span></button></div><span class="staff-count">{{ filteredUsers.length }} member{{ filteredUsers.length === 1 ? '' : 's' }}</span></div><div v-if="filteredUsers.length" class="table-scroll"><table class="table table-hover align-middle mb-0 users-table"><thead><tr><th>TEAM MEMBER</th><th>ROLE</th><th>SHIFT</th><th>ACCOUNT</th><th>QUICK ACTIONS</th></tr></thead><tbody><tr v-for="user in filteredUsers" :key="user.id"><td><div class="team-member-cell"><span class="team-avatar" :class="'avatar-' + user.role.toLowerCase()">{{ userInitials(user.name) }}</span><span><b>{{ user.name }}</b><small>{{ user.email }}</small></span></div></td><td><span class="user-role-badge" :class="'role-' + user.role.toLowerCase()">{{ user.role }}</span></td><td><span class="shift-label"><i>◷</i>{{ user.shift }}</span></td><td><button class="account-state" :class="user.active ? 'account-active' : 'account-inactive'" @click="user.active = !user.active"><i></i>{{ user.active ? 'Active' : 'Inactive' }}</button></td><td><div class="user-row-actions"><button class="user-edit-button" @click="openEdit('users', user)">Edit profile</button><button class="user-delete-button" :aria-label="`Delete ${user.name}`" @click="removeItem('users', user)">···</button></div></td></tr></tbody></table></div><div v-else class="users-empty"><span>♙</span><h3>No team members found</h3><p>Try a different role or update your search.</p><button class="secondary-button btn btn-outline-secondary" @click="userRole = 'All roles'; search = ''">Clear filters</button></div><footer class="users-panel-footer"><span>Showing <b>{{ filteredUsers.length }}</b> of <b>{{ users.length }}</b> team members</span><span>Account changes apply immediately</span></footer></section>
+          <p v-if="usersError" class="error-box" role="alert">{{ usersError }} <button class="text-action" type="button" @click="loadUsers">Try again</button></p>
+          <section class="workspace-kpis row row-cols-2 row-cols-xl-4 g-3 user-kpis"><article><small>TEAM MEMBERS</small><strong>{{ users.length }}</strong><span>People with restaurant access</span></article><article><small>ACTIVE ACCOUNTS</small><strong>{{ staffOnShift }}</strong><span>Ready for their shift</span></article><article><small>LEADERSHIP</small><strong>{{ users.filter(user => user.role === 'ADMIN').length }}</strong><span>Admins and managers</span></article><article><small>SERVICE TEAM</small><strong>{{ users.filter(user => ['KITCHEN_STAFF','WAITER','CASHIER'].includes(user.role)).length }}</strong><span>Kitchen and floor staff</span></article></section>
+          <section class="workspace-card users-panel"><div class="users-panel-heading"><div class="users-title-group"><span class="users-heading-icon">♙</span><div><h2>Team directory</h2><p>Manage staff profiles, roles and shift access.</p></div></div><div class="users-actions"><button class="secondary-button btn btn-outline-secondary" @click="exportUsers">⇩ Export</button><button class="primary-button btn btn-primary" @click="openAdd('users')">＋ Add team member</button></div></div><div class="user-filter-row"><div class="tabs user-role-tabs" aria-label="Filter staff by role"><button v-for="role in userRoles" :key="role" :class="{ selected: userRole === role }" @click="userRole = role">{{ role === 'All roles' ? 'Everyone' : userRoleLabel(role) }}<span>{{ userCount(role) }}</span></button></div><span class="staff-count">{{ filteredUsers.length }} member{{ filteredUsers.length === 1 ? '' : 's' }}</span></div><div v-if="usersLoading" class="users-empty" role="status">Loading user accounts…</div><div v-else-if="filteredUsers.length" class="table-scroll"><table class="table table-hover align-middle mb-0 users-table"><thead><tr><th>TEAM MEMBER</th><th>ROLE</th><th>USERNAME</th><th>ACCOUNT</th><th>QUICK ACTIONS</th></tr></thead><tbody><tr v-for="user in filteredUsers" :key="user.id"><td><div class="team-member-cell"><span class="team-avatar" :class="'avatar-' + user.role.toLowerCase()">{{ userInitials(user.name) }}</span><span><b>{{ user.name }}</b><small>{{ user.email }}</small></span></div></td><td><span class="user-role-badge" :class="'role-' + user.role.toLowerCase()">{{ userRoleLabel(user.role) }}</span></td><td><span class="shift-label">{{ user.username }}</span></td><td><button class="account-state" :class="user.active ? 'account-active' : 'account-inactive'" :disabled="usersLoading" @click="toggleUserAccess(user)"><i></i>{{ user.status === 'LOCKED' ? 'Locked · unlock' : user.active ? 'Active' : 'Inactive' }}</button></td><td><div class="user-row-actions"><button class="user-edit-button" @click="openEdit('users', user)">Edit profile</button><button class="user-delete-button" :aria-label="`Delete ${user.name}`" @click="removeItem('users', user)">···</button></div></td></tr></tbody></table></div><div v-else class="users-empty"><span>♙</span><h3>{{ users.length ? 'No team members found' : 'No user accounts yet' }}</h3><p>{{ users.length ? 'Try a different role or update your search.' : 'Create a user account to get started.' }}</p><button class="secondary-button btn btn-outline-secondary" @click="userRole = 'All roles'; search = ''">Clear filters</button></div><footer class="users-panel-footer"><span>Showing <b>{{ filteredUsers.length }}</b> of <b>{{ users.length }}</b> team members</span><span>Changes are saved to the server</span></footer></section>
         </template>
 
         <template v-else-if="page === 'menu'">
@@ -400,7 +448,7 @@ function saveSettings() { localStorage.setItem('restoadmin-settings', JSON.strin
     </section>
 
     <div v-if="categoryDialog" class="workspace-overlay" @click.self="categoryDialog = false"><form class="workspace-modal" @submit.prevent="createCategory"><header><div><small>MENU SETUP</small><h2>Add menu category</h2></div><button type="button" @click="categoryDialog = false">×</button></header><label>Category name<input class="form-control" v-model.trim="categoryName" required maxlength="60" placeholder="e.g. Main Course" /></label><footer><button type="button" class="secondary-button btn btn-outline-secondary" @click="categoryDialog = false">Cancel</button><button class="primary-button btn btn-primary" :disabled="categorySaving">{{ categorySaving ? "Saving…" : "Create category" }}</button></footer></form></div>
-    <div v-if="modal" class="workspace-overlay" @click.self="modal = false"><form class="workspace-modal" :class="{ 'menu-item-modal': modalKind === 'menu' }" @submit.prevent="saveDraft"><header><div><small>{{ editingId ? 'EDIT DETAILS' : 'NEW RECORD' }}</small><h2>{{ modalKind === 'users' ? (editingId ? 'Edit staff member' : 'Add staff member') : modalKind === 'menu' ? (editingId ? 'Edit menu item' : 'Add menu item') : 'Add restaurant table' }}</h2></div><button type="button" @click="modal = false">×</button></header><template v-if="modalKind === 'users'"><label>Full name<input class="form-control" v-model="draft.name" required /></label><label>Email address<input class="form-control" v-model="draft.email" type="email" required /></label><label>Role<select class="form-select" v-model="draft.role"><option v-for="role in userRoles.slice(1)" :key="role">{{ role }}</option></select></label><label>Shift<input class="form-control" v-model="draft.shift" /></label><label class="switch-field">Active account<input class="form-check-input" v-model="draft.active" type="checkbox" /></label></template><template v-else-if="modalKind === 'menu'"><label>Dish name<input class="form-control" v-model="draft.name" required placeholder="e.g. Roasted tomato pasta" /></label><label>Description<textarea class="form-control" v-model="draft.description" rows="3" placeholder="Describe the ingredients and what makes this dish special" /></label><div class="menu-image-field"><div class="menu-image-preview"><img v-if="draft.image" :src="draft.image" alt="Menu item preview" /><span v-else>✳</span></div><label class="menu-image-picker">{{ draft.image ? 'Change image' : 'Add dish image' }}<input type="file" accept="image/*" @change="selectMenuImage" /></label><small>JPEG, PNG, or WebP · up to 2 MB</small></div><div class="settings-grid"><label>Category<select class="form-select" v-model="draft.categoryId" required><option value="" disabled>Select a category</option><option v-for="category in categories" :key="category.id ?? category._id" :value="category.id ?? category._id">{{ category.name }}</option></select></label><label>Price<input class="form-control" v-model.number="draft.price" type="number" min="0" step="0.01" required /></label><label>Prep time (minutes)<input class="form-control" v-model.number="draft.prep" type="number" min="0" /></label></div><label class="switch-field">Available to order<input class="form-check-input" v-model="draft.available" type="checkbox" /></label></template><template v-else><label>Area<select class="form-select" v-model="draft.area"><option v-for="area in areas.slice(1)" :key="area">{{ area }}</option></select></label><label>Seats<input v-model.number="draft.seats" type="number" min="1" max="20" /></label><label>Status<select class="form-select" v-model="draft.status"><option>Available</option><option>Occupied</option><option>Reserved</option></select></label><label>Assigned guest (optional)<input class="form-control" v-model="draft.guest" /></label></template><footer><button type="button" class="secondary-button btn btn-outline-secondary" @click="modal = false">Cancel</button><button class="primary-button btn btn-primary" :disabled="menuSaving">{{ modalKind === 'menu' ? (menuSaving ? 'Saving…' : editingId ? 'Save changes' : 'Add to menu') : editingId ? 'Save changes' : 'Add record' }}</button></footer></form></div>
+    <div v-if="modal" class="workspace-overlay" @click.self="modal = false"><form class="workspace-modal" :class="{ 'menu-item-modal': modalKind === 'menu' }" @submit.prevent="saveDraft"><header><div><small>{{ editingId ? 'EDIT DETAILS' : 'NEW RECORD' }}</small><h2>{{ modalKind === 'users' ? (editingId ? 'Edit staff member' : 'Add staff member') : modalKind === 'menu' ? (editingId ? 'Edit menu item' : 'Add menu item') : 'Add restaurant table' }}</h2></div><button type="button" @click="modal = false">×</button></header><template v-if="modalKind === 'users'"><label>Username<input class="form-control" v-model.trim="draft.username" required minlength="2" maxlength="50" /></label><label>Full name<input class="form-control" v-model.trim="draft.name" required /></label><label>Email address<input class="form-control" v-model.trim="draft.email" type="email" required /></label><label>Role<select class="form-select" v-model="draft.role"><option v-for="role in userRoles.slice(1)" :key="role" :value="role">{{ userRoleLabel(role) }}</option></select></label><label>{{ editingId ? 'Set new password (optional)' : 'Temporary password' }}<input class="form-control" v-model="draft.password" type="password" minlength="8" :required="!editingId" /></label></template><template v-else-if="modalKind === 'menu'"><label>Dish name<input class="form-control" v-model="draft.name" required placeholder="e.g. Roasted tomato pasta" /></label><label>Description<textarea class="form-control" v-model="draft.description" rows="3" placeholder="Describe the ingredients and what makes this dish special" /></label><div class="menu-image-field"><div class="menu-image-preview"><img v-if="draft.image" :src="draft.image" alt="Menu item preview" /><span v-else>✳</span></div><label class="menu-image-picker">{{ draft.image ? 'Change image' : 'Add dish image' }}<input type="file" accept="image/*" @change="selectMenuImage" /></label><small>JPEG, PNG, or WebP · up to 2 MB</small></div><div class="settings-grid"><label>Category<select class="form-select" v-model="draft.categoryId" required><option value="" disabled>Select a category</option><option v-for="category in categories" :key="category.id ?? category._id" :value="category.id ?? category._id">{{ category.name }}</option></select></label><label>Price<input class="form-control" v-model.number="draft.price" type="number" min="0" step="0.01" required /></label><label>Prep time (minutes)<input class="form-control" v-model.number="draft.prep" type="number" min="0" /></label></div><label class="switch-field">Available to order<input class="form-check-input" v-model="draft.available" type="checkbox" /></label></template><template v-else><label>Area<select class="form-select" v-model="draft.area"><option v-for="area in areas.slice(1)" :key="area">{{ area }}</option></select></label><label>Seats<input v-model.number="draft.seats" type="number" min="1" max="20" /></label><label>Status<select class="form-select" v-model="draft.status"><option>Available</option><option>Occupied</option><option>Reserved</option></select></label><label>Assigned guest (optional)<input class="form-control" v-model="draft.guest" /></label></template><footer><button type="button" class="secondary-button btn btn-outline-secondary" @click="modal = false">Cancel</button><button class="primary-button btn btn-primary" :disabled="menuSaving">{{ modalKind === 'menu' ? (menuSaving ? 'Saving…' : editingId ? 'Save changes' : 'Add to menu') : editingId ? 'Save changes' : 'Add record' }}</button></footer></form></div>
     <div v-if="selectedOrder" class="workspace-overlay drawer-overlay" @click.self="selectedOrder = null"><aside class="order-details-drawer"><header><div><small>ORDER DETAILS</small><h2>{{ selectedOrder.id }}</h2><span class="drawer-order-time">Placed today at {{ selectedOrder.time }}</span></div><button aria-label="Close order details" @click="selectedOrder = null">×</button></header><div class="drawer-order-state"><span>Current status</span><b :class="'status-' + selectedOrder.status.toLowerCase().replaceAll(' ', '-')">{{ selectedOrder.status }}</b></div><section><h3>Guest & table</h3><div class="drawer-guest"><span class="drawer-guest-avatar">{{ selectedOrder.customer.split(' ').map(name => name[0]).slice(0, 2).join('') }}</span><div><b>{{ selectedOrder.customer }}</b><small>Guest order</small></div></div><p class="drawer-table-info"><span>Service location</span><b>{{ selectedOrder.table }}</b></p></section><section><div class="drawer-section-heading"><h3>Order items</h3><span>{{ selectedOrder.items.reduce((sum, item) => sum + item.qty, 0) }} items</span></div><div class="drawer-line-item" v-for="item in selectedOrder.items" :key="item.name"><span class="drawer-line-qty">{{ item.qty }}×</span><span>{{ item.name }}</span><b>{{ money(item.qty * item.price) }}</b></div></section><div class="drawer-total"><span>Order total</span><b>{{ money(selectedOrder.total) }}</b></div><label class="drawer-status-label">Update order status<select v-model="selectedOrder.status"><option v-for="status in orderStatuses" :key="status">{{ status }}</option></select></label><div class="drawer-actions"><button class="secondary-button btn btn-outline-secondary" @click="printReceipt(selectedOrder)">▣ Print receipt</button><button class="primary-button btn btn-primary" @click="saveOrderStatus">Save status</button></div></aside></div>
     <div v-if="confirmRestore" class="workspace-overlay"><section class="confirm-modal"><h2>Restore this backup?</h2><p>This replaces current local demo data with the selected snapshot.</p><footer><button class="secondary-button btn btn-outline-secondary" @click="confirmRestore = null">Cancel</button><button class="primary-button btn btn-primary" @click="confirmRestoreNow">Restore backup</button></footer></section></div>
     <div v-if="toast" class="workspace-toast" role="status">✓ {{ toast }}</div>
