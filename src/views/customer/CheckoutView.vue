@@ -33,7 +33,7 @@ async function submitOrder() {
   }
   loading.value = true
   try {
-    const payload = { sessionId: Number(sessionId.value), remarks: notes.value.trim(), items: cart.items.map(item => ({ menuItemId: item.id, quantity: item.quantity })) }
+    const payload = { sessionId: Number(sessionId.value), remarks: notes.value.trim(), items: cart.items.map(item => ({ menuItemId: Number(item.id), quantity: item.quantity })) }
     if (localStorage.getItem('token')) {
       try {
         const { data: user } = await authApi.getProfile()
@@ -44,6 +44,7 @@ async function submitOrder() {
         // Ordering can continue as a guest if the account session is unavailable.
       }
     }
+    if (!payload.submittedBy) throw new Error('Sign in with a customer account before placing an order.')
     const { data } = await orderApi.create(payload)
     const order = data?.data || data
     const id = order?.id ?? order?._id
@@ -54,6 +55,7 @@ async function submitOrder() {
       status: order?.status || 'Pending',
       createdAt: order?.createdAt || new Date().toISOString(),
       remarks: notes.value.trim(),
+      sessionId: Number(sessionId.value),
     }
     rememberOrder(guestOrder)
     cart.clear()

@@ -55,28 +55,15 @@ export async function loadMenu() {
     const [menuResult, categoryResult] = await Promise.all([menuItemApi.getAll(), categoryApi.getAll()])
     const remoteItems = unwrap(menuResult.data)
     const remoteCategories = unwrap(categoryResult.data)
-    if (remoteCategories.length) {
-      const remoteNames = new Set(remoteCategories.map((category) => String(category.name || '').toLowerCase()))
-      const retained = menuSource.value === 'remote' ? [] : categories.value.filter((category) => !remoteNames.has(String(category.name || '').toLowerCase()))
-      categories.value = [...remoteCategories, ...retained]
-    }
-    if (remoteItems.length) {
-      menuItems.value = remoteItems
-      menuSource.value = 'remote'
-    } else if (menuSource.value === 'remote') {
-      menuItems.value = []
-    } else if (!menuItems.value.length && menuSource.value === 'demo') {
-      menuItems.value = demoItems
-      categories.value = remoteCategories.length ? [...remoteCategories, ...demoCategories] : demoCategories
-    }
-    if (menuSource.value !== 'remote' && remoteCategories.length) {
-      const categoryByName = new Map(categories.value.map((category) => [String(category.name).toLowerCase(), category]))
-      menuItems.value = menuItems.value.map((item) => {
-        const label = typeof item.category === 'string' ? item.category : item.category?.name
-        const category = categoryByName.get(String(label || '').toLowerCase())
-        return category ? { ...item, category, categoryId: category.id ?? category._id } : item
-      })
-    }
+    const categoryById = new Map(remoteCategories.map(category => [String(category.id ?? category._id), category]))
+    categories.value = remoteCategories
+    menuItems.value = remoteItems.map(item => ({
+      ...item,
+      category: item.category || categoryById.get(String(item.categoryId)) || { name: item.categoryName },
+      available: item.isAvailable,
+    }))
+    menuSource.value = 'remote'
+    menuError.value = ''
     saveCache()
   } catch (error) {
     if (!menuItems.value.length) menuError.value = error.response?.data?.message || 'We couldn’t load the menu. Please try again.'

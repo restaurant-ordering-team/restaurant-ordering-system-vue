@@ -64,7 +64,11 @@ async function handleSubmit() {
   loading.value = true
 
   try {
-    const { data } = await authApi.login({ username: email.value.trim(), password: password.value })
+    const identifier = email.value.trim()
+    const credentials = identifier.includes('@')
+      ? { email: identifier, password: password.value }
+      : { username: identifier, password: password.value }
+    const { data } = await authApi.login(credentials)
     saveLogin(data)
   } catch (error) {
     errorMessage.value = error.response?.data?.message || 'We couldn’t sign you in. Check your details and try again.'

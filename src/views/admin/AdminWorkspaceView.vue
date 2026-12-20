@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { menuItemApi } from '../../api/menuItemApi'
 import { menuImageApi } from '../../api/menuImageApi'
+import { categoryApi } from '../../api/categoryApi'
 import { menuItems, categories, menuLoading, menuError, menuSource, loadMenu, saveMenuItemLocally, deleteMenuItemLocally } from '../../stores/menu'
 
 const props = defineProps({ page: { type: String, required: true } })
@@ -30,6 +31,11 @@ const search = ref('')
 const toast = ref('')
 const toastTimer = ref(0)
 function notify(message) { toast.value = message; window.clearTimeout(toastTimer.value); toastTimer.value = window.setTimeout(() => { toast.value = '' }, 2800) }
+function saveErrorMessage(error, action) {
+  if (error.response?.status === 401) return 'Please sign in again before managing the menu.'
+  if (error.response?.status === 403) return 'This account does not have the ADMIN role. Accounts created from Register are customer accounts; sign in with an administrator account or ask an existing admin to change your role.'
+  return error.response?.data?.message || `Could not ${action}. Check the connection and try again.`
+}
 const users = ref([
   { id: 1, name: 'Elena Vance', email: 'elena@grandcentral.test', role: 'Admin', shift: 'General Manager', active: true },
   { id: 2, name: 'Marcus Sterling', email: 'marcus@grandcentral.test', role: 'Manager', shift: 'Evening', active: true },
@@ -63,14 +69,51 @@ const filteredMenu = computed(() => adminMenuItems.value.filter((item) => (menuC
 const availableMenuCount = computed(() => adminMenuItems.value.filter((item) => item.available).length)
 const menuCategoryCount = computed(() => new Set(adminMenuItems.value.map((item) => item.categoryLabel).filter(Boolean)).size)
 const menuSaving = ref(false)
+const menuActionError = ref('')
+const categoryDialog = ref(false)
+const categoryName = ref('')
+const categorySaving = ref(false)
+const continueToMenuAfterCategory = ref(false)
 onMounted(() => { if (props.page === 'menu') loadMenu() })
+function startMenuItem() {
+  if (!categories.value.length) {
+    continueToMenuAfterCategory.value = true
+    categoryDialog.value = true
+    return
+  }
+  openAdd('menu')
+}
+async function createCategory() {
+  menuActionError.value = ''
+  const name = categoryName.value.trim()
+  if (!name) return notify('Enter a category name.')
+  categorySaving.value = true
+  try {
+    await categoryApi.create({ name, sortOrder: categories.value.length, isActive: true })
+    await loadMenu()
+    categoryDialog.value = false
+    categoryName.value = ''
+    if (continueToMenuAfterCategory.value && categories.value.length) {
+      continueToMenuAfterCategory.value = false
+      openAdd('menu')
+      notify('Category created. Add your menu item.')
+    } else {
+      continueToMenuAfterCategory.value = false
+      notify('Category created.')
+    }
+  } catch (error) {
+    menuActionError.value = saveErrorMessage(error, 'create category')
+    notify(menuActionError.value)
+  } finally {
+    categorySaving.value = false
+  }
+}
 function menuPayload(draft) {
   const payload = {
     name: draft.name.trim(),
     description: draft.description?.trim() || '',
     price: Number(draft.price) || 0,
     categoryId: draft.categoryId,
-    preparationTime: Number(draft.prep) || 0,
     isAvailable: Boolean(draft.available),
   }
   if (draft.image && !draft.image.startsWith('data:')) payload.imageUrl = draft.image
@@ -199,6 +242,7 @@ async function saveDraft() {
     if (editingId.value) users.value = users.value.map((item) => item.id === editingId.value ? { ...draft.value } : item)
     else users.value.unshift({ ...draft.value, id: Date.now() })
   } else if (modalKind.value === 'menu') {
+    menuActionError.value = ''
     if (!draft.value.name.trim()) return notify('Enter a dish name.')
     if (!draft.value.categoryId) return notify('Choose a menu category before saving.')
     const payload = menuPayload(draft.value)
@@ -214,8 +258,8 @@ async function saveDraft() {
         saveMenuItemLocally(localMenuRecord(draft.value, editingId.value))
       }
     } catch (error) {
-      saveMenuItemLocally(localMenuRecord(draft.value, editingId.value))
-      notify(`${error.response?.data?.message || 'Menu API unavailable.'} Saved on this device and shared with the public menu.`)
+      menuActionError.value = saveErrorMessage(error, 'save the menu item')
+      notify(menuActionError.value)
       modal.value = false
       return
     } finally { menuSaving.value = false }
@@ -235,8 +279,7 @@ async function removeItem(kind, item) {
         await loadMenu()
       } else deleteMenuItemLocally(item.id)
     } catch (error) {
-      deleteMenuItemLocally(item.id)
-      notify(`${error.response?.data?.message || 'Menu API unavailable.'} Removed from this device and the public menu.`)
+      notify(error.response?.data?.message || 'Could not delete menu item from the server. Check your connection and permissions.')
       return
     }
   }
@@ -254,8 +297,7 @@ async function toggleMenuAvailability(item) {
     }
     notify(`${item.name} ${nextAvailable ? 'marked available' : 'marked sold out'}.`)
   } catch (error) {
-    saveMenuItemLocally(localMenuRecord({ ...item, available: nextAvailable }, item.id))
-    notify(`${error.response?.data?.message || 'Menu API unavailable.'} Availability updated on this device.`)
+    notify(error.response?.data?.message || 'Could not update menu availability. Check your connection and permissions.')
   }
 }
 function toggleExport(type) { selectedExports.value = selectedExports.value.includes(type) ? selectedExports.value.filter((item) => item !== type) : [...selectedExports.value, type] }
@@ -312,8 +354,9 @@ function saveSettings() { localStorage.setItem('restoadmin-settings', JSON.strin
         <template v-else-if="page === 'menu'">
           <section class="workspace-kpis row row-cols-2 row-cols-xl-4 g-3 menu-kpis"><article><small>MENU ITEMS</small><strong>{{ menuItems.length }}</strong><span>Across {{ menuCategoryCount }} categories</span></article><article><small>AVAILABLE NOW</small><strong>{{ availableMenuCount }}</strong><span>Visible to customers</span></article><article><small>SOLD OUT</small><strong>{{ menuItems.length - availableMenuCount }}</strong><span>Temporarily unavailable</span></article><article><small>AVERAGE PRICE</small><strong>{{ money(menuItems.length ? menuItems.reduce((sum, item) => sum + Number(item.price || 0), 0) / menuItems.length : 0) }}</strong><span>Across the full menu</span></article></section>
           <p v-if="menuError" class="error-box" role="alert">{{ menuError }} <button class="text-action" @click="loadMenu">Try again</button></p>
+          <p v-if="menuActionError" class="error-box" role="alert">{{ menuActionError }}</p>
           <div v-if="menuLoading && !menuItems.length" class="workspace-card menu-empty"><span>◌</span><h2>Loading the restaurant menu</h2><p>Getting the latest items from the menu catalog.</p></div>
-          <section class="workspace-card menu-toolbar"><div class="menu-toolbar-copy"><span class="menu-toolbar-icon">☷</span><div><h2>Menu catalog</h2><p>These are the same dishes guests see on the public menu.</p></div></div><button class="primary-button btn btn-primary" :disabled="!categories.length" :title="categories.length ? '' : 'Create a category before adding menu items'" @click="openAdd('menu')">＋ Add menu item</button><div class="menu-toolbar-bottom"><label class="menu-search">⌕ <input v-model="search" placeholder="Search menu items" aria-label="Search menu items" /></label><div class="tabs" aria-label="Filter menu by category"><button v-for="category in menuCategories" :key="category" :class="{ selected: menuCategory === category }" @click="menuCategory = category">{{ category }}<span v-if="category === 'All'">{{ menuItems.length }}</span></button></div></div></section>
+          <section class="workspace-card menu-toolbar"><div class="menu-toolbar-copy"><span class="menu-toolbar-icon">☷</span><div><h2>Menu catalog</h2><p>These are the same dishes guests see on the public menu.</p></div></div><div class="menu-toolbar-actions"><button v-if="!categories.length" class="secondary-button btn btn-outline-secondary" @click="startMenuItem">＋ Add category</button><button class="primary-button btn btn-primary" @click="startMenuItem">＋ Add menu item</button></div><div class="menu-toolbar-bottom"><label class="menu-search">⌕ <input v-model="search" placeholder="Search menu items" aria-label="Search menu items" /></label><div class="tabs" aria-label="Filter menu by category"><button v-for="category in menuCategories" :key="category" :class="{ selected: menuCategory === category }" @click="menuCategory = category">{{ category }}<span v-if="category === 'All'">{{ menuItems.length }}</span></button></div></div></section>
           <div class="menu-results-heading"><div><h2>{{ menuCategory === 'All' ? 'All dishes' : menuCategory }}</h2><p>{{ filteredMenu.length }} item{{ filteredMenu.length === 1 ? '' : 's' }} in this view</p></div><span class="menu-live-label"><i></i>{{ menuSource === 'remote' ? 'Synced with public menu' : 'Shared in this browser' }}</span></div>
           <section v-if="filteredMenu.length" class="menu-grid row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3"><article v-for="item in filteredMenu" :key="item.id" class="menu-item-card col"><div class="menu-art"><img v-if="item.image" :src="item.image" :alt="item.name" /><span v-else>🍽️</span><span class="menu-availability" :class="item.available ? 'is-available' : 'is-unavailable'">{{ item.available ? 'Available' : 'Sold out' }}</span><button class="menu-edit-icon" aria-label="Edit menu item" @click="openEdit('menu', item)">✎</button></div><div class="menu-item-body"><div class="menu-meta"><span class="menu-category-label">{{ item.categoryLabel || 'Uncategorized' }}</span><span v-if="item.prep">◷ {{ item.prep }} min</span></div><h3>{{ item.name }}</h3><p class="menu-description">{{ item.description || 'No description has been added yet.' }}</p><div class="menu-bottom"><strong>{{ money(item.price) }}</strong><button class="menu-availability-toggle" :class="item.available ? 'is-available' : 'is-unavailable'" @click="toggleMenuAvailability(item)"><i></i>{{ item.available ? 'Mark sold out' : 'Mark available' }}</button></div><div class="menu-actions"><button class="text-action" @click="openEdit('menu', item)">Edit details</button><button class="text-action danger" @click="removeItem('menu', item)">Delete item</button></div></div></article></section>
           <section v-else-if="!menuLoading" class="workspace-card menu-empty"><span>☷</span><h2>{{ search || menuCategory !== 'All' ? 'No matching menu items' : 'Your menu is empty' }}</h2><p>{{ search || menuCategory !== 'All' ? 'Try clearing your search or selecting another category.' : 'Add items here and they will appear on the public menu.' }}</p><button v-if="search || menuCategory !== 'All'" class="secondary-button btn btn-outline-secondary" @click="search = ''; menuCategory = 'All'">Clear filters</button><button v-else class="primary-button btn btn-primary" :disabled="!categories.length" @click="openAdd('menu')">Add your first item</button></section>
@@ -356,6 +399,7 @@ function saveSettings() { localStorage.setItem('restoadmin-settings', JSON.strin
       </main>
     </section>
 
+    <div v-if="categoryDialog" class="workspace-overlay" @click.self="categoryDialog = false"><form class="workspace-modal" @submit.prevent="createCategory"><header><div><small>MENU SETUP</small><h2>Add menu category</h2></div><button type="button" @click="categoryDialog = false">×</button></header><label>Category name<input class="form-control" v-model.trim="categoryName" required maxlength="60" placeholder="e.g. Main Course" /></label><footer><button type="button" class="secondary-button btn btn-outline-secondary" @click="categoryDialog = false">Cancel</button><button class="primary-button btn btn-primary" :disabled="categorySaving">{{ categorySaving ? "Saving…" : "Create category" }}</button></footer></form></div>
     <div v-if="modal" class="workspace-overlay" @click.self="modal = false"><form class="workspace-modal" :class="{ 'menu-item-modal': modalKind === 'menu' }" @submit.prevent="saveDraft"><header><div><small>{{ editingId ? 'EDIT DETAILS' : 'NEW RECORD' }}</small><h2>{{ modalKind === 'users' ? (editingId ? 'Edit staff member' : 'Add staff member') : modalKind === 'menu' ? (editingId ? 'Edit menu item' : 'Add menu item') : 'Add restaurant table' }}</h2></div><button type="button" @click="modal = false">×</button></header><template v-if="modalKind === 'users'"><label>Full name<input class="form-control" v-model="draft.name" required /></label><label>Email address<input class="form-control" v-model="draft.email" type="email" required /></label><label>Role<select class="form-select" v-model="draft.role"><option v-for="role in userRoles.slice(1)" :key="role">{{ role }}</option></select></label><label>Shift<input class="form-control" v-model="draft.shift" /></label><label class="switch-field">Active account<input class="form-check-input" v-model="draft.active" type="checkbox" /></label></template><template v-else-if="modalKind === 'menu'"><label>Dish name<input class="form-control" v-model="draft.name" required placeholder="e.g. Roasted tomato pasta" /></label><label>Description<textarea class="form-control" v-model="draft.description" rows="3" placeholder="Describe the ingredients and what makes this dish special" /></label><div class="menu-image-field"><div class="menu-image-preview"><img v-if="draft.image" :src="draft.image" alt="Menu item preview" /><span v-else>✳</span></div><label class="menu-image-picker">{{ draft.image ? 'Change image' : 'Add dish image' }}<input type="file" accept="image/*" @change="selectMenuImage" /></label><small>JPEG, PNG, or WebP · up to 2 MB</small></div><div class="settings-grid"><label>Category<select class="form-select" v-model="draft.categoryId" required><option value="" disabled>Select a category</option><option v-for="category in categories" :key="category.id ?? category._id" :value="category.id ?? category._id">{{ category.name }}</option></select></label><label>Price<input class="form-control" v-model.number="draft.price" type="number" min="0" step="0.01" required /></label><label>Prep time (minutes)<input class="form-control" v-model.number="draft.prep" type="number" min="0" /></label></div><label class="switch-field">Available to order<input class="form-check-input" v-model="draft.available" type="checkbox" /></label></template><template v-else><label>Area<select class="form-select" v-model="draft.area"><option v-for="area in areas.slice(1)" :key="area">{{ area }}</option></select></label><label>Seats<input v-model.number="draft.seats" type="number" min="1" max="20" /></label><label>Status<select class="form-select" v-model="draft.status"><option>Available</option><option>Occupied</option><option>Reserved</option></select></label><label>Assigned guest (optional)<input class="form-control" v-model="draft.guest" /></label></template><footer><button type="button" class="secondary-button btn btn-outline-secondary" @click="modal = false">Cancel</button><button class="primary-button btn btn-primary" :disabled="menuSaving">{{ modalKind === 'menu' ? (menuSaving ? 'Saving…' : editingId ? 'Save changes' : 'Add to menu') : editingId ? 'Save changes' : 'Add record' }}</button></footer></form></div>
     <div v-if="selectedOrder" class="workspace-overlay drawer-overlay" @click.self="selectedOrder = null"><aside class="order-details-drawer"><header><div><small>ORDER DETAILS</small><h2>{{ selectedOrder.id }}</h2><span class="drawer-order-time">Placed today at {{ selectedOrder.time }}</span></div><button aria-label="Close order details" @click="selectedOrder = null">×</button></header><div class="drawer-order-state"><span>Current status</span><b :class="'status-' + selectedOrder.status.toLowerCase().replaceAll(' ', '-')">{{ selectedOrder.status }}</b></div><section><h3>Guest & table</h3><div class="drawer-guest"><span class="drawer-guest-avatar">{{ selectedOrder.customer.split(' ').map(name => name[0]).slice(0, 2).join('') }}</span><div><b>{{ selectedOrder.customer }}</b><small>Guest order</small></div></div><p class="drawer-table-info"><span>Service location</span><b>{{ selectedOrder.table }}</b></p></section><section><div class="drawer-section-heading"><h3>Order items</h3><span>{{ selectedOrder.items.reduce((sum, item) => sum + item.qty, 0) }} items</span></div><div class="drawer-line-item" v-for="item in selectedOrder.items" :key="item.name"><span class="drawer-line-qty">{{ item.qty }}×</span><span>{{ item.name }}</span><b>{{ money(item.qty * item.price) }}</b></div></section><div class="drawer-total"><span>Order total</span><b>{{ money(selectedOrder.total) }}</b></div><label class="drawer-status-label">Update order status<select v-model="selectedOrder.status"><option v-for="status in orderStatuses" :key="status">{{ status }}</option></select></label><div class="drawer-actions"><button class="secondary-button btn btn-outline-secondary" @click="printReceipt(selectedOrder)">▣ Print receipt</button><button class="primary-button btn btn-primary" @click="saveOrderStatus">Save status</button></div></aside></div>
     <div v-if="confirmRestore" class="workspace-overlay"><section class="confirm-modal"><h2>Restore this backup?</h2><p>This replaces current local demo data with the selected snapshot.</p><footer><button class="secondary-button btn btn-outline-secondary" @click="confirmRestore = null">Cancel</button><button class="primary-button btn btn-primary" @click="confirmRestoreNow">Restore backup</button></footer></section></div>
