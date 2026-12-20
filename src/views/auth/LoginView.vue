@@ -17,9 +17,15 @@ const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID
 function saveLogin(data) {
   if (data?.token) localStorage.setItem('token', data.token)
   const user = data?.user || data
-  if (user?.username) localStorage.setItem('user', JSON.stringify({ username: user.username, roles: user.roles || [] }))
-  const requested = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
-  const destination = requested.startsWith('/') && !requested.startsWith('//') ? requested : '/'
+  const roles = Array.isArray(user?.roles) ? user.roles : []
+  if (user?.username) localStorage.setItem('user', JSON.stringify({ username: user.username, roles }))
+  const roleNames = roles.map(role => String(role).toUpperCase().replace(/^ROLE_/, ''))
+  const home = roleNames.includes('ADMIN') ? '/admin/dashboard' : roleNames.includes('KITCHEN_STAFF') ? '/kitchen' : '/'
+  const requested = typeof route.query.redirect === 'string' ? route.query.redirect : ''
+  const safeRequested = requested.startsWith('/') && !requested.startsWith('//')
+  const allowed = safeRequested && (!requested.startsWith('/admin') || roleNames.includes('ADMIN'))
+    && (!requested.startsWith('/kitchen') || roleNames.includes('KITCHEN_STAFF') || roleNames.includes('ADMIN'))
+  const destination = allowed && requested !== '/' ? requested : home
   router.replace(destination)
 }
 

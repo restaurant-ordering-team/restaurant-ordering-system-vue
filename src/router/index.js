@@ -161,4 +161,35 @@ const router = createRouter({
   ],
 });
 
+function storedRoles() {
+  try {
+    const user = JSON.parse(localStorage.getItem('user') || 'null')
+    return (Array.isArray(user?.roles) ? user.roles : [])
+      .map(role => String(role).toUpperCase().replace(/^ROLE_/, ''))
+  } catch {
+    return []
+  }
+}
+
+function roleHome(roles) {
+  if (roles.includes('ADMIN')) return '/admin/dashboard'
+  if (roles.includes('KITCHEN_STAFF')) return '/kitchen'
+  return '/'
+}
+
+router.beforeEach((to) => {
+  const token = localStorage.getItem('token')
+  const roles = storedRoles()
+  const isAdminRoute = to.path === '/admin' || to.path.startsWith('/admin/')
+  const isKitchenRoute = to.path === '/kitchen' || to.path.startsWith('/kitchen/')
+
+  if ((isAdminRoute || isKitchenRoute) && !token) {
+    return { name: 'login', query: { redirect: to.fullPath } }
+  }
+  if (isAdminRoute && !roles.includes('ADMIN')) return roleHome(roles)
+  if (isKitchenRoute && !roles.includes('KITCHEN_STAFF') && !roles.includes('ADMIN')) return roleHome(roles)
+  if (to.name === 'login' && token) return roleHome(roles)
+  return true
+});
+
 export default router;
