@@ -20,6 +20,11 @@ function normalizeRoles(value) {
     .toUpperCase().replace(/^ROLE_/, '').trim()).filter(Boolean)
 }
 
+function clearStoredSession() {
+  localStorage.removeItem('token')
+  localStorage.removeItem('user')
+}
+
 async function saveLogin(data) {
   const response = data?.data || data
   const user = response?.user || response
@@ -53,6 +58,7 @@ async function saveLogin(data) {
 
 async function handleGoogleCredential(response) {
   errorMessage.value = ''
+  clearStoredSession()
   loading.value = true
   try {
     const { data } = await authApi.googleLogin(response.credential)
@@ -89,6 +95,7 @@ onMounted(() => {
 
 async function handleSubmit() {
   errorMessage.value = ''
+  clearStoredSession()
   loading.value = true
 
   try {
