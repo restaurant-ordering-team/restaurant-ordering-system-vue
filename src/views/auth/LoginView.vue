@@ -29,7 +29,10 @@ async function saveLogin(data) {
   const response = data?.data || data
   const user = response?.user || response
   const token = response?.token || response?.accessToken || response?.access_token
-  if (token) localStorage.setItem('token', token)
+  if (!token) {
+    throw new Error('The sign-in service returned no login token. Check the deployed API URL and try again.')
+  }
+  localStorage.setItem('token', token)
   let roles = normalizeRoles(user?.roles || user?.authorities || user?.role || response?.roles || response?.role)
   if (!roles.length && token) {
     try {
@@ -106,7 +109,9 @@ async function handleSubmit() {
     const { data } = await authApi.login(credentials)
     await saveLogin(data)
   } catch (error) {
-    if (!error.response) {
+    if (error.message?.includes('returned no login token')) {
+      errorMessage.value = error.message
+    } else if (!error.response) {
       errorMessage.value = 'We couldn’t reach the sign-in service. Check that the server is running and try again.'
     } else if (error.response.status === 502 || error.response.status === 503 || error.response.status === 504) {
       errorMessage.value = 'The sign-in service is unavailable. Start or restore the API server, then try again.'
