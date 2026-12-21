@@ -8,7 +8,7 @@ export const orderApi = {
     const responses = await Promise.all(sessions.map(session => api.get(`/orders/session/${session.id}`)))
     return { ...sessionsResponse, data: responses.flatMap(response => Array.isArray(response.data) ? response.data : []) }
   },
-  getMine(sessionId) { return this.getAll({ sessionId }) },
+  getMine() { return api.get('/orders/mine') },
   getById(id) { return api.get(`/orders/${id}`) },
   create(order) { return api.post('/orders', order) },
   updateStatus(id, status) { return api.patch(`/orders/${id}/status`, null, { params: { status } }) },

@@ -20,7 +20,7 @@ function normalizeRoles(value) {
     .toUpperCase().replace(/^ROLE_/, '').trim()).filter(Boolean)
 }
 
-function saveLogin(data) {
+async function saveLogin(data) {
   const response = data?.data || data
   const user = response?.user || response
   const token = response?.token || response?.accessToken || response?.access_token
@@ -32,7 +32,15 @@ function saveLogin(data) {
       roles = normalizeRoles(claims.role || claims.roles || claims.authorities)
     } catch { /* Login still succeeds; route guard can use profile fallback. */ }
   }
-  if (user?.username || user?.email) localStorage.setItem('user', JSON.stringify({ ...user, username: user.username || user.email, roles }))
+  let profile = null
+  try {
+    const { data: profileData } = await authApi.getProfile()
+    profile = profileData?.user || profileData
+    const profileRoles = normalizeRoles(profile?.roles || profile?.authorities || profile?.role)
+    roles = [...new Set([...roles, ...profileRoles])]
+  } catch { /* Keep the role data returned by login when profile lookup is unavailable. */ }
+  const username = user?.username || user?.email || profile?.username || profile?.email
+  if (username) localStorage.setItem('user', JSON.stringify({ ...user, ...profile, username, roles }))
   const roleNames = roles
   const home = roleNames.includes('ADMIN') ? '/admin/dashboard' : roleNames.includes('KITCHEN_STAFF') ? '/kitchen' : '/'
   const requested = typeof route.query.redirect === 'string' ? route.query.redirect : ''
@@ -48,7 +56,7 @@ async function handleGoogleCredential(response) {
   loading.value = true
   try {
     const { data } = await authApi.googleLogin(response.credential)
-    saveLogin(data)
+    await saveLogin(data)
   } catch (error) {
     errorMessage.value = error.response?.data?.message || 'Google sign in failed. Please try again.'
   } finally {
@@ -89,9 +97,16 @@ async function handleSubmit() {
       ? { email: identifier, password: password.value }
       : { username: identifier, password: password.value }
     const { data } = await authApi.login(credentials)
-    saveLogin(data)
+    await saveLogin(data)
   } catch (error) {
-    errorMessage.value = error.response?.data?.message || 'We couldn’t sign you in. Check your details and try again.'
+    if (!error.response) {
+      errorMessage.value = 'We couldn’t reach the sign-in service. Check that the server is running and try again.'
+    } else if (error.response.status === 502 || error.response.status === 503 || error.response.status === 504) {
+      errorMessage.value = 'The sign-in service is unavailable. Start or restore the API server, then try again.'
+    } else {
+      errorMessage.value = error.response.data?.message
+        || `Sign in failed (request failed: ${error.response.status}). Check your details and try again.`
+    }
   } finally {
     loading.value = false
   }
