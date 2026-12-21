@@ -1,6 +1,6 @@
 <script setup>
 import { ref } from 'vue'
-import { authApi } from '../../api/authApi'
+import { loginLocalUser } from '../../data/localData'
 
 const email = ref('')
 const password = ref('')
@@ -14,10 +14,9 @@ async function handleSubmit() {
   loading.value = true
 
   try {
-    const { data } = await authApi.login({ email: email.value, password: password.value })
-    const token = data?.token || data?.accessToken
-    if (token) localStorage.setItem('token', token)
-    if (data?.user) localStorage.setItem('user', JSON.stringify(data.user))
+    const user = loginLocalUser({ email: email.value, password: password.value })
+    localStorage.setItem('token', `local-${user.role}-session`)
+    localStorage.setItem('user', JSON.stringify(user))
     window.location.href = '/'
   } catch (error) {
     errorMessage.value = error.response?.data?.message || 'We couldn’t sign you in. Check your details and try again.'

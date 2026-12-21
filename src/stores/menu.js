@@ -1,21 +1,20 @@
 import { ref } from 'vue'
-import { menuItemApi } from '../api/menuItemApi'
-import { categoryApi } from '../api/categoryApi'
+import { getCategories, getMenuItems } from '../data/localData'
 
-export const menuItems = ref([])
-export const categories = ref([])
+export const menuItems = ref(getMenuItems())
+export const categories = ref(getCategories())
 export const menuLoading = ref(false)
 export const menuError = ref('')
 
-function unwrap(value) { return Array.isArray(value) ? value : value?.content || value?.items || value?.data || [] }
 export async function loadMenu() {
   menuLoading.value = true
   menuError.value = ''
   try {
-    const [menuResult, categoryResult] = await Promise.all([menuItemApi.getAll(), categoryApi.getAll()])
-    menuItems.value = unwrap(menuResult.data)
-    categories.value = unwrap(categoryResult.data)
-  } catch (error) {
-    menuError.value = error.response?.data?.message || 'We couldn’t load the menu. Please try again.'
-  } finally { menuLoading.value = false }
+    menuItems.value = getMenuItems()
+    categories.value = getCategories()
+  } catch {
+    menuError.value = 'We couldn’t load the menu. Please try again.'
+  } finally {
+    menuLoading.value = false
+  }
 }

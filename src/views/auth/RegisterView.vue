@@ -1,6 +1,6 @@
 <script setup>
 import { ref } from 'vue'
-import { authApi } from '../../api/authApi'
+import { registerLocalUser } from '../../data/localData'
 
 const name = ref('')
 const email = ref('')
@@ -24,15 +24,10 @@ async function handleSubmit() {
 
   loading.value = true
   try {
-    const { data } = await authApi.getRegister({ name: name.value.trim(), email: email.value, password: password.value })
-    const token = data?.token || data?.accessToken
-    if (token) {
-      localStorage.setItem('token', token)
-      if (data?.user) localStorage.setItem('user', JSON.stringify(data.user))
-      window.location.href = '/'
-    } else {
-      window.location.href = '/login'
-    }
+    const user = registerLocalUser({ name: name.value.trim(), email: email.value, password: password.value })
+    localStorage.setItem('token', `local-${user.role}-session`)
+    localStorage.setItem('user', JSON.stringify(user))
+    window.location.href = '/'
   } catch (error) {
     errorMessage.value = error.response?.data?.message || 'We couldn’t create your account. Please try again.'
   } finally {

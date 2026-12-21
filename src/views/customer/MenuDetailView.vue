@@ -1,7 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
-import { menuItemApi } from '../../api/menuItemApi'
 import { menuItems } from '../../stores/menu'
 import { useCartStore } from '../../stores/cart'
 
@@ -15,7 +14,7 @@ const price = computed(() => new Intl.NumberFormat(undefined, { style: 'currency
 const image = computed(() => item.value?.imageUrl || item.value?.image || item.value?.imagePath)
 onMounted(async () => {
   item.value = menuItems.value.find(row => String(row.id ?? row._id) === String(route.params.id)) || null
-  try { const { data } = await menuItemApi.getById(route.params.id); item.value = data?.data || data }
+  try { if (!item.value) error.value = 'Dish not found.' }
   catch (e) { if (!item.value) error.value = e.response?.data?.message || 'We couldn’t find this dish.' }
   finally { loading.value = false }
 })

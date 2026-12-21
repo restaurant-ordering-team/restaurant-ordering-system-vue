@@ -1,23 +1,27 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
-import { orderApi } from '../../api/orderApi'
+import { getOrders } from '../../data/localData'
 
 const route = useRoute()
 const orders = ref([])
 const loading = ref(true)
 const error = ref('')
-function unwrap(value) { return Array.isArray(value) ? value : value?.data || value?.content || value?.items || [] }
 function date(value) { if (!value) return 'Recently placed'; const parsed = new Date(value); return Number.isNaN(parsed.valueOf()) ? value : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(parsed) }
 function money(value) { return new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' }).format(Number(value || 0)) }
 function statusClass(value) { return String(value || 'pending').toLowerCase().replaceAll('_','-') }
 async function loadOrders() {
   error.value = ''; loading.value = true
-  try { const { data } = await orderApi.getAll(); orders.value = unwrap(data) }
+  try { orders.value = await fetchOrders() }
   catch (e) { error.value = e.response?.data?.message || 'We couldn’t load your orders. Please try again.' }
   finally { loading.value = false }
 }
-onMounted(loadOrders)
+let stopOrderUpdates = () => {}
+onMounted(() => {
+  void loadOrders()
+  stopOrderUpdates = subscribeToOrderUpdates(snapshot => { orders.value = snapshot; error.value = '' })
+})
+onUnmounted(() => stopOrderUpdates())
 </script>
 
 <template>

@@ -1,5 +1,14 @@
 # restaurant-ordering-system-vue
 
+## Local demo data
+
+The app currently uses JavaScript data stored in the browser. It makes no backend API requests. Sample menu items and categories are bundled with the app, while orders and registered users are saved in browser local storage.
+
+- Customer demo: `guest@example.com` / `password`
+- Admin demo: `admin` / `admin`
+
+Run `npm run dev` to start the app. To reset local accounts and orders, clear the `restaurant-local-data` local storage entry in your browser.
+
 This template should help get you started developing with Vue 3 in Vite.
 
 ## Recommended IDE Setup

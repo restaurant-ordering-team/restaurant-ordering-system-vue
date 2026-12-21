@@ -5,3 +5,4 @@ import AdminWorkspaceView from './AdminWorkspaceView.vue'
 <template>
   <AdminWorkspaceView page="reports" />
 </template>
+

@@ -1,12 +1,14 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
-import { orderApi } from '../../api/orderApi'
-import { menuItemApi } from '../../api/menuItemApi'
-import { categoryApi } from '../../api/categoryApi'
-import { authApi } from '../../api/authApi'
+import { computed, onBeforeUnmount, onMounted, nextTick, ref, watch } from 'vue'
+import { clearLocalSession, getCategories, getMenuItems } from '../../data/localData'
+import { fetchOrders, subscribeToOrderUpdates, updateKitchenOrderStatus } from '../../services/orderService'
+import { teamMembers } from '../../stores/team'
+import { getCurrentUser, getUserInitials, getUserName, getUserRoleLabel } from '../../utils/currentUser'
 
 const period = ref('Today')
 const searchQuery = ref('')
+const searchFocused = ref(false)
+const mobileNavOpen = ref(false)
 const currentPage = ref(1)
 const rowsPerPage = 10
 const rawOrders = ref([])
@@ -14,7 +16,7 @@ const menuItems = ref([])
 const categories = ref([])
 const dashboardLoading = ref(true)
 const dashboardError = ref('')
-const isOffline = ref(false)
+const isOffline = ref(true)
 const notificationOpen = ref(false)
 const profileOpen = ref(false)
 const notificationsRead = ref(false)
@@ -23,6 +25,10 @@ const statusDraft = ref('')
 const statusUpdating = ref(false)
 const statusError = ref('')
 const statusSaved = ref(false)
+const adminProfile = getCurrentUser()
+const adminName = getUserName(adminProfile)
+const adminTitle = getUserRoleLabel(adminProfile)
+const adminInitials = getUserInitials(adminProfile)
 const periods = ['Today', 'This Week', 'This Month']
 const navigation = [
   { label: 'Dashboard', to: '/admin/dashboard', icon: 'M3 3h8v8H3zM13 3h8v5h-8zM13 10h8v11h-8zM3 13h8v8H3z', active: true },
@@ -36,29 +42,14 @@ const navigation = [
   { label: 'System Settings', to: '/admin/settings', icon: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm0-5v2m0 14v2m9-9h-2M5 12H3m15.4-6.4-1.4 1.4M7 17l-1.4 1.4m12.8 0L17 17M7 7 5.6 5.6' },
   { label: 'Backup Data', to: '/admin/backup', icon: 'M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4' },
 ]
-function demoTime(hoursAgo) { return new Date(Date.now() - hoursAgo * 60 * 60 * 1000).toISOString() }
-const fallbackOrders = [
-  { id: 'ORD-9841', customerName: 'Julian Hernandez', tableName: 'T-12 (Main)', orderType: 'dine_in', status: 'completed', createdAt: demoTime(1), totalAmount: 148.5, items: [{ name: 'Truffle Mushroom Risotto', quantity: 2, price: 34.5 }, { name: 'Sparkling Water', quantity: 2, price: 6 }] },
-  { id: 'ORD-9840', customerName: 'Sophia Chen', tableName: 'Patio 04', orderType: 'takeout', status: 'preparing', createdAt: demoTime(2), totalAmount: 64, items: [{ name: 'Grilled Atlantic Salmon', quantity: 1, price: 42 }, { name: 'Seasonal Greens', quantity: 1, price: 22 }] },
-  { id: 'ORD-9839', customerName: 'Marcus Sterling', tableName: 'T-06 (Booth)', orderType: 'dine_in', status: 'preparing', createdAt: demoTime(3), totalAmount: 282, items: [{ name: 'Wagyu Beef Burger', quantity: 3, price: 44 }, { name: 'House Fries', quantity: 3, price: 18 }] },
-  { id: 'ORD-9838', customerName: 'Liam O\'Connor', tableName: 'Pickup #18', orderType: 'pickup', status: 'completed', createdAt: demoTime(4), totalAmount: 52.5, items: [{ name: 'Margherita Pizza', quantity: 1, price: 32.5 }, { name: 'Lemonade', quantity: 2, price: 10 }] },
-  { id: 'ORD-9837', customerName: 'Clara Beaumont', tableName: 'Bar Stool 02', orderType: 'delivery', status: 'pending', createdAt: demoTime(5), totalAmount: 22, items: [{ name: 'Chocolate Tart', quantity: 1, price: 22 }] },
-  { id: 'ORD-9836', customerName: 'David K. Miller', tableName: 'T-19 (Private)', orderType: 'dine_in', status: 'preparing', createdAt: demoTime(6), totalAmount: 118, items: [{ name: 'Roast Chicken', quantity: 2, price: 59 }] },
-  { id: 'ORD-9835', customerName: 'Nina Patel', tableName: 'T-03 (Window)', orderType: 'dine_in', status: 'completed', createdAt: demoTime(7), totalAmount: 86, items: [{ name: 'Truffle Mushroom Risotto', quantity: 1, price: 34 }, { name: 'House Salad', quantity: 2, price: 26 }] },
-  { id: 'ORD-9834', customerName: 'Oliver Brooks', tableName: 'Patio 02', orderType: 'takeout', status: 'ready', createdAt: demoTime(8), totalAmount: 73.5, items: [{ name: 'Grilled Atlantic Salmon', quantity: 1, price: 42 }, { name: 'Lemonade', quantity: 3, price: 10.5 }] },
-  { id: 'ORD-9833', customerName: 'Amara Wilson', tableName: 'T-08 (Main)', orderType: 'dine_in', status: 'preparing', createdAt: demoTime(9), totalAmount: 129, items: [{ name: 'Wagyu Beef Burger', quantity: 2, price: 44 }, { name: 'House Fries', quantity: 1, price: 18 }, { name: 'Cola', quantity: 1, price: 23 }] },
-  { id: 'ORD-9832', customerName: 'Ethan Park', tableName: 'Pickup #16', orderType: 'pickup', status: 'pending', createdAt: demoTime(10), totalAmount: 45, items: [{ name: 'Margherita Pizza', quantity: 1, price: 32 }, { name: 'Iced Tea', quantity: 1, price: 13 }] },
-]
-const fallbackMenuItems = fallbackOrders.flatMap((order) => order.items).map((item, index) => ({ id: 'demo-' + index, name: item.name, price: item.price }))
-const fallbackCategories = [{ id: 'demo-main', name: 'Mains' }, { id: 'demo-drink', name: 'Drinks' }, { id: 'demo-dessert', name: 'Desserts' }]
-function unwrap(payload) {
-  let value = payload
-  for (let i = 0; i < 4; i += 1) {
-    if (Array.isArray(value)) return value
-    if (!value || typeof value !== 'object') return []
-    value = value.content ?? value.items ?? value.orders ?? value.menuItems ?? value.categories ?? value.results ?? value.data
-  }
-  return Array.isArray(value) ? value : []
+function statusClass(value) {
+  const status = String(value || 'pending').toLowerCase().replaceAll('_', ' ').trim()
+  if (status === 'in kitchen' || status === 'ready') return 'in-kitchen'
+  return status.replaceAll(' ', '-')
+}
+function statusLabel(value) {
+  const status = String(value || 'pending').toLowerCase().replaceAll('_', ' ').trim()
+  return status.replace(/\b\w/g, letter => letter.toUpperCase())
 }
 function orderLines(order) {
   const lines = order.items || order.orderItems || order.lines || []
@@ -110,10 +101,10 @@ const stats = computed(() => {
   const grossSales = periodOrders.value.reduce((total, order) => total + orderAmount(order), 0)
   const guests = new Set(periodOrders.value.map((order) => order.customerId || order.guestId || order.customer?.id || order.user?.id || order.customer?.name || order.customerName).filter(Boolean))
   return [
-    { label: 'Gross Sales', value: dashboardLoading.value ? 'Loading...' : money(grossSales), delta: 'From orders', note: `${periodOrders.value.length} orders`, icon: '$', tone: 'blue' },
+        { label: 'Gross Sales', value: dashboardLoading.value ? 'Loading...' : money(grossSales), delta: 'From orders', note: `${periodOrders.value.length} orders`, icon: '$', tone: 'blue' },
     { label: 'Total Tickets', value: dashboardLoading.value ? 'Loading...' : `${periodOrders.value.length} Orders`, delta: 'Selected period', note: period.value, icon: '#', tone: 'indigo' },
     { label: 'Total Guests', value: dashboardLoading.value ? 'Loading...' : guests.size ? `${guests.size} Guests` : '—', delta: 'From orders', note: 'Unique customers', icon: 'G', tone: 'green' },
-    { label: 'Floor & Kitchen Staff', value: '—', delta: 'Not connected', note: 'Staff API unavailable', icon: 'S', tone: 'gray' },
+    { label: 'Floor & Kitchen Staff', value: teamMembers.value.length, delta: 'Team directory', note: `${teamMembers.value.filter(user => user.active).length} active on shift`, icon: 'S', tone: 'gray' },
   ]
 })
 const orders = computed(() => normalizedOrders.value)
@@ -123,8 +114,18 @@ const filteredOrders = computed(() => {
   if (!query) return orders.value
   return orders.value.filter((order) => [order.id, order.customer, order.table, order.items, order.itemNames, order.status, order.amount].some((value) => String(value).toLowerCase().includes(query)))
 })
+const matchingMenuItems = computed(() => {
+  const query = searchQuery.value.trim().toLowerCase()
+  if (!query) return []
+  return menuItems.value.filter(item => `${item.name || item.title || ''} ${item.category?.name || item.category || item.categoryName || ''} ${item.description || ''}`.toLowerCase().includes(query)).slice(0, 5)
+})
 const pageCount = computed(() => Math.max(1, Math.ceil(filteredOrders.value.length / rowsPerPage)))
 const visibleOrders = computed(() => filteredOrders.value.slice((currentPage.value - 1) * rowsPerPage, currentPage.value * rowsPerPage))
+const pageNumbers = computed(() => {
+  const start = Math.max(1, Math.min(currentPage.value - 2, pageCount.value - 4))
+  const end = Math.min(pageCount.value, start + 4)
+  return Array.from({ length: end - start + 1 }, (_, index) => start + index)
+})
 const selectedOrderLines = computed(() => {
   if (!selectedOrder.value) return []
   return orderLines(selectedOrder.value.raw).map((line) => {
@@ -143,7 +144,15 @@ const orderRange = computed(() => {
   const suffix = searchQuery.value.trim() ? 'matching orders' : 'orders'
   return `Showing ${first}-${last} of ${filteredOrders.value.length} ${suffix}`
 })
+const selectedOrderSubtotal = computed(() => selectedOrderLines.value.reduce((sum, line) => sum + line.total, 0))
+const selectedOrderDate = computed(() => {
+  const value = selectedOrder.value && dateValue(selectedOrder.value.raw)
+  if (!value) return 'Not provided'
+  const parsed = new Date(value)
+  return Number.isNaN(parsed.valueOf()) ? String(value) : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(parsed)
+})
 watch(searchQuery, () => { currentPage.value = 1 })
+watch(pageCount, count => { if (currentPage.value > count) currentPage.value = count })
 
 function openOrder(order) {
   selectedOrder.value = order
@@ -164,18 +173,12 @@ async function updateSelectedStatus() {
   const selected = selectedOrder.value
   const rawId = selected.raw.id || selected.raw._id || selected.raw.orderNumber
   try {
-    if (!isOffline.value) {
-      const response = await orderApi.updateStatus(rawId, statusDraft.value)
-      const updated = response?.data?.data || response?.data
-      if (updated && typeof updated === 'object') Object.assign(selected.raw, updated)
-      else selected.raw.status = statusDraft.value
-    } else {
-      selected.raw.status = statusDraft.value
-    }
+    const updated = await updateKitchenOrderStatus(rawId, statusDraft.value)
+    if (updated) Object.assign(selected.raw, updated)
     selectedOrder.value = { ...selected, status: String(selected.raw.status).replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase()) }
     statusSaved.value = true
   } catch (error) {
-    statusError.value = messageFrom(error)
+    statusError.value = error.message || 'Unable to update this order.'
   } finally {
     statusUpdating.value = false
   }
@@ -220,22 +223,65 @@ const topItems = computed(() => {
 })
 const channelRows = computed(() => {
   const definitions = [
-    { label: 'Dine-In Table Service', match: /dine|table|restaurant/ },
-    { label: 'Takeout / Counter Pickup', match: /take.?out|pickup|counter/ },
-    { label: 'Curbside & Delivery', match: /curbside|delivery/ },
+    { key: 'dine-in', label: 'Dine-In' },
+    { key: 'takeout', label: 'Takeout' },
+    { key: 'delivery', label: 'Delivery' },
   ]
-  return definitions.map((channel) => {
-    const count = periodOrders.value.filter((order) => channel.match.test(String(order.channel || order.orderType || order.fulfillmentType || order.serviceType || '').toLowerCase())).length
-    return { ...channel, count, percentage: periodOrders.value.length ? Math.round(count / periodOrders.value.length * 100) : 0 }
+  const counts = Object.fromEntries(definitions.map(channel => [channel.key, 0]))
+  for (const order of periodOrders.value) {
+    const orderType = [order.channel, order.orderType, order.fulfillmentType, order.serviceType, order.order_type, order.deliveryMethod, order.fulfillmentMethod]
+      .filter(Boolean).join(' ').toLowerCase().replaceAll('_', '-')
+    const location = [order.tableNumber, order.tableId, order.table?.number, order.table?.name, order.tableName, order.area]
+      .filter(Boolean).join(' ').toLowerCase()
+    const hasTable = Boolean(order.tableNumber || order.tableId || order.table?.number || order.table?.name || order.tableName)
+    const key = /delivery|curbside/.test(`${orderType} ${location}`) ? 'delivery'
+      : /take.?out|pickup|counter/.test(`${orderType} ${location}`) ? 'takeout'
+        : /dine|table|restaurant|on.?site/.test(orderType) || hasTable ? 'dine-in' : 'takeout'
+    counts[key] += 1
+  }
+  const total = periodOrders.value.length
+  const percentages = definitions.map(channel => total ? counts[channel.key] / total * 100 : 0)
+  const rounded = percentages.map(Math.floor)
+  let remainder = total ? 100 - rounded.reduce((sum, value) => sum + value, 0) : 0
+  const remainderOrder = percentages.map((value, index) => ({ index, fraction: value - rounded[index] })).sort((a, b) => b.fraction - a.fraction)
+  for (let index = 0; index < remainder; index += 1) rounded[remainderOrder[index % remainderOrder.length].index] += 1
+  return definitions.map((channel, index) => {
+    const count = counts[channel.key]
+    return { ...channel, count, percentage: rounded[index] }
   })
 })
 const channelGradient = computed(() => {
   const portions = channelRows.value.map((channel) => channel.percentage)
+  if (!periodOrders.value.length) return 'conic-gradient(#e6edf5 0 100%)'
   const first = portions[0]
   const second = first + portions[1]
-  return 'conic-gradient(#007bff 0 ' + first + '%, #65a2ff ' + first + '% ' + second + '%, #c8dcff ' + second + '% 100%)'
+  return 'conic-gradient(#168bf5 0 ' + first + '%, #65a2ff ' + first + '% ' + second + '%, #b8d8f8 ' + second + '% 100%)'
 })
 const revenueSeries = computed(() => {
+  if (period.value === 'Today') {
+    const hourlyRevenue = Array(24).fill(0)
+    for (const order of periodOrders.value) {
+      const timestamp = orderTimestamp(order)
+      if (!timestamp) continue
+      const date = new Date(timestamp)
+      if (date.toDateString() === new Date().toDateString()) hourlyRevenue[date.getHours()] += orderAmount(order)
+    }
+    return hourlyRevenue.map((value, hour) => ({ label: `${hour % 12 || 12}${hour < 12 ? 'a' : 'p'}`, value }))
+  }
+  if (period.value === 'This Month') {
+    const now = new Date()
+    const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()
+    const dailyRevenue = Array(daysInMonth).fill(0)
+    for (const order of periodOrders.value) {
+      const timestamp = orderTimestamp(order)
+      if (!timestamp) continue
+      const date = new Date(timestamp)
+      if (date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth()) {
+        dailyRevenue[date.getDate() - 1] += orderAmount(order)
+      }
+    }
+    return dailyRevenue.map((value, index) => ({ label: String(index + 1), value }))
+  }
   const monday = new Date()
   monday.setHours(0, 0, 0, 0)
   monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7))
@@ -249,48 +295,74 @@ const revenueSeries = computed(() => {
     return { label: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][index], value }
   })
 })
-function chartPath(values) {
-  const max = Math.max(...values, 1)
-  const points = values.map((value, index) => ({ x: index * (620 / Math.max(values.length - 1, 1)), y: 205 - (value / max) * 170 }))
-  return points.map((point, index) => {
-    if (index === 0) return `M${point.x} ${point.y}`
-    const previous = points[index - 1]
-    const middle = (previous.x + point.x) / 2
-    return `C${middle} ${previous.y} ${middle} ${point.y} ${point.x} ${point.y}`
-  }).join(' ')
-}
-const revenueLinePath = computed(() => chartPath(revenueSeries.value.map((day) => day.value)))
-const revenueAreaPath = computed(() => `${revenueLinePath.value} L620 213 L0 213 Z`)
-const revenueMax = computed(() => Math.ceil(Math.max(...revenueSeries.value.map((day) => day.value), 0) / 1000) * 1000 || 1000)
+const revenueMax = computed(() => {
+  const highest = Math.max(...revenueSeries.value.map(day => day.value), 0)
+  return highest > 0 ? highest * 1.12 : 100
+})
 const revenueTicks = computed(() => [revenueMax.value, revenueMax.value * .75, revenueMax.value * .5, revenueMax.value * .25, 0])
+const revenueAverage = computed(() => revenueSeries.value.reduce((sum, day) => sum + day.value, 0) / Math.max(revenueSeries.value.length, 1))
+const revenueBars = computed(() => {
+  const slot = 620 / revenueSeries.value.length
+  return revenueSeries.value.map((point, index) => {
+    const height = point.value / revenueMax.value * 170
+    return { x: index * slot + slot * .2, y: 213 - height, width: slot * .6, height }
+  })
+})
+const targetLineY = computed(() => 213 - (revenueAverage.value / revenueMax.value) * 170)
 const targetLinePath = computed(() => {
-  const average = revenueSeries.value.reduce((sum, day) => sum + day.value, 0) / Math.max(revenueSeries.value.length, 1)
-  const y = 205 - (average / Math.max(...revenueSeries.value.map((day) => day.value), 1)) * 170
-  return `M0 ${y}H620`
+  return `M0 ${targetLineY.value}H620`
 })
 const peakDay = computed(() => revenueSeries.value.reduce((peak, day) => day.value > peak.value ? day : peak, { label: '—', value: 0 }))
 
-function messageFrom(error) { return error?.response?.data?.message || error?.message || 'Unable to load dashboard data.' }
 async function loadDashboard() {
   dashboardLoading.value = true
-  dashboardError.value = ''
-  const results = await Promise.allSettled([orderApi.getAll(), menuItemApi.getAll(), categoryApi.getAll()])
-  if (results[0].status === 'fulfilled') rawOrders.value = unwrap(results[0].value.data)
-  else {
-    rawOrders.value = fallbackOrders
-    dashboardError.value = messageFrom(results[0].reason)
+  await nextTick()
+  try {
+    rawOrders.value = await fetchOrders()
+    menuItems.value = getMenuItems()
+    categories.value = getCategories()
+    dashboardError.value = 'Local demo data'
+  } catch (error) {
+    dashboardError.value = error.message || 'Could not load local dashboard data.'
+  } finally {
+    dashboardLoading.value = false
   }
-  if (results[1].status === 'fulfilled') menuItems.value = unwrap(results[1].value.data)
-  else menuItems.value = fallbackMenuItems
-  if (results[2].status === 'fulfilled') categories.value = unwrap(results[2].value.data)
-  else categories.value = fallbackCategories
-  const failedRequest = results.find((result) => result.status === 'rejected')
-  isOffline.value = Boolean(failedRequest)
-  if (failedRequest && !dashboardError.value) dashboardError.value = messageFrom(failedRequest.reason)
-  if (!failedRequest) dashboardError.value = ''
-  dashboardLoading.value = false
 }
-onMounted(loadDashboard)
+function handleGlobalKeydown(event) {
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+    event.preventDefault()
+    document.querySelector('.dashboard-search input')?.focus()
+    return
+  }
+  if (event.key === 'Escape') {
+    closeOrder()
+    searchFocused.value = false
+    mobileNavOpen.value = false
+  }
+}
+let stopOrderUpdates = () => {}
+function applyOrderSnapshot(latestOrders) {
+  rawOrders.value = latestOrders
+  if (!selectedOrder.value) return
+  const selectedId = String(selectedOrder.value.raw.id || selectedOrder.value.raw._id || selectedOrder.value.raw.orderNumber)
+  const currentOrder = latestOrders.find(order => String(order.id || order._id || order.orderNumber) === selectedId)
+  if (!currentOrder) { closeOrder(); return }
+  selectedOrder.value = {
+    ...selectedOrder.value,
+    raw: currentOrder,
+    status: String(currentOrder.status || 'pending').replaceAll('_', ' ').replace(/\b\w/g, letter => letter.toUpperCase()),
+  }
+  if (!statusUpdating.value) statusDraft.value = String(currentOrder.status || 'pending')
+}
+onMounted(() => {
+  void loadDashboard()
+  stopOrderUpdates = subscribeToOrderUpdates(applyOrderSnapshot)
+  window.addEventListener('keydown', handleGlobalKeydown)
+})
+onBeforeUnmount(() => {
+  stopOrderUpdates()
+  window.removeEventListener('keydown', handleGlobalKeydown)
+})
 watch(period, () => { currentPage.value = 1 })
 
 function toggleNotifications() {
@@ -307,29 +379,29 @@ function closeHeaderMenus() {
   profileOpen.value = false
 }
 function handleLogout() {
-  authApi.logout()
+  clearLocalSession()
   window.location.href = '/admin/login'
 }
 </script>
 
 <template>
   <main class="admin-dashboard" @click="closeHeaderMenus">
-    <aside class="admin-sidebar">
-      <a class="admin-brand" href="/admin"><span class="brand-symbol">R</span><span>RestoAdmin</span></a>
-      <nav class="admin-nav" aria-label="Admin navigation">
+    <aside class="admin-sidebar" :class="{ 'mobile-open': mobileNavOpen }">
+      <div class="admin-brand-wrap"><a class="admin-brand" href="/admin"><span class="brand-symbol">R</span><span>RestoAdmin</span></a><button class="mobile-nav-toggle" type="button" :aria-expanded="mobileNavOpen" aria-controls="admin-navigation" :aria-label="mobileNavOpen ? 'Close navigation' : 'Open navigation'" @click="mobileNavOpen = !mobileNavOpen"><span></span><span></span><span></span></button></div>
+      <nav id="admin-navigation" class="admin-nav" :class="{ 'mobile-open': mobileNavOpen }" aria-label="Admin navigation">
         <a v-for="item in navigation" :key="item.label" :href="item.to" :class="{ active: item.active }">
           <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path :d="item.icon" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
           <span>{{ item.label }}</span>
         </a>
       </nav>
-      <a class="logout-link" href="/admin/login"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3m9-9h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1h-8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>Logout</a>
+      <button class="logout-link" :class="{ 'mobile-open': mobileNavOpen }" type="button" @click="handleLogout"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3m9-9h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1h-8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>Logout</button>
     </aside>
 
     <section class="dashboard-main">
       <header class="dashboard-topbar">
         <div class="mobile-brand">RestoAdmin</div>
-        <label class="dashboard-search"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3" stroke="currentColor" stroke-width="1.7"/><path d="m16 16 4.3 4.3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><input v-model="searchQuery" type="search" placeholder="Search orders, tables, items..." /><kbd>⌘K</kbd></label>
-        <span class="role-pill">Super Administrator</span>
+        <div class="dashboard-search-wrap"><label class="dashboard-search"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3" stroke="currentColor" stroke-width="1.7"/><path d="m16 16 4.3 4.3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><input v-model="searchQuery" type="search" placeholder="Search orders, customers, tables, menu..." @focus="searchFocused = true" @keydown.esc="searchFocused = false" /><button v-if="searchQuery" type="button" class="clear-search" aria-label="Clear search" @click="searchQuery = ''; searchFocused = false">×</button></label><div v-if="searchFocused && searchQuery.trim()" class="search-results"><p>Matching menu items</p><button v-for="item in matchingMenuItems" :key="item.id ?? item._id ?? item.name" type="button" @mousedown.prevent="searchQuery = item.name || item.title; searchFocused = false"><span>{{ item.name || item.title }}</span><small>{{ item.category?.name || item.category || item.categoryName || 'Menu item' }} <b>{{ money(item.price) }}</b></small></button><span v-if="!matchingMenuItems.length" class="search-empty">No menu items found. Orders, customers and tables are still filtered below.</span></div></div>
+        <span class="role-pill">{{ adminTitle }}</span>
         <span v-if="isOffline" class="offline-pill" :title="dashboardError">Demo data</span>
         <div class="header-popovers">
           <div class="popover-anchor">
@@ -345,10 +417,10 @@ function handleLogout() {
           </div>
           <div class="popover-anchor">
             <button class="profile-trigger" type="button" :aria-expanded="profileOpen" @click.stop="toggleProfile">
-              <span class="avatar">EV</span><span class="profile-name"><b>Elena Vance</b><small>General Manager</small></span><span class="profile-chevron">v</span>
+              <span class="avatar">{{ adminInitials }}</span><span class="profile-name"><b>{{ adminName }}</b><small>{{ adminTitle }}</small></span><span class="profile-chevron">⌄</span>
             </button>
             <section v-if="profileOpen" class="header-dropdown profile-dropdown" aria-label="Profile menu" @click.stop>
-              <div class="dropdown-user"><span class="avatar">EV</span><span><b>Elena Vance</b><small>General Manager</small></span></div>
+              <div class="dropdown-user"><span class="avatar">{{ adminInitials }}</span><span><b>{{ adminName }}</b><small>{{ adminTitle }}</small></span></div>
               <a href="/admin">Dashboard</a>
               <button class="dropdown-logout" type="button" @click="handleLogout"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3m9-9h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1h-8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>Sign out</button>
             </section>
@@ -358,8 +430,8 @@ function handleLogout() {
 
       <div class="dashboard-content">
         <div v-if="isOffline" class="offline-banner" role="status" :title="dashboardError">
-          <span>API unavailable. Showing sample dashboard data.</span>
-          <button type="button" @click="loadDashboard">Retry</button>
+          <span>Local demo data is active. Orders and status changes save in this browser.</span>
+          <button type="button" :disabled="dashboardLoading" @click="loadDashboard">{{ dashboardLoading ? 'Refreshing…' : 'Refresh data' }}</button>
         </div>
         <div class="dashboard-title-row">
           <div><p class="live-state"><i></i> LIVE OPERATIONS <span>•</span> FLOOR ACTIVE</p><h1>Dashboard Overview <span>—</span> Grand Central<br class="title-break" /> Bistro</h1></div>
@@ -376,33 +448,32 @@ function handleLogout() {
 
         <section class="analytics-grid">
           <article class="panel revenue-panel">
-            <div class="panel-heading"><div><h2>Daily Revenue Velocity</h2><p>Aggregated hourly checkout velocity & peak banquet turn rates</p></div><div class="chart-legend"><span><i></i>Revenue</span><span><i></i>Average Target</span></div></div>
+            <div class="panel-heading"><div><h2>Revenue</h2><p>{{ period === 'Today' ? 'Revenue by hour' : period === 'This Week' ? 'Revenue by day this week' : 'Revenue by day this month' }}</p></div><div class="chart-legend"><span><i></i>Revenue</span><span class="target-legend"><i></i>Average Target {{ money(revenueAverage) }}</span></div></div>
             <div class="chart-wrap">
               <div class="chart-y-labels"><span v-for="tick in revenueTicks" :key="tick">{{ money(tick) }}</span></div>
-              <svg class="revenue-chart" viewBox="0 0 620 240" preserveAspectRatio="none" role="img" aria-label="Revenue rises through the day and peaks around 9 PM">
-                <defs><linearGradient id="revenueFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#2875ff" stop-opacity=".24"/><stop offset="1" stop-color="#2875ff" stop-opacity="0"/></linearGradient></defs>
-                <path class="grid-line" d="M0 25H620M0 72H620M0 119H620M0 166H620M0 213H620"/>
+              <svg class="revenue-chart" viewBox="0 0 620 240" preserveAspectRatio="none" role="img" :aria-label="`Revenue by ${period === 'Today' ? 'hour' : 'day'} for ${period}`">
+                <path class="grid-line" d="M0 43H620M0 85.5H620M0 128H620M0 170.5H620M0 213H620"/>
                 <path class="target-line" :d="targetLinePath"/>
-                <path class="revenue-area" :d="revenueAreaPath"/>
-                <path class="revenue-line" :d="revenueLinePath"/>
+                <text class="target-value-label" x="616" :y="Math.max(15, targetLineY - 6)" text-anchor="end">{{ money(revenueAverage) }}</text>
+                <rect v-for="(bar, index) in revenueBars" :key="revenueSeries[index].label" class="revenue-bar" :x="bar.x" :y="bar.y" :width="bar.width" :height="bar.height" rx="2"/>
               </svg>
-              <div class="chart-x-labels"><span v-for="day in revenueSeries" :key="day.label" :class="{ today: day.label === new Intl.DateTimeFormat(undefined, { weekday: 'short' }).format(new Date()) }">{{ day.label }}</span></div>
+              <div class="chart-x-labels"><template v-for="(day, index) in revenueSeries" :key="day.label"><span v-if="(period !== 'Today' || index % 2 === 0) && (period !== 'This Month' || index % 3 === 0 || index === revenueSeries.length - 1)">{{ day.label }}</span></template></div>
               <div v-if="peakDay.value > 0" class="peak-tip"><b>Peak: {{ peakDay.label }}</b><span>{{ money(peakDay.value) }}</span></div>
             </div>
           </article>
 
           <article class="panel channel-panel">
-            <div class="panel-heading"><div><h2>Channel Distribution</h2><p>Customer dining flow breakdown</p></div><span class="small-chip">Weekly</span></div>
+            <div class="panel-heading"><div><h2>Channel Distribution</h2><p>Customer dining flow breakdown</p></div><span class="small-chip">{{ period }}</span></div>
             <div class="donut-area"><div class="donut" :style="{ background: channelGradient }"><div><strong>{{ periodOrders.length.toLocaleString() }}</strong><span>TOTAL ORDERS</span></div></div></div>
             <ul class="channel-list"><li v-for="(channel, index) in channelRows" :key="channel.label"><span><i class="channel-dot" :class="['dinein', 'pickup', 'delivery'][index]"></i>{{ channel.label }}</span><span>{{ channel.count }} orders <b>{{ channel.percentage }}%</b></span></li></ul>
           </article>
         </section>
 
         <section class="lower-grid">
-          <article class="panel orders-panel">
+          <article id="orders" class="panel orders-panel">
             <div class="panel-heading"><div class="orders-title"><h2>Recent Live Orders</h2><span class="live-chip">Active Floor</span></div><a href="#orders">View All <span>→</span></a></div>
-            <div class="orders-table-wrap"><table><thead><tr><th>Order ID</th><th>Customer</th><th>Table / Area</th><th>Items</th><th>Amount</th><th>Status</th><th>Time</th></tr></thead><tbody><tr v-for="order in visibleOrders" :key="order.id" class="order-row" tabindex="0" @click="openOrder(order)" @keydown.enter="openOrder(order)"><td><a href="#order" @click.prevent.stop="openOrder(order)">{{ order.id }}</a></td><td>{{ order.customer }}</td><td><span class="table-tag">{{ order.table }}</span></td><td>{{ order.items }}</td><td>{{ order.amount }}</td><td><span class="status-tag" :class="order.status.toLowerCase().replace(' ', '-')">{{ order.status }}</span></td><td class="muted-cell">{{ order.time }}</td></tr><tr v-if="visibleOrders.length === 0"><td colspan="7" class="no-results">No orders match your search.</td></tr></tbody></table></div>
-            <div class="table-footer"><span>{{ orderRange }}</span><div><button type="button" :disabled="currentPage === 1" @click="currentPage = Math.max(1, currentPage - 1)">Prev</button><button type="button" :class="{ 'current-page': currentPage === 1 }" @click="currentPage = 1">1</button><button type="button" :class="{ 'current-page': currentPage === 2 }" :disabled="pageCount < 2" @click="currentPage = 2">2</button><button type="button" :disabled="currentPage >= pageCount" @click="currentPage = Math.min(pageCount, currentPage + 1)">Next</button></div></div>
+            <div class="orders-table-wrap"><table><thead><tr><th>Order ID</th><th>Customer</th><th>Table / Area</th><th>Items</th><th>Amount</th><th>Status</th><th>Time</th></tr></thead><tbody><tr v-if="dashboardLoading"><td colspan="7"><span class="table-loading"><i></i> Loading local orders…</span></td></tr><tr v-for="order in visibleOrders" :key="order.id" class="order-row" tabindex="0" @click="openOrder(order)" @keydown.enter="openOrder(order)" @keydown.space.prevent="openOrder(order)"><td><button type="button" class="order-id-link" @click.stop="openOrder(order)">{{ order.id }}</button></td><td>{{ order.customer }}</td><td><span class="table-tag">{{ order.table }}</span></td><td>{{ order.items }}</td><td>{{ order.amount }}</td><td><span class="status-tag" :class="statusClass(order.raw.status)">{{ statusLabel(order.raw.status) }}</span></td><td class="muted-cell">{{ order.time }}</td></tr><tr v-if="!dashboardLoading && visibleOrders.length === 0"><td colspan="7" class="no-results">No orders match your search.</td></tr></tbody></table></div>
+            <div class="table-footer"><span>{{ orderRange }}</span><div class="pagination-controls"><button type="button" :disabled="currentPage === 1" aria-label="Previous page" @click="currentPage = Math.max(1, currentPage - 1)">Prev</button><button v-for="page in pageNumbers" :key="page" type="button" :aria-label="`Page ${page}`" :aria-current="currentPage === page ? 'page' : undefined" :class="{ 'current-page': currentPage === page }" @click="currentPage = page">{{ page }}</button><button type="button" :disabled="currentPage >= pageCount" aria-label="Next page" @click="currentPage = Math.min(pageCount, currentPage + 1)">Next</button></div></div>
           </article>
 
           <div class="side-stack">
@@ -416,11 +487,11 @@ function handleLogout() {
       <div v-if="selectedOrder" class="order-drawer-backdrop" @click.self="closeOrder">
         <aside class="order-drawer" role="dialog" aria-modal="true" :aria-label="'Order details ' + selectedOrder.id">
           <header class="drawer-header"><div><span class="drawer-eyebrow">ORDER DETAILS</span><h2>{{ selectedOrder.id }}</h2></div><button type="button" aria-label="Close order details" @click="closeOrder">×</button></header>
-          <section class="drawer-section"><h3>Customer</h3><p class="drawer-customer">{{ selectedOrder.customer }}</p><p class="drawer-muted">{{ selectedOrder.raw.customer?.email || selectedOrder.raw.email || selectedOrder.raw.customerEmail || 'Contact details not provided' }}</p></section>
-          <section class="drawer-section drawer-facts"><div><span>Table / Area</span><strong>{{ selectedOrder.table }}</strong></div><div><span>Order time</span><strong>{{ selectedOrder.time }}</strong></div></section>
+          <section class="drawer-section"><h3>Customer</h3><p class="drawer-customer">{{ selectedOrder.customer }}</p><p class="drawer-muted">{{ selectedOrder.raw.customer?.phone || selectedOrder.raw.phone || selectedOrder.raw.customerPhone || 'Phone number not provided' }}</p></section>
+          <section class="drawer-section drawer-facts"><div><span>Table / Area</span><strong>{{ selectedOrder.table }}</strong></div><div><span>Order date & time</span><strong>{{ selectedOrderDate }}</strong></div><div><span>Payment method</span><strong>{{ statusLabel(String(selectedOrder.raw.paymentMethod || selectedOrder.raw.payment?.method || 'Not provided').replaceAll('-', ' ')) }}</strong></div><div><span>Current status</span><strong><span class="status-tag" :class="statusClass(selectedOrder.raw.status)">{{ statusLabel(selectedOrder.raw.status) }}</span></strong></div></section>
           <section class="drawer-section"><h3>Ordered items</h3><ul class="drawer-lines"><li v-for="(line, index) in selectedOrderLines" :key="index"><span><b>{{ line.name }}</b><small>Qty {{ line.quantity }} · {{ money(line.price) }} each</small></span><strong>{{ money(line.total) }}</strong></li><li v-if="!selectedOrderLines.length" class="drawer-muted">Item details are unavailable.</li></ul></section>
-          <div class="drawer-total"><span>Payment total</span><strong>{{ selectedOrder.amount }}</strong></div>
-          <section class="drawer-section status-editor"><label for="order-status">Order status</label><select id="order-status" v-model="statusDraft"><option value="pending">Pending</option><option value="preparing">Preparing</option><option value="ready">Ready</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select><p v-if="statusError" class="drawer-error" role="alert">{{ statusError }}</p><p v-if="statusSaved" class="drawer-success" role="status">Status updated.</p><button type="button" class="status-save" :disabled="statusUpdating" @click="updateSelectedStatus">{{ statusUpdating ? 'Saving…' : 'Update status' }}</button></section>
+          <div class="drawer-costs"><div><span>Subtotal</span><strong>{{ money(selectedOrderSubtotal) }}</strong></div><div class="drawer-total"><span>Total price</span><strong>{{ money(orderAmount(selectedOrder.raw)) }}</strong></div></div>
+          <section class="drawer-section status-editor"><label for="order-status">Update order status</label><select id="order-status" v-model="statusDraft"><option value="pending">Pending</option><option value="in_kitchen">In Kitchen</option><option value="preparing">Preparing</option><option value="ready">Ready</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select><p v-if="statusError" class="drawer-error" role="alert">{{ statusError }}</p><p v-if="statusSaved" class="drawer-success" role="status">Status updated and saved.</p><button type="button" class="status-save" :disabled="statusUpdating" @click="updateSelectedStatus">{{ statusUpdating ? 'Saving…' : 'Update status' }}</button></section>
         </aside>
       </div>
     </Teleport>
@@ -446,13 +517,13 @@ function handleLogout() {
 .dashboard-alert { margin: 0 0 14px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 12px; border: 1px solid #f1c9c3; border-radius: 9px; background: #fff4f2; color: #9e463b; font-size: 11px; }
 .dashboard-alert button { padding: 5px 10px; border: 0; border-radius: 6px; background: #fff; color: #8d342c; font: 600 10px 'DM Sans',sans-serif; cursor: pointer; }
 .chart-x-labels span.today { color: #007bff; font-weight: 700; }
-.top-items:empty::after { content: 'Order item details are not available from the API yet.'; display: block; padding: 16px 4px; color: #858b96; font-size: 10px; }
+.top-items:empty::after { content: 'Order item details are not available yet.'; display: block; padding: 16px 4px; color: #858b96; font-size: 10px; }
 .occupancy-panel .panel-heading p { font-size: 0; }
-.occupancy-panel .panel-heading p::after { content: 'Table metrics are not available from the connected API.'; font-size: 8px; }
+.occupancy-panel .panel-heading p::after { content: 'Table metrics are not available yet.'; font-size: 8px; }
 .occupancy-track { display: none; }
 .pace-grid { display: block; }
 .pace-grid > div { display: none; }
-.pace-grid::after { content: 'Preparation time and staffing metrics require additional API data.'; display: block; padding-top: 4px; color: #858b96; font-size: 9px; }
+.pace-grid::after { content: 'Preparation and staffing metrics are not available yet.'; display: block; padding-top: 4px; color: #858b96; font-size: 9px; }
 @media(min-width:1101px) { .admin-sidebar { width: 240px; flex-basis: 240px; } }
 </style>
 <style>
@@ -708,8 +779,108 @@ td { padding: 14px; font-size: 13px; }
 @media (max-width: 560px) {
   .admin-dashboard { height: 100dvh; flex-direction: column; }
   .admin-sidebar { width: 100%; height: 56px; min-height: 56px; flex: 0 0 56px; }
-  .dashboard-main { height: calc(100dvh - 56px); }
+  .dashboard-main { height: auto; min-height: 0; flex: 1 1 0; }
   .dashboard-content { min-height: 0; padding: 20px 14px 28px; }
   .order-drawer { padding: 22px 18px; }
 }
+</style>
+<style>
+.admin-dashboard { --accent: #168bf5; --accent-dark: #0877da; --line: #e6ebf2; --muted: #738196; background: #f4f7fb; color: #243247; }
+.admin-sidebar { z-index: 12; background: #fff; border-color: var(--line); box-shadow: 8px 0 28px #20334c0d; }
+.admin-brand-wrap { height: 76px; flex: 0 0 76px; display: flex; align-items: center; justify-content: space-between; }
+.admin-brand { flex: 1; }
+.brand-symbol { background: #eaf4ff; color: var(--accent); }
+.admin-nav { gap: 7px; }
+.admin-nav a { transition: color .16s ease, background .16s ease, transform .16s ease, box-shadow .16s ease; }
+.admin-nav a:hover:not(.active) { color: #116fc4; background: #eef6ff; transform: translateX(2px); }
+.admin-nav svg, .logout-link svg { width: 20px; height: 20px; }
+.admin-nav a.active { background: var(--accent); border-color: var(--accent); box-shadow: 0 6px 16px #168bf533; }
+.logout-link { width: calc(100% - 32px); flex: 0 0 auto; margin: auto 16px 20px; justify-content: flex-start; border: 1px solid #f2dede; background: #fff; cursor: pointer; font: 600 14px 'DM Sans', sans-serif; transition: color .16s, background .16s, border-color .16s; }
+.logout-link:hover { border-color: #f1cccc; background: #fff6f5; }
+.dashboard-topbar { box-shadow: 0 3px 18px #20334c0c; }
+.dashboard-search-wrap { position: relative; width: clamp(320px, 35vw, 500px); flex: 0 1 500px; }
+.dashboard-search { width: 100%; border-color: #dfe7f0; background: #f8fafc; transition: border-color .16s, box-shadow .16s; }
+.dashboard-search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px #168bf51c; }
+.clear-search { width: 25px; height: 25px; flex: none; border: 0; border-radius: 50%; background: #e8edf4; color: #56657a; font-size: 18px; cursor: pointer; }
+.search-results { position: absolute; z-index: 30; top: calc(100% + 9px); left: 0; width: 100%; max-height: 330px; overflow: auto; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: #fff; box-shadow: 0 16px 36px #1d2b3d20; }
+.search-results > p { margin: 4px 8px 7px; color: #7a8799; font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.search-results > button { width: 100%; padding: 9px 10px; display: grid; gap: 4px; border: 0; border-radius: 8px; background: transparent; color: #29384d; text-align: left; cursor: pointer; }
+.search-results > button:hover { background: #f0f7ff; }
+.search-results small { display: flex; justify-content: space-between; color: #7b8798; font-size: 11px; }
+.search-empty { display: block; padding: 10px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.header-popovers { margin-left: auto; }
+.dashboard-content { background: #f4f7fb; }
+.admin-dashboard .stat-card, .admin-dashboard .panel { border-color: #e7ecf3; box-shadow: 0 4px 18px #21344d0a; }
+.orders-table-wrap { border: 1px solid #edf0f4; border-radius: 10px; }
+.orders-table-wrap table { min-width: 760px; }
+.orders-table-wrap th { padding: 13px 12px; color: #68778b; font-size: 10px; font-weight: 700; letter-spacing: .05em; }
+.orders-table-wrap td { padding: 13px 12px; font-size: 12px; }
+.order-row { transition: background-color .16s ease; }
+.order-row:hover, .order-row:focus-visible { background: #f2f8ff; }
+.order-id-link { padding: 2px 0; border: 0; background: none; color: var(--accent-dark); font: 700 12px 'DM Sans', sans-serif; text-decoration: underline; text-decoration-color: #168bf566; text-underline-offset: 3px; cursor: pointer; }
+.order-id-link:hover { color: #045aa8; text-decoration-color: currentColor; }
+.status-tag { display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; border: 1px solid transparent; border-radius: 999px; font-size: 10px; font-weight: 700; line-height: 1; white-space: nowrap; }
+.status-tag::before { width: 6px; height: 6px; border-radius: 50%; background: currentColor; content: ''; }
+.status-tag.pending { color: #986500; background: #fff5d8; border-color: #f7e8b5; }
+.status-tag.in-kitchen { color: #116fc4; background: #e8f4ff; border-color: #cfe7ff; }
+.status-tag.preparing { color: #b65c08; background: #fff0df; border-color: #ffdfbd; }
+.status-tag.completed { color: #16804a; background: #e6f7ed; border-color: #c9ecd6; }
+.status-tag.cancelled { color: #bd3e45; background: #fff0f0; border-color: #f6d4d6; }
+.table-footer { color: #647389; }
+.pagination-controls { align-items: center; gap: 5px; }
+.table-footer .pagination-controls button { min-width: 34px; min-height: 32px; padding: 5px 9px; border-color: #e0e7ef; border-radius: 8px; color: #46566c; font: 600 11px 'DM Sans', sans-serif; transition: border-color .15s, color .15s, background .15s; }
+.table-footer .pagination-controls button:hover:not(:disabled):not(.current-page) { border-color: #b9d9fa; color: var(--accent-dark); background: #f1f8ff; }
+.table-footer .pagination-controls button.current-page { border-color: var(--accent); background: var(--accent); color: #fff; }
+.table-footer .pagination-controls button:disabled { cursor: not-allowed; }
+.table-loading { min-height: 64px; display: flex; justify-content: center; align-items: center; gap: 9px; color: #6e7d91; font-size: 12px; }
+.table-loading i { width: 15px; height: 15px; border: 2px solid #cfe5fb; border-top-color: var(--accent); border-radius: 50%; animation: loading-spin .7s linear infinite; }
+.offline-banner { border-color: #d8e9fb; background: #f1f8ff; color: #315e88; }
+.offline-banner button { border-color: #cfe4f9; color: #116fc4; }
+.drawer-costs { padding-top: 14px; }
+.drawer-costs > div:first-child { display: flex; justify-content: space-between; color: #718096; font-size: 13px; }
+.drawer-costs > div:first-child strong { color: #38485d; }
+.drawer-costs .drawer-total { padding: 14px 0 4px; }
+.drawer-total strong { color: #1f3550; }
+.drawer-facts { row-gap: 18px; }
+.drawer-facts strong { line-height: 1.4; }
+.status-editor { padding-bottom: 6px; }
+.status-editor select:focus-visible, .status-save:focus-visible, .drawer-header > button:focus-visible, .mobile-nav-toggle:focus-visible { outline: 3px solid #168bf544; outline-offset: 2px; }
+.status-save { background: var(--accent); transition: background .16s, transform .16s; }
+.status-save:hover:not(:disabled) { background: var(--accent-dark); transform: translateY(-1px); }
+.mobile-nav-toggle { display: none; }
+@keyframes loading-spin { to { transform: rotate(360deg); } }
+@media (max-width: 820px) {
+  .dashboard-search-wrap { width: min(360px, 42vw); flex-basis: min(360px, 42vw); }
+}
+@media (max-width: 820px) and (min-width: 561px) {
+  .logout-link { width: 46px; height: 46px; min-height: 46px; margin: auto auto 16px; padding: 12px; display: flex; justify-content: center; overflow: hidden; font-size: 0; }
+}
+@media (max-width: 560px) {
+  .admin-dashboard { display: flex; }
+  .admin-sidebar { height: 56px; max-height: calc(100dvh - 56px); flex: 0 0 56px; overflow: hidden; transition: height .18s ease, box-shadow .18s ease; }
+  .admin-sidebar.mobile-open { height: auto; flex-basis: auto; overflow-y: auto; box-shadow: 0 14px 30px #20334d24; }
+  .admin-brand-wrap { height: 56px; padding: 0 12px; }
+  .admin-brand { height: 56px; padding: 0 4px; }
+  .mobile-nav-toggle { width: 40px; height: 40px; padding: 10px; display: grid; align-content: center; gap: 4px; border: 1px solid #e0e8f1; border-radius: 10px; background: #fff; cursor: pointer; }
+  .mobile-nav-toggle span { width: 18px; height: 2px; border-radius: 3px; background: #3d536d; }
+  .admin-nav, .logout-link { display: none; }
+  .admin-nav.mobile-open { padding: 8px 12px 12px; display: grid; }
+  .admin-nav.mobile-open a { min-height: 44px; justify-content: flex-start; padding: 0 12px; }
+  .admin-nav.mobile-open a span { display: inline; }
+  .logout-link.mobile-open { width: calc(100% - 24px); min-height: 46px; margin: 0 12px 12px; padding: 10px 12px; display: flex; }
+  .dashboard-main { height: auto; min-height: 0; flex: 1 1 0; }
+  .dashboard-search-wrap { order: 5; width: 100%; flex: 1 0 100%; }
+  .dashboard-search { width: 100%; }
+  .dashboard-content { padding: 16px 12px 24px; }
+  .dashboard-title-row h1 { font-size: 23px; }
+  .drawer-facts { grid-template-columns: 1fr 1fr; }
+  .table-footer { align-items: flex-start; }
+  .pagination-controls { width: 100%; flex-wrap: wrap; }
+  .header-dropdown { top: 104px; }
+}
+.revenue-bar { fill: #168bf5; transition: opacity .15s ease; }
+.revenue-bar:hover { fill: #086fd0; }
+.target-line { stroke: #d59b25; stroke-width: 1.5; }
+.target-value-label { fill: #9b6a0a; font-size: 12px; font-weight: 700; paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; }
+.chart-legend .target-legend i { width: 10px; height: 0; margin-bottom: 2px; border-top: 2px dashed #d59b25; border-radius: 0; background: transparent; }
 </style>

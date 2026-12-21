@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
-import { orderApi } from '../../api/orderApi'
+import { createRestaurantOrder } from '../../services/orderService'
 import { useCartStore } from '../../stores/cart'
 
 const cart = useCartStore()
@@ -22,8 +22,7 @@ async function submitOrder() {
   loading.value = true
   try {
     const payload = { customerName: name.value.trim(), phone: phone.value.trim(), tableNumber: tableNumber.value.trim(), notes: notes.value.trim(), paymentMethod: paymentMethod.value, items: cart.items.map(item => ({ menuItemId: item.id, quantity: item.quantity })) }
-    const { data } = await orderApi.create(payload)
-    const order = data?.data || data
+    const order = await createRestaurantOrder(payload)
     const id = order?.id ?? order?._id
     cart.clear()
     router.push({ name: 'orders', query: { placed: id || '1' } })
