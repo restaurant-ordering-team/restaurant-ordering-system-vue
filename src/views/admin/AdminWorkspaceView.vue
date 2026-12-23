@@ -65,6 +65,9 @@ function notify(message) { toast.value = message; window.clearTimeout(toastTimer
 function saveErrorMessage(error, action) {
   if (error.response?.status === 401) return 'Please sign in again before using this admin action.'
   if (error.response?.status === 403) return 'This account does not have the ADMIN role. Accounts created from Register are customer accounts; sign in with an administrator account or ask an existing admin to change your role.'
+  if (error.response?.status === 409) {
+    return error.response?.data?.message || 'The server rejected this change because of a conflict. Check for duplicate menu item names or category changes, then try again.'
+  }
   return error.response?.data?.message || `Could not ${action}. Check the connection and try again.`
 }
 const users = ref([])
@@ -521,7 +524,6 @@ async function saveDraft() {
     } catch (error) {
       menuActionError.value = saveErrorMessage(error, 'save the menu item')
       notify(menuActionError.value)
-      modal.value = false
       return
     } finally { menuSaving.value = false }
   } else {
