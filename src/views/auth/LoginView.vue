@@ -68,11 +68,6 @@ async function saveLogin(data) {
       /* Login still succeeds; route guard can use profile fallback. */
     }
   }
-  if (user?.username || user?.email) {
-    localStorage.setItem('user', JSON.stringify({ ...user, username: user.username || user.email, roles }))
-  }
-<<<<<<< HEAD
-=======
   let profile = null
   try {
     const { data: profileData } = await authApi.getProfile()
@@ -82,7 +77,6 @@ async function saveLogin(data) {
   } catch { /* Keep the role data returned by login when profile lookup is unavailable. */ }
   const username = user?.username || user?.email || profile?.username || profile?.email
   if (username) localStorage.setItem('user', JSON.stringify({ ...user, ...profile, username, roles }))
->>>>>>> 581153cd1b521f2e4bcd1463ae063e00311ef6dd
   const roleNames = roles
   const home = roleNames.includes('ADMIN')
     ? '/admin/dashboard'
@@ -154,10 +148,6 @@ async function handleSubmit() {
     const { data } = await authApi.login(credentials)
     await saveLogin(data)
   } catch (error) {
-<<<<<<< HEAD
-    errorMessage.value =
-      error.response?.data?.message || 'We couldn’t sign you in. Check your details and try again.'
-=======
     if (error.message?.includes('returned no login token')) {
       errorMessage.value = error.message
     } else if (!error.response) {
@@ -168,7 +158,6 @@ async function handleSubmit() {
       errorMessage.value = error.response.data?.message
         || `Sign in failed (request failed: ${error.response.status}). Check your details and try again.`
     }
->>>>>>> 581153cd1b521f2e4bcd1463ae063e00311ef6dd
   } finally {
     loading.value = false
   }
