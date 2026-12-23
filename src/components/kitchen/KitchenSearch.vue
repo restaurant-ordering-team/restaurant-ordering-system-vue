@@ -1,5 +1,8 @@
 <script setup>
 import { Search, X } from 'lucide-vue-next'
+import { useI18n } from '../../stores/i18n'
+
+const { t } = useI18n()
 
 const model = defineModel({
   type: String,
@@ -24,8 +27,8 @@ function clearSearch() {
     <input
       v-model="model"
       type="text"
-      placeholder="Search Order ID or dish name..."
-      class="form-control kitchen-search-input"
+      :placeholder="t('kitchen.search')"
+      class="h-11 w-full rounded-xl border border-[#ded5cc] bg-[#faf8f5] pl-11 pr-11 text-sm text-[#231915] outline-none transition focus:border-[#c2410c] focus:bg-white focus:ring-4 focus:ring-[#c2410c]/10"
     />
 
     <!-- Clear Button -->
@@ -43,5 +46,4 @@ function clearSearch() {
 </template>
 
 <style scoped>
-.kitchen-search-input { min-height: 44px; padding-left: 2.6rem; padding-right: 2.6rem; }
 </style>

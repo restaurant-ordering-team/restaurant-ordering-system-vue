@@ -1,7 +1,78 @@
 <script setup>
-import { ref, provide, computed } from "vue";
+import { ref, provide, computed, onMounted, onUnmounted, watch } from "vue";
 import KitchenSidebar from "../components/kitchen/KitchenSidebar.vue";
 import KitchenHeader from "../components/kitchen/KitchenHeader.vue";
+import { useI18n } from "../stores/i18n";
+
+const { locale, translateWithGoogle } = useI18n();
+const kitchenRoot = ref(null);
+const originalText = new WeakMap();
+let observer;
+
+function shouldTranslateNode(node) {
+  const text = node.textContent?.trim();
+  if (!text) return false;
+  return !/^[\d\s%:.,/-]+$/.test(text);
+}
+
+function captureAndTranslate(root) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  let node;
+  while ((node = walker.nextNode())) nodes.push(node);
+
+  nodes.forEach(async (textNode) => {
+    if (!shouldTranslateNode(textNode)) return;
+    if (!originalText.has(textNode)) originalText.set(textNode, textNode.textContent);
+    const original = originalText.get(textNode);
+
+    if (locale.value === 'en') {
+      if (textNode.textContent !== original) textNode.textContent = original;
+      return;
+    }
+
+    const translated = await translateWithGoogle(original, 'km');
+    if (locale.value === 'km' && textNode.isConnected) textNode.textContent = translated;
+  });
+}
+
+function restoreEnglish(root) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let node;
+  while ((node = walker.nextNode())) {
+    if (originalText.has(node)) node.textContent = originalText.get(node);
+  }
+}
+
+onMounted(() => {
+  const root = kitchenRoot.value;
+  if (!root) return;
+  if (locale.value === 'km') captureAndTranslate(root);
+  observer = new MutationObserver((mutations) => {
+    if (locale.value !== 'km') return;
+    mutations.forEach((mutation) => {
+      mutation.addedNodes.forEach((added) => {
+        if (added.nodeType === Node.TEXT_NODE) {
+          if (shouldTranslateNode(added)) {
+            if (!originalText.has(added)) originalText.set(added, added.textContent);
+            translateWithGoogle(originalText.get(added), 'km').then((translated) => {
+              if (locale.value === 'km' && added.isConnected) added.textContent = translated;
+            });
+          }
+        } else if (added.nodeType === Node.ELEMENT_NODE) captureAndTranslate(added);
+      });
+    });
+  });
+  observer.observe(root, { childList: true, subtree: true, characterData: true });
+});
+
+watch(locale, (value) => {
+  if (!kitchenRoot.value) return;
+  if (value === 'km') captureAndTranslate(kitchenRoot.value);
+  else restoreEnglish(kitchenRoot.value);
+});
+
+onUnmounted(() => observer?.disconnect());
 
 const orders = ref([
   {
@@ -98,13 +169,13 @@ provide("getOrderById", getOrderById);
 </script>
 
 <template>
-  <div class="min-vh-100 bg-body-tertiary">
+  <div ref="kitchenRoot" class="kitchen-app min-h-screen bg-[#f7f4f1] text-[#231915]">
     <KitchenSidebar />
 
-    <div class="kitchen-main min-vh-100">
+    <div class="kitchen-main min-h-screen">
       <KitchenHeader />
 
-      <main class="container-fluid kitchen-content px-3 px-md-4 py-4 py-md-5">
+      <main class="kitchen-content px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
         <RouterView />
       </main>
     </div>
@@ -112,7 +183,20 @@ provide("getOrderById", getOrderById);
 </template>
 
 <style>
+.kitchen-app { font-family: 'Inter', system-ui, sans-serif; }
+.kitchen-app .btn-primary,
+.kitchen-app .bg-primary { background-color: #c2410c !important; border-color: #c2410c !important; }
+.kitchen-app .btn-outline-primary { color: #c2410c !important; border-color: #c2410c !important; }
+.kitchen-app .text-primary,
+.kitchen-app .text-primary-emphasis { color: #c2410c !important; }
+.kitchen-app .bg-primary-subtle { background-color: #fff1e8 !important; }
+.kitchen-app .card { border: 1px solid #e8dfd6 !important; border-radius: 1rem !important; box-shadow: 0 8px 30px rgba(35,25,21,.05) !important; }
+.kitchen-app .form-control,
+.kitchen-app .form-select { border-color: #ded5cc; border-radius: .75rem; }
+.kitchen-app .form-control:focus,
+.kitchen-app .form-select:focus { border-color: #c2410c; box-shadow: 0 0 0 .25rem rgba(194,65,12,.12); }
+.kitchen-app .progress-bar { background-color: #c2410c !important; }
 .kitchen-main { min-height: 100vh; }
 .kitchen-content { max-width: 1680px; margin-inline: auto; }
-@media (min-width: 768px) { .kitchen-main { margin-left: 16rem; } }
+@media (min-width: 768px) { .kitchen-main { margin-left: 15.5rem; } }
 </style>

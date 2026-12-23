@@ -1,7 +1,23 @@
 <script setup>
 import { ref } from 'vue'
 import { RouterLink } from 'vue-router'
+import {
+  AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  KeyRound,
+  Loader2,
+  Lock,
+  Mail,
+  Sparkles,
+  UtensilsCrossed,
+} from 'lucide-vue-next'
+import LanguageSwitcher from '../../components/common/LanguageSwitcher.vue'
 import { authApi } from '../../api/authApi'
+import { useI18n } from '../../stores/i18n'
+
+const { t, tr } = useI18n()
 
 const email = ref('')
 const otp = ref('')
@@ -19,9 +35,11 @@ async function requestCode() {
   try {
     const response = await authApi.forgotPassword({ email: email.value.trim() })
     codeSent.value = true
-    successMessage.value = response.data?.message || 'If an account with that email exists, a verification code has been sent.'
+    successMessage.value = response.data?.message || t('auth.codeSentFallback')
   } catch (error) {
-    errorMessage.value = error.response?.data?.message || 'We couldn’t send a verification code. Check the email and try again.'
+    errorMessage.value =
+      error.response?.data?.message ||
+      'We couldn’t send a verification code. Check the email and try again.'
   } finally {
     loading.value = false
   }
@@ -31,7 +49,7 @@ async function resetPassword() {
   errorMessage.value = ''
   successMessage.value = ''
   if (newPassword.value !== confirmPassword.value) {
-    errorMessage.value = 'Those passwords don’t match yet.'
+    errorMessage.value = t('auth.passwordMismatch')
     return
   }
   loading.value = true
@@ -41,12 +59,14 @@ async function resetPassword() {
       otp: otp.value.trim(),
       newPassword: newPassword.value,
     })
-    successMessage.value = response.data?.message || 'Password reset successful. You can sign in now.'
+    successMessage.value = response.data?.message || t('auth.resetSuccessFallback')
     otp.value = ''
     newPassword.value = ''
     confirmPassword.value = ''
   } catch (error) {
-    errorMessage.value = error.response?.data?.message || 'We couldn’t reset your password. Check the code and try again.'
+    errorMessage.value =
+      error.response?.data?.message ||
+      'We couldn’t reset your password. Check the code and try again.'
   } finally {
     loading.value = false
   }
@@ -54,57 +74,200 @@ async function resetPassword() {
 </script>
 
 <template>
-  <main class="forgot-page">
-    <section class="forgot-card">
-      <RouterLink class="brand" to="/login">Restaurant <i>Ordering</i> System</RouterLink>
-      <span class="eyebrow">ACCOUNT RECOVERY</span>
-      <h1>{{ codeSent ? 'Choose a new password' : 'Forgot your password?' }}</h1>
-      <p class="intro">{{ codeSent ? 'Enter the six-digit code sent to your email and choose a new password.' : 'Enter the email address on your account and we’ll send you a verification code.' }}</p>
+  <main translate="no" class="notranslate auth-app min-h-screen flex flex-col justify-between bg-[#faf8f5] text-[#231915] px-5 sm:px-8 py-7">
+    <!-- Top Bar -->
+    <div class="mx-auto flex w-full max-w-5xl items-center justify-between gap-3">
+      <RouterLink to="/" class="group inline-flex items-center gap-2.5 !text-[#231915]">
+        <span class="grid h-9 w-9 place-items-center rounded-xl bg-[#c2410c] text-white shadow-sm transition-transform group-hover:-rotate-6">
+          <UtensilsCrossed class="h-4.5 w-4.5" />
+        </span>
+        <span class="font-display text-base font-bold">
+          Bistro<span class="text-[#c2410c]">.</span>Order
+        </span>
+      </RouterLink>
 
-      <form v-if="!codeSent" @submit.prevent="requestCode">
-        <label for="recovery-email">Email address</label>
-        <input class="form-control" id="recovery-email" v-model.trim="email" type="email" autocomplete="email" placeholder="you@example.com" required />
-        <button type="submit" :disabled="loading">{{ loading ? 'Sending…' : 'Send verification code' }}</button>
+      <LanguageSwitcher />
+    </div>
+
+    <!-- Recovery Card -->
+    <section class="mx-auto my-8 w-full max-w-[440px] rounded-3xl border border-[#e6ddd4] bg-white p-7 sm:p-9 shadow-xl shadow-[#231915]/6 space-y-6">
+      <div class="space-y-2">
+        <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-[#c2410c]">
+          <Sparkles class="h-3.5 w-3.5" />
+          {{ t('auth.accountRecovery') }}
+        </span>
+        <h1 class="font-display text-2xl sm:text-3xl font-bold text-[#1f1612]">
+          {{ codeSent ? t('auth.resetTitle') : t('auth.forgotTitle') }}
+        </h1>
+        <p class="text-sm leading-relaxed text-[#786a61]">
+          {{ codeSent ? t('auth.resetIntro') : t('auth.forgotIntro') }}
+        </p>
+      </div>
+
+      <form v-if="!codeSent" class="space-y-4" @submit.prevent="requestCode">
+        <div class="space-y-1.5">
+          <label for="recovery-email" class="block text-xs font-bold uppercase tracking-wider text-[#4a372c]">
+            {{ t('auth.emailAddress') }}
+          </label>
+          <div class="relative flex items-center">
+            <Mail class="pointer-events-none absolute left-3.5 h-4 w-4 text-[#9a8679]" />
+            <input
+              id="recovery-email"
+              v-model.trim="email"
+              type="email"
+              autocomplete="email"
+              :placeholder="t('auth.emailPlaceholder')"
+              required
+              class="w-full rounded-xl border border-[#e3dad0] bg-[#faf8f5] py-3 pl-10 pr-4 text-sm text-[#231915] placeholder:text-[#b2a297] transition-all focus:border-[#c2410c] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#c2410c]/15"
+            />
+          </div>
+        </div>
+
+        <button
+          type="submit"
+          :disabled="loading"
+          class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#c2410c] px-5 py-3.5 text-sm font-semibold text-white shadow-md shadow-[#c2410c]/20 transition-all hover:bg-[#9a3412] disabled:opacity-65 cursor-pointer"
+        >
+          <Loader2 v-if="loading" class="h-4 w-4 animate-spin" />
+          <span>{{ loading ? t('auth.sendingCodeBtn') : t('auth.sendCodeBtn') }}</span>
+          <ArrowRight v-if="!loading" class="h-4 w-4" />
+        </button>
       </form>
 
-      <form v-else @submit.prevent="resetPassword">
-        <label for="recovery-email-confirm">Email address</label>
-        <input class="form-control" id="recovery-email-confirm" v-model.trim="email" type="email" autocomplete="email" required />
-        <label for="recovery-code">Verification code</label>
-        <input class="form-control" id="recovery-code" v-model.trim="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="6-digit code" required />
-        <label for="new-password">New password</label>
-        <input class="form-control" id="new-password" v-model="newPassword" type="password" autocomplete="new-password" minlength="8" placeholder="At least 8 characters" required />
-        <label for="confirm-password">Confirm new password</label>
-        <input class="form-control" id="confirm-password" v-model="confirmPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Enter it again" required />
-        <button type="submit" :disabled="loading">{{ loading ? 'Resetting…' : 'Reset password' }}</button>
-        <button class="secondary" type="button" :disabled="loading" @click="requestCode">Send a new code</button>
+      <form v-else class="space-y-3.5" @submit.prevent="resetPassword">
+        <div class="space-y-1.5">
+          <label for="recovery-email-confirm" class="block text-xs font-bold uppercase tracking-wider text-[#4a372c]">
+            {{ t('auth.emailAddress') }}
+          </label>
+          <div class="relative flex items-center">
+            <Mail class="pointer-events-none absolute left-3.5 h-4 w-4 text-[#9a8679]" />
+            <input
+              id="recovery-email-confirm"
+              v-model.trim="email"
+              type="email"
+              autocomplete="email"
+              required
+              class="w-full rounded-xl border border-[#e3dad0] bg-[#faf8f5] py-2.5 pl-10 pr-4 text-sm text-[#231915] focus:border-[#c2410c] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#c2410c]/15"
+            />
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="recovery-code" class="block text-xs font-bold uppercase tracking-wider text-[#4a372c]">
+            {{ t('auth.verificationCode') }}
+          </label>
+          <div class="relative flex items-center">
+            <KeyRound class="pointer-events-none absolute left-3.5 h-4 w-4 text-[#9a8679]" />
+            <input
+              id="recovery-code"
+              v-model.trim="otp"
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              pattern="[0-9]{6}"
+              maxlength="6"
+              :placeholder="t('auth.codePlaceholder')"
+              required
+              class="w-full rounded-xl border border-[#e3dad0] bg-[#faf8f5] py-2.5 pl-10 pr-4 text-sm text-[#231915] focus:border-[#c2410c] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#c2410c]/15"
+            />
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="new-password" class="block text-xs font-bold uppercase tracking-wider text-[#4a372c]">
+            {{ t('auth.newPassword') }}
+          </label>
+          <div class="relative flex items-center">
+            <Lock class="pointer-events-none absolute left-3.5 h-4 w-4 text-[#9a8679]" />
+            <input
+              id="new-password"
+              v-model="newPassword"
+              type="password"
+              autocomplete="new-password"
+              minlength="8"
+              :placeholder="t('auth.min8Chars')"
+              required
+              class="w-full rounded-xl border border-[#e3dad0] bg-[#faf8f5] py-2.5 pl-10 pr-4 text-sm text-[#231915] focus:border-[#c2410c] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#c2410c]/15"
+            />
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="confirm-password" class="block text-xs font-bold uppercase tracking-wider text-[#4a372c]">
+            {{ t('auth.confirmNewPassword') }}
+          </label>
+          <div class="relative flex items-center">
+            <Lock class="pointer-events-none absolute left-3.5 h-4 w-4 text-[#9a8679]" />
+            <input
+              id="confirm-password"
+              v-model="confirmPassword"
+              type="password"
+              autocomplete="new-password"
+              minlength="8"
+              :placeholder="t('auth.confirmAgainPlaceholder')"
+              required
+              class="w-full rounded-xl border border-[#e3dad0] bg-[#faf8f5] py-2.5 pl-10 pr-4 text-sm text-[#231915] focus:border-[#c2410c] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#c2410c]/15"
+            />
+          </div>
+        </div>
+
+        <button
+          type="submit"
+          :disabled="loading"
+          class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#c2410c] px-5 py-3 text-sm font-semibold text-white shadow-md shadow-[#c2410c]/20 transition-all hover:bg-[#9a3412] disabled:opacity-65 cursor-pointer"
+        >
+          <Loader2 v-if="loading" class="h-4 w-4 animate-spin" />
+          <span>{{ loading ? t('auth.resettingBtn') : t('auth.resetBtn') }}</span>
+        </button>
+
+        <button
+          type="button"
+          :disabled="loading"
+          class="w-full rounded-xl border border-[#e3dad0] bg-transparent px-4 py-2.5 text-xs font-semibold text-[#5a4538] hover:bg-[#faf8f5] cursor-pointer"
+          @click="requestCode"
+        >
+          {{ t('auth.sendNewCode') }}
+        </button>
       </form>
 
-      <p v-if="errorMessage" class="feedback error" role="alert">{{ errorMessage }}</p>
-      <p v-if="successMessage" class="feedback success" role="status">{{ successMessage }}</p>
-      <RouterLink class="back-link" to="/login">← Back to sign in</RouterLink>
+      <div
+        v-if="errorMessage"
+        class="flex items-start gap-2.5 rounded-xl border border-[#f2c4b3] bg-[#fff3ee] px-3.5 py-3 text-xs font-medium text-[#9a3412]"
+        role="alert"
+      >
+        <AlertCircle class="h-4 w-4 mt-0.5 shrink-0 text-[#c2410c]" />
+        <span>{{ tr(errorMessage) }}</span>
+      </div>
+
+      <div
+        v-if="successMessage"
+        class="flex items-start gap-2.5 rounded-xl border border-[#c7dec0] bg-[#edf6ea] px-3.5 py-3 text-xs font-medium text-[#2f5a2d]"
+        role="status"
+      >
+        <CheckCircle2 class="h-4 w-4 mt-0.5 shrink-0 text-[#3c7039]" />
+        <span>{{ tr(successMessage) }}</span>
+      </div>
+
+      <RouterLink
+        to="/login"
+        class="inline-flex items-center gap-1.5 text-xs font-semibold !text-[#c2410c] hover:!text-[#9a3412] hover:underline"
+      >
+        <ArrowLeft class="h-3.5 w-3.5" />
+        {{ t('auth.backToSignIn') }}
+      </RouterLink>
     </section>
+
+    <div class="text-center text-[11px] text-[#8d7c71]">
+      Bistro.Order
+    </div>
   </main>
 </template>
 
 <style scoped>
-.forgot-page { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: #f7f6f1; color: #263342; }
-.forgot-card { width: min(100%, 440px); padding: 42px; border: 1px solid #e7e4db; border-radius: 18px; background: #fffefa; box-shadow: 0 18px 55px #26334212; }
-.brand { display: block; margin-bottom: 36px; color: #203853; font-weight: 700; text-decoration: none; }
-.brand i { color: #8d9f6f; font-style: normal; }
-.eyebrow { color: #798963; font-size: 11px; font-weight: 700; letter-spacing: .14em; }
-h1 { margin: 10px 0; font-size: 30px; }
-.intro { margin: 0 0 26px; color: #707774; line-height: 1.55; }
-form { display: grid; gap: 10px; }
-label { margin-top: 5px; font-size: 13px; font-weight: 600; }
-input { width: 100%; min-height: 46px; padding: 0 13px; border: 1px solid #dcded8; border-radius: 8px; background: white; font: inherit; }
-input:focus { outline: 2px solid #b8d2f0; border-color: #668bb3; }
-button { min-height: 47px; margin-top: 10px; border: 0; border-radius: 8px; background: #203853; color: white; font: inherit; font-weight: 600; cursor: pointer; }
-button:disabled { opacity: .65; cursor: wait; }
-button.secondary { margin-top: 0; border: 1px solid #dcded8; background: transparent; color: #203853; }
-.feedback { margin: 16px 0 0; font-size: 13px; line-height: 1.5; }
-.error { color: #a43d37; }
-.success { color: #427348; }
-.back-link { display: inline-block; margin-top: 24px; color: #315d83; font-size: 13px; text-decoration: none; }
-@media (max-width: 480px) { .forgot-card { padding: 30px 23px; } }
+.auth-app a {
+  text-decoration: none;
+}
+.auth-app h1,
+.auth-app p {
+  margin: 0;
+}
 </style>

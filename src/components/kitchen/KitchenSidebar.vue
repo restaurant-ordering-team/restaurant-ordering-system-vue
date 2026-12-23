@@ -1,6 +1,7 @@
 <script setup>
 import { ref } from "vue";
 import { useRoute, RouterLink } from "vue-router";
+import { useI18n } from "../../stores/i18n";
 
 import {
   ChefHat,
@@ -16,44 +17,17 @@ import {
 } from "lucide-vue-next";
 
 const route = useRoute();
+const { t } = useI18n();
 const isOpen = ref(false);
 
 const menuItems = [
-  {
-    title: "Dashboard",
-    path: "/kitchen",
-    icon: LayoutDashboard,
-  },
-  {
-    title: "All Orders",
-    path: "/kitchen/orders",
-    icon: ClipboardList,
-  },
-  {
-    title: "Pending",
-    path: "/kitchen/pending",
-    icon: Clock,
-  },
-  {
-    title: "Preparing",
-    path: "/kitchen/preparing",
-    icon: CookingPot,
-  },
-  {
-    title: "Ready",
-    path: "/kitchen/ready",
-    icon: CheckCircle,
-  },
-  {
-    title: "Order History",
-    path: "/kitchen/history",
-    icon: History,
-  },
-  {
-    title: "Settings",
-    path: "/kitchen/settings",
-    icon: Settings,
-  },
+  { titleKey: "kitchen.dashboard", path: "/kitchen", icon: LayoutDashboard },
+  { titleKey: "kitchen.allOrders", path: "/kitchen/orders", icon: ClipboardList },
+  { titleKey: "kitchen.pending", path: "/kitchen/pending", icon: Clock },
+  { titleKey: "kitchen.preparing", path: "/kitchen/preparing", icon: CookingPot },
+  { titleKey: "kitchen.ready", path: "/kitchen/ready", icon: CheckCircle },
+  { titleKey: "kitchen.history", path: "/kitchen/history", icon: History },
+  { titleKey: "kitchen.settings", path: "/kitchen/settings", icon: Settings },
 ];
 
 function isActive(path) {
@@ -68,7 +42,7 @@ function isActive(path) {
 <template>
   <button
     @click="isOpen = !isOpen"
-    class="btn btn-primary d-md-none position-fixed top-0 start-0 m-3 z-3 kitchen-mobile-toggle"
+    class="fixed left-4 top-4 z-[1060] grid h-11 w-11 place-items-center rounded-xl bg-[#23140e] text-white shadow-lg md:hidden"
     type="button"
     :aria-label="isOpen ? 'Close kitchen navigation' : 'Open kitchen navigation'"
     :aria-expanded="isOpen"
@@ -86,47 +60,45 @@ function isActive(path) {
 
   <aside
     id="kitchen-navigation"
-    class="kitchen-sidebar position-fixed top-0 start-0 d-flex flex-column text-white p-4"
+    class="kitchen-sidebar fixed inset-y-0 left-0 z-[1040] flex w-[248px] flex-col bg-[#23140e] p-5 text-white"
     :class="{ 'is-open': isOpen }"
   >
-    <div class="flex items-center gap-3 mb-10">
-      <div class="bg-white/15 p-3 rounded-xl">
-        <ChefHat :size="30" />
+    <div class="mb-8 flex items-center gap-3 px-1">
+      <div class="grid h-11 w-11 place-items-center rounded-xl border border-[#ea580c]/30 bg-[#c2410c] shadow-lg shadow-[#c2410c]/20">
+        <ChefHat :size="25" />
       </div>
 
       <div>
-        <h1 class="font-bold text-xl">Kitchen</h1>
-        <p class="text-blue-200 text-xs">Kitchen Management</p>
+        <h1 class="text-lg font-bold">Bistro<span class="text-[#fb923c]">.</span>Order</h1>
+        <p class="mt-0.5 text-[11px] text-[#d6c5ba]">{{ t('kitchen.title') }}</p>
       </div>
     </div>
 
-    <p class="text-xs uppercase text-blue-300 font-bold mb-3">Kitchen Menu</p>
+    <p class="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-[#a78f82]">{{ t('kitchen.menu') }}</p>
 
-    <nav class="nav flex-column gap-2">
+    <nav class="grid gap-1.5">
       <RouterLink
         v-for="item in menuItems"
         :key="item.path"
         :to="item.path"
         @click="isOpen = false"
-        class="nav-link d-flex align-items-center gap-3 px-3 py-3 rounded-3"
-        :class="{ active: isActive(item.path) }"
+        class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-semibold text-[#d9ccc4] transition-all"
+        :class="isActive(item.path) ? '!bg-[#c2410c] !text-white shadow-sm shadow-black/20' : 'hover:!bg-white/8 hover:!text-white'"
       >
-        <component :is="item.icon" :size="19" />
-        <span>{{ item.title }}</span>
+        <component :is="item.icon" :size="18" />
+        <span>{{ t(item.titleKey) }}</span>
       </RouterLink>
     </nav>
 
-    <div class="absolute bottom-5 left-5 right-5 border-t border-white/20 pt-4">
-      <div class="flex items-center gap-3">
-        <div
-          class="w-9 h-9 bg-white/20 rounded-full flex items-center justify-center"
-        >
-          <ChefHat :size="19" />
+    <div class="mt-auto border-t border-white/10 pt-4">
+      <div class="flex items-center gap-3 rounded-xl bg-white/[0.06] p-3">
+        <div class="grid h-9 w-9 place-items-center rounded-full bg-[#c2410c]">
+          <ChefHat :size="18" />
         </div>
 
         <div>
           <p class="text-sm font-bold">Chef</p>
-          <p class="text-xs text-blue-200">Kitchen Staff</p>
+          <p class="text-[11px] text-[#baa79a]">{{ t('kitchen.staff') }}</p>
         </div>
       </div>
     </div>
@@ -134,11 +106,7 @@ function isActive(path) {
 </template>
 
 <style scoped>
-.kitchen-sidebar { z-index: 1040; width: 16rem; height: 100vh; overflow-y: auto; background: #123c80; transition: transform .25s ease; }
-.kitchen-sidebar .nav-link { color: #d8e7ff; font-size: .92rem; transition: background .15s ease; }
-.kitchen-sidebar .nav-link:hover { color: #fff; background: #ffffff16; }
-.kitchen-sidebar .nav-link.active { color: #fff; background: #ffffff26; font-weight: 700; }
-.kitchen-mobile-toggle { z-index: 1050; background-color: #123c80; border-color: #123c80; }
+.kitchen-sidebar { transition: transform .25s ease; box-shadow: 12px 0 32px rgba(35,25,21,.10); }
 .kitchen-sidebar-backdrop { z-index: 1030; background: #14203380; }
 @media (max-width: 767.98px) {
   .kitchen-sidebar { transform: translateX(-100%); }

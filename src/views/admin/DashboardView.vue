@@ -1,14 +1,39 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
+import {
+  BarChart3,
+  Bell,
+  ChevronDown,
+  ClipboardList,
+  DatabaseBackup,
+  Download,
+  FolderKanban,
+  LayoutDashboard,
+  LogOut,
+  Mail,
+  MapPin,
+  ScrollText,
+  Search,
+  Settings,
+  TrendingUp,
+  UserCog,
+  Users,
+  UtensilsCrossed,
+} from 'lucide-vue-next'
+import AdminProfileModal from '../../components/admin/AdminProfileModal.vue'
+import LanguageSwitcher from '../../components/common/LanguageSwitcher.vue'
 import { orderApi } from '../../api/orderApi'
 import { menuItemApi } from '../../api/menuItemApi'
 import { categoryApi } from '../../api/categoryApi'
 import { authApi } from '../../api/authApi'
 import { useCurrentUser } from '../../composables/useCurrentUser'
+import { useI18n } from '../../stores/i18n'
 import { useRoute } from 'vue-router'
 
 const route = useRoute()
-const { name: currentUserName, role: currentUserRole, initials: currentUserInitials, loadCurrentUser } = useCurrentUser()
+const { t, tr } = useI18n()
+const { name: currentUserName, role: currentUserRole, initials: currentUserInitials, avatarUrl: currentUserAvatar, loadCurrentUser } = useCurrentUser()
+const profileModalOpen = ref(false)
 
 const period = ref('Today')
 const searchQuery = ref('')
@@ -29,17 +54,28 @@ const statusUpdating = ref(false)
 const statusError = ref('')
 const statusSaved = ref(false)
 const periods = ['Today', 'This Week', 'This Month']
+const periodLabel = (item) =>
+  item === 'Today'
+    ? t('admin.dashboard.period.today')
+    : item === 'This Week'
+      ? t('admin.dashboard.period.week')
+      : t('admin.dashboard.period.month')
+
 const navigation = [
-  { label: 'Dashboard', to: '/admin/dashboard', icon: 'M3 3h8v8H3zM13 3h8v5h-8zM13 10h8v11h-8zM3 13h8v8H3z' },
-  { label: 'Manage Users', to: '/admin/users', icon: 'M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm7-7.5a4 4 0 0 1 0 7.8M20 21v-2a4 4 0 0 0-3-3.9' },
-  { label: 'Manage Menu', to: '/admin/menu', icon: 'M4 5h16M4 12h16M4 19h16M8 3v4M16 10v4M10 17v4' },
-  { label: 'Manage Tables', to: '/admin/tables', icon: 'M3 8h18v8H3zM6 16v4M18 16v4M6 8V5h12v3' },
-  { label: 'Manage Orders', to: '/admin/orders', icon: 'M6 3h12v18H6zM9 7h6M9 11h6M9 15h4' },
-  { label: 'View Reports', to: '/admin/reports', icon: 'M4 20V9m5 11V4m5 16v-8m5 8V6' },
-  { label: 'Analytics', to: '/admin/analytics', icon: 'M3 17 9 11l4 4 8-9M15 6h6v6' },
-  { label: 'Export Data', to: '/admin/export', icon: 'M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4' },
-  { label: 'System Settings', to: '/admin/settings', icon: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm0-5v2m0 14v2m9-9h-2M5 12H3m15.4-6.4-1.4 1.4M7 17l-1.4 1.4m12.8 0L17 17M7 7 5.6 5.6' },
-  { label: 'Backup Data', to: '/admin/backup', icon: 'M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4' },
+  { labelKey: 'admin.nav.dashboard', to: '/admin/dashboard', icon: LayoutDashboard },
+  { labelKey: 'admin.nav.users', to: '/admin/users', icon: Users },
+  { labelKey: 'admin.nav.categories', to: '/admin/categories', icon: FolderKanban },
+  { labelKey: 'admin.nav.menu', to: '/admin/menu', icon: UtensilsCrossed },
+  { labelKey: 'admin.nav.addresses', to: '/admin/addresses', icon: MapPin },
+  { labelKey: 'admin.nav.tables', to: '/admin/tables', icon: UtensilsCrossed },
+  { labelKey: 'admin.nav.orders', to: '/admin/orders', icon: ClipboardList },
+  { labelKey: 'admin.nav.contacts', to: '/admin/contacts', icon: Mail },
+  { labelKey: 'admin.nav.reports', to: '/admin/reports', icon: BarChart3 },
+  { labelKey: 'admin.nav.analytics', to: '/admin/analytics', icon: TrendingUp },
+  { labelKey: 'admin.nav.auditLogs', to: '/admin/audit-logs', icon: ScrollText },
+  { labelKey: 'admin.nav.export', to: '/admin/export', icon: Download },
+  { labelKey: 'admin.nav.settings', to: '/admin/settings', icon: Settings },
+  { labelKey: 'admin.nav.backup', to: '/admin/backup', icon: DatabaseBackup },
 ]
 function demoTime(hoursAgo) { return new Date(Date.now() - hoursAgo * 60 * 60 * 1000).toISOString() }
 const fallbackOrders = [
@@ -115,10 +151,10 @@ const stats = computed(() => {
   const grossSales = periodOrders.value.reduce((total, order) => total + orderAmount(order), 0)
   const guests = new Set(periodOrders.value.map((order) => order.customerId || order.guestId || order.customer?.id || order.user?.id || order.customer?.name || order.customerName).filter(Boolean))
   return [
-    { label: 'Gross Sales', value: dashboardLoading.value ? 'Loading...' : money(grossSales), delta: 'From orders', note: `${periodOrders.value.length} orders`, icon: '$', tone: 'blue' },
-    { label: 'Total Tickets', value: dashboardLoading.value ? 'Loading...' : `${periodOrders.value.length} Orders`, delta: 'Selected period', note: period.value, icon: '#', tone: 'indigo' },
-    { label: 'Total Guests', value: dashboardLoading.value ? 'Loading...' : guests.size ? `${guests.size} Guests` : '—', delta: 'From orders', note: 'Unique customers', icon: 'G', tone: 'green' },
-    { label: 'Floor & Kitchen Staff', value: '—', delta: 'Not connected', note: 'Staff API unavailable', icon: 'S', tone: 'gray' },
+    { label: t('admin.dashboard.grossSales'), value: dashboardLoading.value ? 'Loading...' : money(grossSales), delta: 'From orders', note: `${periodOrders.value.length} orders`, icon: '$', tone: 'blue' },
+    { label: t('admin.dashboard.totalTickets'), value: dashboardLoading.value ? 'Loading...' : `${periodOrders.value.length} Orders`, delta: 'Selected period', note: periodLabel(period.value), icon: '#', tone: 'indigo' },
+    { label: t('admin.dashboard.totalGuests'), value: dashboardLoading.value ? 'Loading...' : guests.size ? `${guests.size} Guests` : '—', delta: 'From orders', note: 'Unique customers', icon: 'G', tone: 'green' },
+    { label: t('admin.dashboard.staff'), value: '—', delta: 'Not connected', note: 'Staff API unavailable', icon: 'S', tone: 'gray' },
   ]
 })
 const orders = computed(() => normalizedOrders.value)
@@ -238,7 +274,7 @@ const channelGradient = computed(() => {
   const portions = channelRows.value.map((channel) => channel.percentage)
   const first = portions[0]
   const second = first + portions[1]
-  return 'conic-gradient(#007bff 0 ' + first + '%, #65a2ff ' + first + '% ' + second + '%, #c8dcff ' + second + '% 100%)'
+  return 'conic-gradient(#c2410c 0 ' + first + '%, #ea580c ' + first + '% ' + second + '%, #fed7aa ' + second + '% 100%)'
 })
 const revenueSeries = computed(() => {
   const monday = new Date()
@@ -318,44 +354,70 @@ function handleLogout() {
 </script>
 
 <template>
-  <main class="admin-dashboard d-flex min-vh-100" @click="closeHeaderMenus">
+  <main translate="no" class="notranslate admin-dashboard d-flex min-vh-100" @click="closeHeaderMenus">
     <aside class="admin-sidebar d-flex flex-column">
-      <RouterLink class="admin-brand" to="/admin/dashboard"><span class="brand-symbol">R</span><span>RestoAdmin</span></RouterLink>
+      <RouterLink class="admin-brand" to="/admin/dashboard">
+        <span class="brand-symbol"><UtensilsCrossed :size="18" /></span>
+        <div class="brand-text">
+          <b>Bistro<em>.</em>Order</b>
+          <small>{{ t('admin.panel') }}</small>
+        </div>
+      </RouterLink>
       <nav class="admin-nav" aria-label="Admin navigation">
-        <RouterLink v-for="item in navigation" :key="item.label" :to="item.to" :class="{ active: route.path === item.to }">
-          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path :d="item.icon" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
-          <span>{{ item.label }}</span>
+        <RouterLink v-for="item in navigation" :key="item.to" :to="item.to" :class="{ active: route.path === item.to }">
+          <component :is="item.icon" :size="16" class="nav-icon" />
+          <span>{{ t(item.labelKey) }}</span>
         </RouterLink>
       </nav>
-      <a class="logout-link" href="/login" @click.prevent="handleLogout"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3m9-9h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1h-8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>Logout</a>
+      <button class="logout-link" type="button" @click="handleLogout">
+        <LogOut :size="16" />
+        <span>{{ t('admin.logout') }}</span>
+      </button>
     </aside>
 
     <section class="dashboard-main d-flex flex-column flex-grow-1">
       <header class="dashboard-topbar">
-        <div class="mobile-brand">RestoAdmin</div>
-        <label class="dashboard-search"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3" stroke="currentColor" stroke-width="1.7"/><path d="m16 16 4.3 4.3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><input v-model="searchQuery" type="search" placeholder="Search orders, tables, items..." /><kbd>⌘K</kbd></label>
+        <div class="mobile-brand">Bistro.Order</div>
+        <label class="dashboard-search">
+          <Search :size="16" class="search-icon" />
+          <input v-model="searchQuery" type="search" :placeholder="t('admin.searchPlaceholder')" />
+          <kbd>⌘K</kbd>
+        </label>
         <span class="role-pill">{{ currentUserRole }}</span>
         <span v-if="isOffline" class="offline-pill" :title="dashboardError">Demo data</span>
         <div class="header-popovers">
+          <LanguageSwitcher />
           <div class="popover-anchor">
             <button class="notification" type="button" :aria-expanded="notificationOpen" aria-label="Notifications" @click.stop="toggleNotifications">
-              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <Bell :size="18" />
               <i v-if="notificationItems.length && !notificationsRead"></i>
             </button>
             <section v-if="notificationOpen" class="header-dropdown notification-dropdown" aria-label="Recent order notifications" @click.stop>
-              <header><div><b>Order updates</b><small>Recent activity from your orders</small></div><button type="button" aria-label="Close notifications" @click="notificationOpen = false">×</button></header>
-              <p v-if="!notificationItems.length" class="dropdown-empty">You're all caught up.</p>
+              <header><div><b>{{ t('admin.dashboard.notifications') }}</b><small>{{ t('admin.dashboard.notificationsSub') }}</small></div><button type="button" aria-label="Close notifications" @click="notificationOpen = false">×</button></header>
+              <p v-if="!notificationItems.length" class="dropdown-empty">{{ t('admin.dashboard.notificationsEmpty') }}</p>
               <ul v-else><li v-for="order in notificationItems" :key="order.id"><span class="notification-mark"></span><span><b>{{ order.id }}</b><small>{{ order.status }} · {{ order.time }}</small></span></li></ul>
             </section>
           </div>
           <div class="popover-anchor">
             <button class="profile-trigger" type="button" :aria-expanded="profileOpen" @click.stop="toggleProfile">
-              <span class="avatar">{{ currentUserInitials }}</span><span class="profile-name"><b>{{ currentUserName }}</b><small>{{ currentUserRole }}</small></span><span class="profile-chevron">v</span>
+              <span class="avatar">
+                <img v-if="currentUserAvatar" :src="currentUserAvatar" alt="Avatar" class="avatar-img" />
+                <template v-else>{{ currentUserInitials }}</template>
+              </span>
+              <span class="profile-name"><b>{{ currentUserName }}</b><small>{{ currentUserRole }}</small></span>
+              <ChevronDown :size="14" class="profile-chevron" />
             </button>
             <section v-if="profileOpen" class="header-dropdown profile-dropdown" aria-label="Profile menu" @click.stop>
-              <div class="dropdown-user"><span class="avatar">{{ currentUserInitials }}</span><span><b>{{ currentUserName }}</b><small>{{ currentUserRole }}</small></span></div>
-              <RouterLink to="/admin/dashboard">Dashboard</RouterLink>
-              <button class="dropdown-logout" type="button" @click="handleLogout"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3m9-9h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1h-8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>Sign out</button>
+              <div class="dropdown-user">
+                <span class="avatar">
+                  <img v-if="currentUserAvatar" :src="currentUserAvatar" alt="Avatar" class="avatar-img" />
+                  <template v-else>{{ currentUserInitials }}</template>
+                </span>
+                <span><b>{{ currentUserName }}</b><small>{{ currentUserRole }}</small></span>
+              </div>
+              <RouterLink to="/admin/dashboard">{{ t('admin.nav.dashboard') }}</RouterLink>
+              <button class="dropdown-item" type="button" @click="profileOpen = false; profileModalOpen = true"><UserCog :size="15" />{{ t('admin.editProfile') }}</button>
+              <button class="dropdown-logout" type="button" @click="handleLogout"><LogOut :size="15" />{{ t('admin.signOut') }}</button>
             </section>
           </div>
         </div>
@@ -363,12 +425,12 @@ function handleLogout() {
 
       <div class="dashboard-content container-fluid">
         <div v-if="isOffline" class="offline-banner" role="status" :title="dashboardError">
-          <span>API unavailable. Showing sample dashboard data.</span>
-          <button type="button" @click="loadDashboard">Retry</button>
+          <span>{{ tr('API unavailable. Showing sample dashboard data.') }}</span>
+          <button type="button" @click="loadDashboard">{{ t('menu.tryAgain') }}</button>
         </div>
         <div class="dashboard-title-row">
-          <div><p class="live-state"><i></i> LIVE OPERATIONS <span>•</span> FLOOR ACTIVE</p><h1>Dashboard Overview <span>—</span> Grand Central<br class="title-break" /> Bistro</h1></div>
-          <div class="title-actions"><div class="period-switch"><button v-for="item in periods" :key="item" type="button" :class="{ selected: period === item }" @click="period = item">{{ item }}</button></div><button class="export-button" type="button" @click="exportOrders"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>Quick Export</button></div>
+          <div><p class="live-state"><i></i> {{ t('admin.liveOperations') }}</p><h1>{{ t('admin.dashboard.title') }} <span>—</span> {{ t('admin.dashboard.subtitle') }}</h1></div>
+          <div class="title-actions"><div class="period-switch"><button v-for="item in periods" :key="item" type="button" :class="{ selected: period === item }" @click="period = item">{{ periodLabel(item) }}</button></div><button class="export-button" type="button" @click="exportOrders"><Download :size="15" />{{ t('admin.dashboard.quickExport') }}</button></div>
         </div>
 
         <section class="stat-grid row row-cols-2 row-cols-xl-4 g-3" aria-label="Restaurant summary">
@@ -381,11 +443,11 @@ function handleLogout() {
 
         <section class="analytics-grid">
           <article class="panel revenue-panel">
-            <div class="panel-heading"><div><h2>Daily Revenue Velocity</h2><p>Aggregated hourly checkout velocity & peak banquet turn rates</p></div><div class="chart-legend"><span><i></i>Revenue</span><span><i></i>Average Target</span></div></div>
+            <div class="panel-heading"><div><h2>{{ t('admin.dashboard.revenueTitle') }}</h2><p>{{ t('admin.dashboard.revenueSubtitle') }}</p></div><div class="chart-legend"><span><i></i>{{ t('admin.dashboard.revenue') }}</span><span><i></i>{{ t('admin.dashboard.averageTarget') }}</span></div></div>
             <div class="chart-wrap">
               <div class="chart-y-labels"><span v-for="tick in revenueTicks" :key="tick">{{ money(tick) }}</span></div>
               <svg class="revenue-chart" viewBox="0 0 620 240" preserveAspectRatio="none" role="img" aria-label="Revenue rises through the day and peaks around 9 PM">
-                <defs><linearGradient id="revenueFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#2875ff" stop-opacity=".24"/><stop offset="1" stop-color="#2875ff" stop-opacity="0"/></linearGradient></defs>
+                <defs><linearGradient id="revenueFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#c2410c" stop-opacity=".24"/><stop offset="1" stop-color="#c2410c" stop-opacity="0"/></linearGradient></defs>
                 <path class="grid-line" d="M0 25H620M0 72H620M0 119H620M0 166H620M0 213H620"/>
                 <path class="target-line" :d="targetLinePath"/>
                 <path class="revenue-area" :d="revenueAreaPath"/>
@@ -397,22 +459,22 @@ function handleLogout() {
           </article>
 
           <article class="panel channel-panel">
-            <div class="panel-heading"><div><h2>Channel Distribution</h2><p>Customer dining flow breakdown</p></div><span class="small-chip">Weekly</span></div>
-            <div class="donut-area"><div class="donut" :style="{ background: channelGradient }"><div><strong>{{ periodOrders.length.toLocaleString() }}</strong><span>TOTAL ORDERS</span></div></div></div>
-            <ul class="channel-list"><li v-for="(channel, index) in channelRows" :key="channel.label"><span><i class="channel-dot" :class="['dinein', 'pickup', 'delivery'][index]"></i>{{ channel.label }}</span><span>{{ channel.count }} orders <b>{{ channel.percentage }}%</b></span></li></ul>
+            <div class="panel-heading"><div><h2>{{ t('admin.dashboard.channelTitle') }}</h2><p>{{ t('admin.dashboard.channelSubtitle') }}</p></div><span class="small-chip">{{ t('admin.dashboard.weekly') }}</span></div>
+            <div class="donut-area"><div class="donut" :style="{ background: channelGradient }"><div><strong>{{ periodOrders.length.toLocaleString() }}</strong><span>{{ t('admin.dashboard.totalOrders') }}</span></div></div></div>
+            <ul class="channel-list"><li v-for="(channel, index) in channelRows" :key="channel.label"><span><i class="channel-dot" :class="['dinein', 'pickup', 'delivery'][index]"></i>{{ tr(channel.label) }}</span><span>{{ channel.count }} orders <b>{{ channel.percentage }}%</b></span></li></ul>
           </article>
         </section>
 
         <section class="lower-grid">
           <article class="panel orders-panel">
-            <div class="panel-heading"><div class="orders-title"><h2>Recent Live Orders</h2><span class="live-chip">Active Floor</span></div><RouterLink to="/admin/orders">View All <span>→</span></RouterLink></div>
+            <div class="panel-heading"><div class="orders-title"><h2>{{ t('admin.dashboard.recentOrders') }}</h2><span class="live-chip">{{ t('admin.dashboard.activeFloor') }}</span></div><RouterLink to="/admin/orders">{{ t('admin.dashboard.viewAll') }} <span>→</span></RouterLink></div>
             <div class="orders-table-wrap"><table class="table table-hover align-middle mb-0"><thead><tr><th>Order ID</th><th>Customer</th><th>Table / Area</th><th>Items</th><th>Amount</th><th>Status</th><th>Time</th></tr></thead><tbody><tr v-for="order in visibleOrders" :key="order.id" class="order-row" tabindex="0" @click="openOrder(order)" @keydown.enter="openOrder(order)"><td><a href="#order" @click.prevent.stop="openOrder(order)">{{ order.id }}</a></td><td>{{ order.customer }}</td><td><span class="table-tag">{{ order.table }}</span></td><td>{{ order.items }}</td><td>{{ order.amount }}</td><td><span class="status-tag" :class="order.status.toLowerCase().replace(' ', '-')">{{ order.status }}</span></td><td class="muted-cell">{{ order.time }}</td></tr><tr v-if="visibleOrders.length === 0"><td colspan="7" class="no-results">No orders match your search.</td></tr></tbody></table></div>
             <div class="table-footer"><span>{{ orderRange }}</span><div><button type="button" :disabled="currentPage === 1" @click="currentPage = Math.max(1, currentPage - 1)">Prev</button><button type="button" :class="{ 'current-page': currentPage === 1 }" @click="currentPage = 1">1</button><button type="button" :class="{ 'current-page': currentPage === 2 }" :disabled="pageCount < 2" @click="currentPage = 2">2</button><button type="button" :disabled="currentPage >= pageCount" @click="currentPage = Math.min(pageCount, currentPage + 1)">Next</button></div></div>
           </article>
 
           <div class="side-stack">
-            <article class="panel occupancy-panel"><div class="panel-heading"><div><h2>Floor & Kitchen Pace</h2><p>Table Occupancy <strong>24 / 32 Tables (75%)</strong></p></div><i class="online-dot"></i></div><div class="occupancy-track"><span></span></div><div class="pace-grid"><div><small>AVG PREP TIME</small><strong>18 <small>mins</small></strong><span class="good-text">◎ Target: &lt;20m</span></div><div><small>TICKET BACKLOG</small><strong>6 <small>tickets</small></strong><span>◷ Normal flow</span></div></div></article>
-            <article class="panel top-items-panel"><div class="panel-heading"><h2>Top Menu Performers</h2><span class="small-chip">Today</span></div><ul class="top-items"><li v-for="item in topItems" :key="item.name"><span class="food-thumb" :class="item.color">{{ item.name.slice(0, 1) }}</span><span class="item-copy"><b>{{ item.name }}</b><small>{{ item.sold }}</small></span><span class="item-amount"><b>{{ item.amount }}</b><small>Rank {{ item.rank }}</small></span></li></ul><RouterLink class="inventory-link" to="/admin/menu">Manage Menu Inventory <span>→</span></RouterLink></article>
+            <article class="panel occupancy-panel"><div class="panel-heading"><div><h2>{{ t('admin.dashboard.floorPace') }}</h2><p>Table Occupancy <strong>24 / 32 Tables (75%)</strong></p></div><i class="online-dot"></i></div><div class="occupancy-track"><span></span></div><div class="pace-grid"><div><small>AVG PREP TIME</small><strong>18 <small>mins</small></strong><span class="good-text">◎ Target: &lt;20m</span></div><div><small>TICKET BACKLOG</small><strong>6 <small>tickets</small></strong><span>◷ Normal flow</span></div></div></article>
+            <article class="panel top-items-panel"><div class="panel-heading"><h2>{{ t('admin.dashboard.topItems') }}</h2><span class="small-chip">{{ t('admin.dashboard.period.today') }}</span></div><ul class="top-items"><li v-for="item in topItems" :key="item.name"><span class="food-thumb" :class="item.color">{{ item.name.slice(0, 1) }}</span><span class="item-copy"><b>{{ tr(item.name) }}</b><small>{{ item.sold }}</small></span><span class="item-amount"><b>{{ item.amount }}</b><small>Rank {{ item.rank }}</small></span></li></ul><RouterLink class="inventory-link" to="/admin/menu">{{ t('admin.dashboard.manageInventory') }} <span>→</span></RouterLink></article>
           </div>
         </section>
       </div>
@@ -429,12 +491,13 @@ function handleLogout() {
         </aside>
       </div>
     </Teleport>
+    <AdminProfileModal :open="profileModalOpen" @close="profileModalOpen = false" />
   </main>
 </template>
 
 <style>
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap');
-.admin-dashboard,.admin-dashboard *{box-sizing:border-box}.admin-dashboard{min-height:100vh;display:flex;background:#f3f3f5;color:#20232a;font-family:'DM Sans',sans-serif;font-size:12px}.admin-sidebar{width:210px;flex:0 0 210px;min-height:100vh;display:flex;flex-direction:column;background:#fff;border-right:1px solid #ededf0}.admin-brand{height:64px;padding:0 18px;display:flex;align-items:center;gap:10px;color:#22252b;text-decoration:none;font-size:14px;font-weight:700}.brand-symbol{width:28px;height:28px;display:grid;place-items:center;border-radius:8px;background:#eef3ff;color:#1768f5;font-weight:700}.admin-nav{padding:16px 10px;display:grid;gap:4px}.admin-nav a{height:34px;padding:0 10px;display:flex;align-items:center;gap:10px;border-radius:8px;color:#4b505a;text-decoration:none;font-size:11px;font-weight:500}.admin-nav svg,.logout-link svg{width:15px;height:15px;flex:none}.admin-nav a:hover{background:#f5f7fb}.admin-nav a.active{color:#fff;background:#0964ed;font-weight:700}.logout-link{margin-top:auto;padding:15px 18px 22px;display:flex;align-items:center;gap:9px;color:#d63f3f;text-decoration:none;font-size:11px}.dashboard-main{flex:1;min-width:0}.dashboard-topbar{height:56px;padding:0 26px;display:flex;align-items:center;gap:12px;background:#fff;border-bottom:1px solid #ececf0}.mobile-brand{display:none}.dashboard-search{width:min(310px,30vw);height:30px;padding:0 9px;display:flex;align-items:center;gap:7px;border:1px solid #eceef2;border-radius:7px;background:#f8f9fb;color:#848b98}.dashboard-search svg{width:15px;height:15px;flex:none}.dashboard-search input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:#343945;font:10px 'DM Sans',sans-serif}.dashboard-search kbd{padding:2px 4px;border:1px solid #dfe2e7;border-radius:4px;background:white;font-size:9px;white-space:nowrap}.role-pill,.small-chip,.live-chip{padding:4px 8px;border-radius:20px;color:#3154a0;background:#e9edff;font-size:9px;font-weight:700;white-space:nowrap}.profile-menu{margin-left:auto;display:flex;align-items:center;gap:8px}.notification{position:relative;width:27px;height:27px;border:0;background:transparent;color:#5b6370}.notification svg{width:16px;height:16px}.notification i{position:absolute;top:4px;right:5px;width:5px;height:5px;border:1px solid #fff;border-radius:50%;background:#ec4545}.avatar{width:25px;height:25px;display:grid;place-items:center;border-radius:50%;background:#e9d6c8;color:#704d39;font-size:8px;font-weight:700}.profile-name{display:grid;gap:1px}.profile-name b{font-size:9px}.profile-name small{color:#838995;font-size:8px}.profile-chevron{color:#8c929d}.dashboard-content{max-width:1600px;margin:0 auto;padding:22px 26px 28px}.dashboard-title-row{margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;gap:18px}.live-state{margin:0 0 5px;color:#737985;font-size:8px;letter-spacing:.35px}.live-state i,.online-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:#1ab574}.live-state span{padding:0 3px;color:#a8adb5}.dashboard-title-row h1{margin:0;color:#252830;font-size:21px;line-height:1.2;letter-spacing:-.45px}.dashboard-title-row h1 span{color:#888e99;font-weight:400}.title-break{display:none}.title-actions{display:flex;align-items:center;gap:8px}.period-switch{padding:3px;display:flex;gap:2px;border-radius:20px;background:#e9e9ed}.period-switch button{padding:6px 10px;border:0;border-radius:16px;background:transparent;color:#616671;font:600 9px 'DM Sans',sans-serif;cursor:pointer}.period-switch button.selected{background:#fff;color:#252830;box-shadow:0 1px 3px #0001}.export-button{height:30px;padding:0 12px;display:flex;align-items:center;gap:6px;border:0;border-radius:17px;background:#0964ed;color:white;font:600 9px 'DM Sans',sans-serif;cursor:pointer}.export-button svg{width:13px;height:13px}.stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}.stat-card,.panel{border-radius:17px;background:#fff;box-shadow:0 1px 2px #20253308}.stat-card{min-height:91px;padding:14px 15px}.stat-top{display:flex;align-items:center;justify-content:space-between;color:#7b818d;font-size:8px;letter-spacing:.35px;text-transform:uppercase}.stat-top b{width:21px;height:21px;display:grid;place-items:center;border-radius:50%;font-size:10px}.tone-blue{background:#e4edff;color:#1768f5}.tone-indigo{background:#e9eaff;color:#5960e9}.tone-green{background:#def5e9;color:#178c56}.tone-gray{background:#ececf0;color:#616775}.stat-value{display:block;margin:6px 0 5px;color:#252830;font-size:17px;letter-spacing:-.3px}.stat-foot{display:flex;align-items:center;gap:6px;color:#8b9099;font-size:8px}.stat-foot em{padding:2px 5px;border-radius:10px;background:#e1f7eb;color:#13874e;font-style:normal;font-weight:700}.analytics-grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(255px,1fr);gap:13px;margin-bottom:14px}.panel{padding:14px 15px}.panel-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.panel-heading h2{margin:0;color:#282b33;font-size:12px;font-weight:600}.panel-heading p{margin:4px 0 0;color:#8a909b;font-size:8px}.chart-legend{display:flex;gap:7px}.chart-legend span{padding:4px 6px;border-radius:10px;background:#f4f5f7;color:#555c69;font-size:8px;white-space:nowrap}.chart-legend i{display:inline-block;width:6px;height:6px;margin-right:4px;border-radius:50%;background:#1768f5}.chart-legend span+span i{background:#b8bdc6}.chart-wrap{position:relative;height:185px;margin:10px 3px 0 24px;padding-bottom:20px}.chart-y-labels{position:absolute;top:-3px;bottom:18px;left:-26px;display:flex;flex-direction:column;justify-content:space-between;color:#9aa0aa;font-size:7px}.revenue-chart{width:100%;height:160px;overflow:visible}.grid-line{fill:none;stroke:#edf0f4;stroke-width:1;stroke-dasharray:3 4}.target-line{fill:none;stroke:#b8c4d8;stroke-width:1.3;stroke-dasharray:3 4}.revenue-area{fill:url(#revenueFill)}.revenue-line{fill:none;stroke:#1768f5;stroke-width:3;stroke-linecap:round}.chart-x-labels{position:absolute;right:0;bottom:0;left:0;display:flex;justify-content:space-between;color:#9298a2;font-size:7px}.chart-x-labels b{color:#1768f5;font-weight:600}.peak-tip{position:absolute;top:23px;right:22%;padding:5px 8px;display:grid;border-radius:9px;background:#20252c;color:white;font-size:7px;box-shadow:0 2px 6px #0002}.peak-tip span{margin-top:2px;color:#d8dde5}.small-chip{background:#f1f2f5;color:#707681}.donut-area{height:150px;display:grid;place-items:center}.donut{width:118px;height:118px;display:grid;place-items:center;border-radius:50%;background:conic-gradient(#1768f5 0 64%,#5e91fa 64% 88%,#c8d8ff 88% 100%)}.donut::before{content:'';position:absolute;width:84px;height:84px;border-radius:50%;background:#fff}.donut>div{position:relative;display:grid;justify-items:center}.donut strong{font-size:18px}.donut span{margin-top:2px;color:#7e8490;font-size:7px;letter-spacing:.4px}.channel-list{margin:0;padding:0;display:grid;gap:9px;list-style:none}.channel-list li,.channel-list li>span:first-child{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#59606b;font-size:8px}.channel-list li>span:last-child{color:#8a909a;white-space:nowrap}.channel-list b{margin-left:8px;color:#3e444e}.channel-dot{width:7px;height:7px;margin-right:5px;display:inline-block;border-radius:50%;background:#1768f5}.pickup{background:#5e91fa}.delivery{background:#c0d2ff}.lower-grid{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(255px,1fr);gap:13px}.orders-panel{min-width:0;padding:14px 13px 10px}.orders-title{display:flex;align-items:center;gap:8px}.live-chip{padding:3px 6px;font-size:7px}.panel-heading>a{color:#1768f5;text-decoration:none;font-size:8px;font-weight:600}.panel-heading>a span{padding-left:3px}.orders-table-wrap{margin-top:10px;overflow-x:auto}table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:left}th{padding:7px 6px;border-bottom:1px solid #eef0f2;color:#858b96;font-size:7px;font-weight:500;text-transform:uppercase}td{padding:7px 6px;border-bottom:1px solid #f0f1f3;color:#3e434d;font-size:8px}td>a{color:#1768f5;text-decoration:none;font-weight:600}.table-tag{padding:3px 5px;border-radius:6px;background:#f0f1f4;color:#5d6370;font-size:7px}.status-tag{padding:3px 6px;border-radius:8px;background:#e1f5e9;color:#168551;font-size:7px}.status-tag.in-kitchen{background:#e7ecff;color:#465bc4}.status-tag.pending{background:#f2f0e8;color:#8b7743}.muted-cell{color:#9399a3}.table-footer{padding:9px 3px 0;display:flex;align-items:center;justify-content:space-between;color:#9197a1;font-size:7px}.table-footer div{display:flex;gap:4px}.table-footer button{padding:4px 7px;border:1px solid #e8eaee;border-radius:6px;background:#fff;color:#5f6571;font:7px 'DM Sans',sans-serif}.table-footer button.current-page{border-color:#1768f5;background:#1768f5;color:white}.side-stack{display:grid;align-content:start;gap:13px}.occupancy-panel .panel-heading p{margin-top:7px}.occupancy-panel .panel-heading p strong{margin-left:7px;color:#464c56;font-weight:600}.online-dot{width:7px;height:7px;margin-top:3px}.occupancy-track{height:5px;margin:10px 0 12px;border-radius:10px;background:#e9eaee}.occupancy-track span{width:75%;height:100%;display:block;border-radius:inherit;background:#1768f5}.pace-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pace-grid>div{padding:8px;border-radius:9px;background:#f7f8fa}.pace-grid small{display:block;color:#858b95;font-size:7px;letter-spacing:.2px}.pace-grid strong{display:block;margin:3px 0;color:#30343c;font-size:15px}.pace-grid strong small{display:inline;color:#7f8590;font-size:8px}.pace-grid span{color:#707783;font-size:7px}.pace-grid .good-text{color:#168551}.top-items-panel{padding-bottom:10px}.top-items{margin:11px 0 9px;padding:0;display:grid;gap:8px;list-style:none}.top-items li{display:flex;align-items:center;gap:8px;min-width:0}.food-thumb{width:29px;height:29px;flex:none;display:grid;place-items:center;border-radius:50%;color:#fff;font-family:Georgia,serif;font-size:13px;font-weight:700;background:linear-gradient(135deg,#674a36,#d4aa73)}.food-thumb.salmon{background:linear-gradient(135deg,#e67e53,#f4c79c)}.food-thumb.burger{background:linear-gradient(135deg,#59422b,#ad7842)}.food-thumb.pizza{background:linear-gradient(135deg,#dcaa5e,#6d934b)}.item-copy,.item-amount{min-width:0;display:grid;gap:2px}.item-copy{flex:1}.item-copy b{overflow:hidden;color:#343943;font-size:8px;text-overflow:ellipsis;white-space:nowrap}.item-copy small,.item-amount small{color:#9197a1;font-size:7px}.item-amount{text-align:right}.item-amount b{color:#353a43;font-size:8px}.item-amount small{color:#168551}.inventory-link{padding:7px 8px;display:flex;justify-content:space-between;border-radius:8px;background:#f2f3f5;color:#444a54;text-decoration:none;font-size:8px;font-weight:600}
+.admin-dashboard,.admin-dashboard *{box-sizing:border-box}.admin-dashboard{min-height:100vh;display:flex;background:#faf8f5;color:#231915;font-family:'Inter',system-ui,-apple-system,sans-serif;font-size:12px}.admin-sidebar{width:224px;flex:0 0 224px;min-height:100vh;display:flex;flex-direction:column;background:#fffcfa;border-right:1px solid #e8dfd6}.admin-brand{height:64px;padding:0 18px;display:flex;align-items:center;gap:10px;color:#1f1612;text-decoration:none;font-size:15px;font-weight:700}.brand-symbol{width:30px;height:30px;display:grid;place-items:center;border-radius:9px;background:#c2410c;color:#fff;font-weight:800}.admin-nav{padding:14px 10px;display:grid;gap:4px}.admin-nav a{height:38px;padding:0 12px;display:flex;align-items:center;gap:10px;border-radius:10px;color:#5a483d;text-decoration:none;font-size:12px;font-weight:500;transition:background .15s,color .15s}.admin-nav svg,.logout-link svg{width:16px;height:16px;flex:none}.admin-nav a:hover{background:#fff5ee;color:#9a3412}.admin-nav a.active{color:#fff;background:#c2410c;font-weight:700;box-shadow:0 3px 10px rgba(194,65,12,0.22)}.logout-link{margin-top:auto;padding:15px 18px 22px;display:flex;align-items:center;gap:9px;color:#c2410c;text-decoration:none;font-size:12px;font-weight:600}.dashboard-main{flex:1;min-width:0}.dashboard-topbar{height:60px;padding:0 26px;display:flex;align-items:center;gap:12px;background:#fffcfa;border-bottom:1px solid #e8dfd6}.mobile-brand{display:none}.dashboard-search{width:min(310px,30vw);height:30px;padding:0 9px;display:flex;align-items:center;gap:7px;border:1px solid #eceef2;border-radius:7px;background:#f8f9fb;color:#848b98}.dashboard-search svg{width:15px;height:15px;flex:none}.dashboard-search input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:#343945;font:10px 'Inter',sans-serif}.dashboard-search kbd{padding:2px 4px;border:1px solid #dfe2e7;border-radius:4px;background:white;font-size:9px;white-space:nowrap}.role-pill,.small-chip,.live-chip{padding:4px 8px;border-radius:20px;color:#9a3412;background:#ffedd5;font-size:9px;font-weight:700;white-space:nowrap}.profile-menu{margin-left:auto;display:flex;align-items:center;gap:8px}.notification{position:relative;width:27px;height:27px;border:0;background:transparent;color:#5b6370}.notification svg{width:16px;height:16px}.notification i{position:absolute;top:4px;right:5px;width:5px;height:5px;border:1px solid #fff;border-radius:50%;background:#ec4545}.avatar{width:25px;height:25px;display:grid;place-items:center;border-radius:50%;background:#e9d6c8;color:#704d39;font-size:8px;font-weight:700}.profile-name{display:grid;gap:1px}.profile-name b{font-size:9px}.profile-name small{color:#838995;font-size:8px}.profile-chevron{color:#8c929d}.dashboard-content{max-width:1600px;margin:0 auto;padding:22px 26px 28px}.dashboard-title-row{margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;gap:18px}.live-state{margin:0 0 5px;color:#737985;font-size:8px;letter-spacing:.35px}.live-state i,.online-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:#1ab574}.live-state span{padding:0 3px;color:#a8adb5}.dashboard-title-row h1{margin:0;color:#252830;font-size:21px;line-height:1.2;letter-spacing:-.45px}.dashboard-title-row h1 span{color:#888e99;font-weight:400}.title-break{display:none}.title-actions{display:flex;align-items:center;gap:8px}.period-switch{padding:3px;display:flex;gap:2px;border-radius:20px;background:#e9e9ed}.period-switch button{padding:6px 10px;border:0;border-radius:16px;background:transparent;color:#616671;font:600 9px 'Inter',sans-serif;cursor:pointer}.period-switch button.selected{background:#fff;color:#252830;box-shadow:0 1px 3px #0001}.export-button{height:30px;padding:0 12px;display:flex;align-items:center;gap:6px;border:0;border-radius:17px;background:#c2410c;color:white;font:600 9px 'Inter',sans-serif;cursor:pointer}.export-button svg{width:13px;height:13px}.stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}.stat-card,.panel{border:1px solid #e8dfd6;border-radius:16px;background:#fffcfa;box-shadow:0 2px 10px rgba(35,25,21,0.04)}.stat-card{min-height:91px;padding:14px 15px}.stat-top{display:flex;align-items:center;justify-content:space-between;color:#7b818d;font-size:8px;letter-spacing:.35px;text-transform:uppercase}.stat-top b{width:21px;height:21px;display:grid;place-items:center;border-radius:50%;font-size:10px}.tone-blue{background:#ffedd5;color:#c2410c}.tone-indigo{background:#e9eaff;color:#5960e9}.tone-green{background:#def5e9;color:#178c56}.tone-gray{background:#ececf0;color:#616775}.stat-value{display:block;margin:6px 0 5px;color:#252830;font-size:17px;letter-spacing:-.3px}.stat-foot{display:flex;align-items:center;gap:6px;color:#8b9099;font-size:8px}.stat-foot em{padding:2px 5px;border-radius:10px;background:#e1f7eb;color:#13874e;font-style:normal;font-weight:700}.analytics-grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(255px,1fr);gap:13px;margin-bottom:14px}.panel{padding:14px 15px}.panel-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.panel-heading h2{margin:0;color:#282b33;font-size:12px;font-weight:600}.panel-heading p{margin:4px 0 0;color:#8a909b;font-size:8px}.chart-legend{display:flex;gap:7px}.chart-legend span{padding:4px 6px;border-radius:10px;background:#f4f5f7;color:#555c69;font-size:8px;white-space:nowrap}.chart-legend i{display:inline-block;width:6px;height:6px;margin-right:4px;border-radius:50%;background:#c2410c}.chart-legend span+span i{background:#b8bdc6}.chart-wrap{position:relative;height:185px;margin:10px 3px 0 24px;padding-bottom:20px}.chart-y-labels{position:absolute;top:-3px;bottom:18px;left:-26px;display:flex;flex-direction:column;justify-content:space-between;color:#9aa0aa;font-size:7px}.revenue-chart{width:100%;height:160px;overflow:visible}.grid-line{fill:none;stroke:#edf0f4;stroke-width:1;stroke-dasharray:3 4}.target-line{fill:none;stroke:#b8c4d8;stroke-width:1.3;stroke-dasharray:3 4}.revenue-area{fill:url(#revenueFill)}.revenue-line{fill:none;stroke:#c2410c;stroke-width:3;stroke-linecap:round}.chart-x-labels{position:absolute;right:0;bottom:0;left:0;display:flex;justify-content:space-between;color:#9298a2;font-size:7px}.chart-x-labels b{color:#c2410c;font-weight:600}.peak-tip{position:absolute;top:23px;right:22%;padding:5px 8px;display:grid;border-radius:9px;background:#20252c;color:white;font-size:7px;box-shadow:0 2px 6px #0002}.peak-tip span{margin-top:2px;color:#d8dde5}.small-chip{background:#f1f2f5;color:#707681}.donut-area{height:150px;display:grid;place-items:center}.donut{width:118px;height:118px;display:grid;place-items:center;border-radius:50%;background:conic-gradient(#c2410c 0 64%,#ea580c 64% 88%,#fed7aa 88% 100%)}.donut::before{content:'';position:absolute;width:84px;height:84px;border-radius:50%;background:#fff}.donut>div{position:relative;display:grid;justify-items:center}.donut strong{font-size:18px}.donut span{margin-top:2px;color:#7e8490;font-size:7px;letter-spacing:.4px}.channel-list{margin:0;padding:0;display:grid;gap:9px;list-style:none}.channel-list li,.channel-list li>span:first-child{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#59606b;font-size:8px}.channel-list li>span:last-child{color:#8a909a;white-space:nowrap}.channel-list b{margin-left:8px;color:#3e444e}.channel-dot{width:7px;height:7px;margin-right:5px;display:inline-block;border-radius:50%;background:#c2410c}.pickup{background:#ea580c}.delivery{background:#fed7aa}.lower-grid{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(255px,1fr);gap:13px}.orders-panel{min-width:0;padding:14px 13px 10px}.orders-title{display:flex;align-items:center;gap:8px}.live-chip{padding:3px 6px;font-size:7px}.panel-heading>a{color:#c2410c;text-decoration:none;font-size:8px;font-weight:600}.panel-heading>a span{padding-left:3px}.orders-table-wrap{margin-top:10px;overflow-x:auto}table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:left}th{padding:7px 6px;border-bottom:1px solid #eef0f2;color:#858b96;font-size:7px;font-weight:500;text-transform:uppercase}td{padding:7px 6px;border-bottom:1px solid #f0f1f3;color:#3e434d;font-size:8px}td>a{color:#c2410c;text-decoration:none;font-weight:600}.table-tag{padding:3px 5px;border-radius:6px;background:#f0f1f4;color:#5d6370;font-size:7px}.status-tag{padding:3px 6px;border-radius:8px;background:#e1f5e9;color:#168551;font-size:7px}.status-tag.in-kitchen{background:#e7ecff;color:#465bc4}.status-tag.pending{background:#f2f0e8;color:#8b7743}.muted-cell{color:#9399a3}.table-footer{padding:9px 3px 0;display:flex;align-items:center;justify-content:space-between;color:#9197a1;font-size:7px}.table-footer div{display:flex;gap:4px}.table-footer button{padding:4px 7px;border:1px solid #e8eaee;border-radius:6px;background:#fff;color:#5f6571;font:7px 'Inter',sans-serif}.table-footer button.current-page{border-color:#c2410c;background:#c2410c;color:white}.side-stack{display:grid;align-content:start;gap:13px}.occupancy-panel .panel-heading p{margin-top:7px}.occupancy-panel .panel-heading p strong{margin-left:7px;color:#464c56;font-weight:600}.online-dot{width:7px;height:7px;margin-top:3px}.occupancy-track{height:5px;margin:10px 0 12px;border-radius:10px;background:#e9eaee}.occupancy-track span{width:75%;height:100%;display:block;border-radius:inherit;background:#c2410c}.pace-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pace-grid>div{padding:8px;border-radius:9px;background:#f7f8fa}.pace-grid small{display:block;color:#858b95;font-size:7px;letter-spacing:.2px}.pace-grid strong{display:block;margin:3px 0;color:#30343c;font-size:15px}.pace-grid strong small{display:inline;color:#7f8590;font-size:8px}.pace-grid span{color:#707783;font-size:7px}.pace-grid .good-text{color:#168551}.top-items-panel{padding-bottom:10px}.top-items{margin:11px 0 9px;padding:0;display:grid;gap:8px;list-style:none}.top-items li{display:flex;align-items:center;gap:8px;min-width:0}.food-thumb{width:29px;height:29px;flex:none;display:grid;place-items:center;border-radius:50%;color:#fff;font-family:Georgia,serif;font-size:13px;font-weight:700;background:linear-gradient(135deg,#674a36,#d4aa73)}.food-thumb.salmon{background:linear-gradient(135deg,#e67e53,#f4c79c)}.food-thumb.burger{background:linear-gradient(135deg,#59422b,#ad7842)}.food-thumb.pizza{background:linear-gradient(135deg,#dcaa5e,#6d934b)}.item-copy,.item-amount{min-width:0;display:grid;gap:2px}.item-copy{flex:1}.item-copy b{overflow:hidden;color:#343943;font-size:8px;text-overflow:ellipsis;white-space:nowrap}.item-copy small,.item-amount small{color:#9197a1;font-size:7px}.item-amount{text-align:right}.item-amount b{color:#353a43;font-size:8px}.item-amount small{color:#168551}.inventory-link{padding:7px 8px;display:flex;justify-content:space-between;border-radius:8px;background:#f2f3f5;color:#444a54;text-decoration:none;font-size:8px;font-weight:600}
 @media(max-width:1100px){.admin-sidebar{width:185px;flex-basis:185px}.dashboard-content{padding-inline:18px}.dashboard-topbar{padding-inline:18px}.analytics-grid,.lower-grid{grid-template-columns:minmax(0,1.5fr) minmax(230px,.9fr)}.stat-grid{gap:8px}.stat-card{padding:12px}.stat-value{font-size:15px}}
 @media(max-width:820px){.admin-sidebar{width:62px;flex-basis:62px}.admin-brand{justify-content:center;padding:0}.admin-brand>span:last-child,.admin-nav a span,.logout-link{display:none}.admin-nav{padding-inline:9px}.admin-nav a{justify-content:center;padding:0}.dashboard-topbar{gap:8px}.dashboard-search{width:min(280px,42vw)}.role-pill{display:none}.profile-name{display:none}.stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.analytics-grid,.lower-grid{grid-template-columns:1fr}.side-stack{grid-template-columns:1fr 1fr}.title-break{display:block}}
 @media(max-width:560px){.admin-dashboard{display:block}.admin-sidebar{width:100%;min-height:auto;height:52px;display:block;border-right:0;border-bottom:1px solid #ececf0}.admin-brand{height:52px;justify-content:flex-start;padding:0 15px}.admin-brand>span:last-child{display:block}.admin-nav{display:none}.dashboard-topbar{height:auto;min-height:54px;padding:8px 12px;flex-wrap:wrap}.mobile-brand{display:block;font-size:12px;font-weight:700}.dashboard-search{order:3;width:100%}.profile-menu{gap:5px}.dashboard-content{padding:16px 12px 24px}.dashboard-title-row{align-items:flex-start;flex-direction:column}.dashboard-title-row h1{font-size:18px}.title-actions{width:100%;justify-content:space-between}.period-switch button{padding-inline:8px}.stat-grid{gap:8px}.stat-card{min-height:82px;padding:10px}.stat-value{font-size:14px}.panel{padding:12px;border-radius:13px}.panel-heading{flex-wrap:wrap}.chart-legend{width:100%}.chart-wrap{height:170px}.revenue-chart{height:145px}.side-stack{grid-template-columns:1fr}.orders-panel{padding-inline:10px}.table-footer{align-items:flex-start;gap:8px;flex-direction:column}.title-break{display:none}}
@@ -444,17 +507,17 @@ function handleLogout() {
 .stat-grid.row { display: flex; flex-wrap: wrap; gap: 0; }
 </style>
 <style>
-.admin-dashboard { background: #f6f7f9; }
-.donut { position: relative; background: conic-gradient(#007bff 0 64%, #65a2ff 64% 88%, #c8dcff 88% 100%); }
-.admin-nav a.active, .export-button, .table-footer button.current-page { background-color: #007bff; }
-.stat-foot em.staff-coverage { color: #1768d8; background: #e5efff; }
-.revenue-line { stroke: #007bff; }
+.admin-dashboard { background: #faf8f5; }
+.donut { position: relative; background: conic-gradient(#c2410c 0 64%, #ea580c 64% 88%, #fed7aa 88% 100%); }
+.admin-nav a.active, .export-button, .table-footer button.current-page { background-color: #c2410c; }
+.stat-foot em.staff-coverage { color: #9a3412; background: #fff3eb; }
+.revenue-line { stroke: #c2410c; }
 .status-tag.pending { color: #737986; background: #eef0f3; }
 .no-results { padding: 28px 8px; color: #858b96; text-align: center; }
 .table-footer button:disabled { opacity: .45; cursor: not-allowed; }
 .dashboard-alert { margin: 0 0 14px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 12px; border: 1px solid #f1c9c3; border-radius: 9px; background: #fff4f2; color: #9e463b; font-size: 11px; }
-.dashboard-alert button { padding: 5px 10px; border: 0; border-radius: 6px; background: #fff; color: #8d342c; font: 600 10px 'DM Sans',sans-serif; cursor: pointer; }
-.chart-x-labels span.today { color: #007bff; font-weight: 700; }
+.dashboard-alert button { padding: 5px 10px; border: 0; border-radius: 6px; background: #fff; color: #8d342c; font: 600 10px 'Inter',sans-serif; cursor: pointer; }
+.chart-x-labels span.today { color: #c2410c; font-weight: 700; }
 .top-items:empty::after { content: 'Order item details are not available from the API yet.'; display: block; padding: 16px 4px; color: #858b96; font-size: 10px; }
 .occupancy-panel .panel-heading p { font-size: 0; }
 .occupancy-panel .panel-heading p::after { content: 'Table metrics are not available from the connected API.'; font-size: 8px; }
@@ -465,13 +528,13 @@ function handleLogout() {
 @media(min-width:1101px) { .admin-sidebar { width: 240px; flex-basis: 240px; } }
 </style>
 <style>
-.admin-dashboard { width: 100%; height: 100vh; min-height: 0; overflow: hidden; display: flex; background: #f6f7f9; }
+.admin-dashboard { width: 100%; height: 100vh; min-height: 0; overflow: hidden; display: flex; background: #faf8f5; }
 .admin-sidebar { position: relative; width: 270px; height: 100vh; min-height: 0; flex: 0 0 270px; justify-content: space-between; overflow-y: auto; }
-.admin-brand { height: 76px; flex: 0 0 76px; padding: 0 24px; gap: 12px; font-size: 21px; }
-.brand-symbol { width: 42px; height: 42px; font-size: 19px; }
+.admin-brand { height: 76px; flex: 0 0 76px; padding: 0 24px; gap: 12px; font-size: 17px; }
+.brand-symbol { width: 34px; height: 34px; font-size: 16px; }
 .admin-nav { padding: 18px 14px; gap: 7px; }
 .admin-nav a { height: 48px; padding: 0 16px; gap: 13px; font-size: 15px; }
-.admin-nav svg, .logout-link svg { width: 20px; height: 20px; }
+.admin-nav svg, .logout-link svg { width: 16px; height: 16px; }
 .logout-link { min-height: 58px; padding: 16px 24px; gap: 12px; font-size: 14px; }
 .dashboard-main { height: 100vh; min-height: 0; display: flex; flex: 1 1 auto; flex-direction: column; overflow: hidden; }
 .dashboard-topbar { position: sticky; top: 0; z-index: 5; height: 72px; min-height: 72px; flex: 0 0 72px; padding: 0 32px; gap: 16px; }
@@ -482,21 +545,21 @@ function handleLogout() {
 .role-pill, .offline-pill { padding: 7px 11px; font-size: 11px; }
 .offline-pill { border-radius: 18px; color: #946319; background: #fff3d7; font-weight: 700; white-space: nowrap; }
 .notification { width: 36px; height: 36px; }
-.notification svg { width: 20px; height: 20px; }
+.notification svg { width: 16px; height: 16px; }
 .avatar { width: 36px; height: 36px; font-size: 11px; }
 .profile-menu { gap: 11px; }
 .profile-name b { font-size: 12px; }
 .profile-name small { font-size: 10px; }
 .dashboard-content { width: 100%; max-width: none; height: auto; min-height: 0; flex: 1 1 auto; margin: 0; padding: 28px 32px; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
 .dashboard-alert, .offline-banner { margin: 0 0 18px; padding: 11px 14px; display: flex; align-items: center; justify-content: space-between; gap: 14px; border: 1px solid #f1dfb7; border-radius: 10px; background: #fffaf0; color: #805b1c; font-size: 12px; }
-.offline-banner button { padding: 7px 12px; border: 1px solid #eddfc3; border-radius: 7px; background: #fff; color: #805b1c; font: 600 12px 'DM Sans', sans-serif; cursor: pointer; }
+.offline-banner button { padding: 7px 12px; border: 1px solid #eddfc3; border-radius: 7px; background: #fff; color: #805b1c; font: 600 12px 'Inter', sans-serif; cursor: pointer; }
 .dashboard-title-row { margin-bottom: 24px; gap: 24px; }
 .live-state { margin-bottom: 8px; font-size: 11px; }
 .dashboard-title-row h1 { font-size: 30px; letter-spacing: -.65px; }
 .title-actions { gap: 12px; }
 .period-switch { padding: 4px; }
 .period-switch button { padding: 9px 13px; font-size: 12px; }
-.export-button { height: 42px; padding: 0 17px; gap: 8px; font-size: 12px; }
+.export-button { height: 40px; padding: 0 16px; gap: 8px; font-size: 12.5px; white-space: nowrap; flex-shrink: 0; }
 .export-button svg { width: 17px; height: 17px; }
 .stat-grid { gap: 18px; margin-bottom: 24px; }
 .stat-card { min-height: 150px; padding: 22px 24px; border-radius: 18px; }
@@ -567,21 +630,22 @@ td { padding: 14px; font-size: 13px; }
   .role-pill { display: none; }
   .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media (max-width: 560px) {
+@media (max-width: 760px) {
   .admin-dashboard { height: 100dvh; min-height: 0; display: flex; flex-direction: column; }
-  .admin-sidebar { width: 100%; height: 56px; min-height: 56px; flex: 0 0 56px; display: block; overflow: hidden; border-right: 0; border-bottom: 1px solid #ececf0; }
-  .admin-brand { height: 56px; justify-content: flex-start; padding: 0 16px; font-size: 18px; }
-  .brand-symbol { width: 34px; height: 34px; font-size: 16px; }
-  .admin-brand > span:last-child { display: block; }
-  .admin-nav, .logout-link { display: none; }
-  .dashboard-main { height: calc(100dvh - 56px); min-height: 0; }
-  .dashboard-topbar { height: auto; min-height: 112px; flex: 0 0 auto; padding: 10px 14px; flex-wrap: wrap; gap: 8px; }
+  .admin-sidebar { width: 100%; height: auto; min-height: 0; flex: 0 0 auto; border-right: 0; border-bottom: 1px solid #e8dfd6; }
+  .admin-brand { height: 52px; flex: 0 0 52px; justify-content: flex-start; padding: 0 14px; }
+  .admin-nav { display: flex; overflow-x: auto; padding: 0 10px 10px; gap: 6px; scrollbar-width: none; }
+  .admin-nav::-webkit-scrollbar { display: none; }
+  .admin-nav a { flex: 0 0 auto; min-height: 34px; height: 34px; padding: 0 11px; font-size: 12px; }
+  .logout-link { display: none; }
+  .dashboard-main { height: auto; min-height: 0; flex: 1 1 auto; }
+  .dashboard-topbar { height: auto; min-height: 54px; flex: 0 0 auto; padding: 8px 14px; flex-wrap: wrap; gap: 8px; }
   .mobile-brand { display: none; }
-  .dashboard-search { order: 5; width: 100%; height: 40px; }
+  .dashboard-search { order: 5; width: 100%; height: 38px; }
   .dashboard-search input { font-size: 13px; }
-  .profile-menu { gap: 7px; }
+  .header-popovers { margin-left: auto; gap: 8px; }
   .profile-name, .role-pill { display: none; }
-  .dashboard-content { padding: 20px 14px 28px; }
+  .dashboard-content { padding: 16px 14px 28px; }
   .dashboard-title-row { align-items: flex-start; flex-direction: column; }
   .dashboard-title-row h1 { font-size: 23px; }
   .title-actions { width: 100%; justify-content: space-between; flex-wrap: wrap; }
@@ -611,11 +675,11 @@ td { padding: 14px; font-size: 13px; }
 .popover-anchor { position: relative; display: flex; align-items: center; }
 .profile-menu { display: none; }
 .profile-trigger { min-height: 44px; padding: 4px 6px; display: flex; align-items: center; gap: 11px; border: 0; border-radius: 10px; background: transparent; color: #20232a; text-align: left; cursor: pointer; transition: background .16s; }
-.profile-trigger:hover, .profile-trigger[aria-expanded="true"] { background: #f4f6f9; }
+.profile-trigger:hover, .profile-trigger[aria-expanded="true"] { background: #faf5f0; }
 .profile-trigger .profile-name { display: grid; }
 .profile-chevron { color: #7d8490; font-size: 12px; transition: transform .16s; }
 .profile-trigger[aria-expanded="true"] .profile-chevron { transform: rotate(180deg); }
-.header-dropdown { position: absolute; z-index: 20; top: calc(100% + 12px); right: 0; width: 340px; overflow: hidden; border: 1px solid #e8ebf0; border-radius: 14px; background: #fff; box-shadow: 0 16px 40px #1d2b3d20; color: #242a34; }
+.header-dropdown { position: absolute; z-index: 20; top: calc(100% + 12px); right: 0; width: 340px; overflow: hidden; border: 1px solid #e8dfd6; border-radius: 14px; background: #fff; box-shadow: 0 16px 40px #1d2b3d20; color: #242a34; }
 .notification-dropdown > header { padding: 17px 18px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #eef0f3; }
 .notification-dropdown > header > div, .notification-dropdown li > span:last-child { display: grid; gap: 4px; }
 .notification-dropdown > header b { font-size: 14px; }
@@ -625,16 +689,16 @@ td { padding: 14px; font-size: 13px; }
 .notification-dropdown li { min-height: 62px; padding: 10px 18px; display: flex; align-items: center; gap: 11px; border-bottom: 1px solid #f1f2f4; }
 .notification-dropdown li:last-child { border-bottom: 0; }
 .notification-dropdown li b { font-size: 12px; }
-.notification-mark { width: 9px; height: 9px; flex: none; border-radius: 50%; background: #0d8aff; box-shadow: 0 0 0 4px #e8f3ff; }
+.notification-mark { width: 9px; height: 9px; flex: none; border-radius: 50%; background: #c2410c; box-shadow: 0 0 0 4px #ffedd5; }
 .dropdown-empty { margin: 0; padding: 22px 18px; color: #838b98; font-size: 12px; }
 .profile-dropdown { width: 250px; padding: 8px; }
 .dropdown-user { padding: 10px 9px 13px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid #eef0f3; }
 .dropdown-user > span:last-child { display: grid; gap: 3px; }
 .dropdown-user b { font-size: 13px; }
 .dropdown-user small { color: #838b98; font-size: 11px; }
-.profile-dropdown > a, .dropdown-logout { width: 100%; min-height: 40px; padding: 0 10px; display: flex; align-items: center; gap: 9px; border: 0; border-radius: 8px; background: transparent; color: #404754; text-align: left; text-decoration: none; font: 500 12px 'DM Sans',sans-serif; cursor: pointer; }
+.profile-dropdown > a, .dropdown-logout { width: 100%; min-height: 40px; padding: 0 10px; display: flex; align-items: center; gap: 9px; border: 0; border-radius: 8px; background: transparent; color: #404754; text-align: left; text-decoration: none; font: 500 12px 'Inter',sans-serif; cursor: pointer; }
 .profile-dropdown > a { margin-top: 5px; }
-.profile-dropdown > a:hover { background: #f4f6f9; }
+.profile-dropdown > a:hover { background: #faf5f0; }
 .dropdown-logout { color: #d34b4b; }
 .dropdown-logout:hover { background: #fff2f0; }
 .dropdown-logout svg { width: 16px; height: 16px; }
@@ -647,46 +711,57 @@ td { padding: 14px; font-size: 13px; }
 }
 </style>
 <style>
-.period-switch { width: 316px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; gap: 4px; padding: 4px; border: 1px solid #c8d2df; border-radius: 999px; background: #e9eff6; box-shadow: inset 0 1px 2px #1f35500c; }
+.period-switch { width: 316px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; gap: 4px; padding: 4px; border: 1px solid #e6ddd4; border-radius: 999px; background: #f6efe8; box-shadow: inset 0 1px 2px #1f35500c; }
 .period-switch button { width: 100%; min-width: 0; min-height: 40px; padding: 8px 9px; display: flex; align-items: center; justify-content: center; border: 1px solid transparent; border-radius: 999px; background: transparent; color: #4d5a6b; white-space: nowrap; font-size: 13px; line-height: 1; font-weight: 600; transition: background .16s, border-color .16s, color .16s, box-shadow .16s; }
-.period-switch button:hover:not(.selected) { border-color: #c6d4e3; background: #f7faff; color: #24364b; }
-.period-switch button.selected { border-color: #006fe8; background: #087ff0; color: #fff; box-shadow: 0 2px 5px #087ff044; }
-.period-switch button:focus-visible { outline: 3px solid #087ff044; outline-offset: 2px; }
+.period-switch button:hover:not(.selected) { border-color: #e2cfc0; background: #fff5ee; color: #24364b; }
+.period-switch button.selected { border-color: #9a3412; background: #c2410c; color: #fff; box-shadow: 0 2px 5px #c2410c44; }
+.period-switch button:focus-visible { outline: 3px solid #c2410c44; outline-offset: 2px; }
 @media(max-width:560px) {
   .period-switch { width: 100%; }
   .period-switch button { min-height: 36px; padding: 7px 4px; font-size: 10px; }
 }
 </style>
 <style>
-.admin-dashboard { width: 100%; height: 100vh; min-height: 0; overflow: hidden; display: flex; background: #e9edf3; }
-.admin-sidebar { width: 260px; height: 100vh; min-height: 0; flex: 0 0 260px; }
-.admin-nav a.active { box-shadow: 0 6px 16px rgba(13, 138, 255, .28); }
+.admin-dashboard { width: 100%; height: 100vh; min-height: 0; overflow: hidden; display: flex; background: #faf8f5; font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+.admin-sidebar { width: 204px; height: 100vh; min-height: 0; flex: 0 0 204px; background: #fffcfa; border-right: 1px solid #e8dfd6; justify-content: flex-start; }
+.admin-brand { height: 58px; flex: 0 0 58px; padding: 0 14px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid #f0e8e0; color: #1f1612; text-decoration: none; }
+.brand-symbol { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 9px; background: #c2410c; color: #fff; box-shadow: 0 3px 8px rgba(194, 65, 12, 0.22); }
+.brand-text { display: grid; line-height: 1.1; }
+.brand-text b { font-size: 14.5px; font-weight: 700; letter-spacing: -0.02em; color: #1f1612; }
+.brand-text em { font-style: normal; color: #c2410c; }
+.brand-text small { margin-top: 2px; font-size: 9px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #8a7669; }
 .dashboard-main { height: 100vh; min-height: 0; overflow: hidden; display: flex; flex: 1 1 auto; flex-direction: column; }
-.dashboard-topbar { position: sticky; z-index: 10; top: 0; flex: 0 0 56px; }
-.dashboard-content { width: 100%; max-width: 1600px; flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; scroll-behavior: smooth; padding: 24px 28px; }
-.admin-dashboard .stat-card, .admin-dashboard .panel { background: #fff; border: 1px solid rgba(15, 23, 42, .1); border-radius: 16px; box-shadow: 0 18px 36px -5px rgba(15, 23, 42, .24), 0 7px 16px -3px rgba(15, 23, 42, .16); }
-.admin-sidebar, .dashboard-topbar { box-shadow: 0 8px 24px rgba(15, 23, 42, .2); }
-.admin-brand { font-size: 21px; }
-.admin-nav { gap: 10px; padding: 22px 16px; }
-.admin-nav a { min-height: 54px; height: auto; padding: 0 16px; border: 1px solid #e8edf3; border-radius: 12px; background: #fff; color: #344155; font-size: 15px; box-shadow: 0 8px 18px rgba(15, 23, 42, .2); }
-.admin-nav a:hover:not(.active) { background: #fff; border-color: #d9e1eb; box-shadow: 0 10px 22px rgba(15, 23, 42, .24); }
-.admin-nav a.active { border-color: #087ff0; background: #087ff0; color: #fff; box-shadow: 0 8px 20px rgba(13, 138, 255, .42); }
-.admin-nav svg { width: 20px; height: 20px; }
-.logout-link { margin: 12px 16px 22px; padding: 14px 16px; border: 1px solid #f4dddd; border-radius: 12px; background: #fff; font-size: 14px; box-shadow: 0 8px 18px rgba(15, 23, 42, .18); }
+.dashboard-topbar { position: sticky; z-index: 10; top: 0; height: 58px; min-height: 58px; flex: 0 0 58px; padding: 0 24px; background: #fffcfa; border-bottom: 1px solid #e8dfd6; box-shadow: none; }
+.dashboard-search { width: min(340px, 34vw); height: 36px; padding: 0 12px; border: 1px solid #e6ddd4; border-radius: 10px; background: #faf7f4; }
+.dashboard-search .search-icon { flex: none; color: #9a8679; }
+.dashboard-content { width: 100%; max-width: 1600px; flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; scroll-behavior: smooth; padding: 20px 24px; }
+.admin-dashboard .stat-card, .admin-dashboard .panel { background: #fff; border: 1px solid #e8dfd6; border-radius: 14px; box-shadow: 0 2px 10px rgba(35, 25, 21, .04); }
+.admin-sidebar { box-shadow: none; }
+.admin-nav { gap: 3px; padding: 10px; }
+.admin-nav a { min-height: 35px; height: 35px; padding: 0 10px; border: 1px solid transparent; border-radius: 9px; background: transparent; color: #5a483d; font-size: 12.5px; font-weight: 500; box-shadow: none; gap: 9px; }
+.admin-nav a:hover:not(.active) { background: #fff5ee; border-color: transparent; color: #9a3412; box-shadow: none; }
+.admin-nav a.active { border-color: #c2410c; background: #c2410c; color: #fff; font-weight: 600; box-shadow: 0 3px 10px rgba(194, 65, 12, .22); }
+.admin-nav .nav-icon { flex: none; width: 15px; height: 15px; }
+.logout-link { margin: auto 10px 12px; min-height: 36px; padding: 8px 10px; display: flex; align-items: center; gap: 9px; border: 1px solid #f0ded4; border-radius: 9px; background: #fffcfa; color: #c2410c; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; box-shadow: none; }
+.logout-link:hover { background: #fff3eb; }
+.avatar { overflow: hidden; }
+.avatar-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.dropdown-item { width: 100%; min-height: 38px; padding: 0 10px; display: flex; align-items: center; gap: 9px; border: 0; border-radius: 8px; background: transparent; color: #404754; text-align: left; font: 500 12px 'Inter',sans-serif; cursor: pointer; }
+.dropdown-item:hover { background: #fff5ee; color: #9a3412; }
 .dashboard-search, .role-pill, .offline-pill, .period-switch, .export-button,
 .notification, .profile-trigger, .header-dropdown, .table-tag, .status-tag,
 .live-chip, .small-chip, .pace-grid > div, .inventory-link, .table-footer button,
-.admin-nav a, .logout-link { box-shadow: 0 5px 13px rgba(15, 23, 42, .16); }
-.period-switch button, .dashboard-search kbd, .admin-nav a.active, .drawer-header > button,
-.status-editor select, .status-save { box-shadow: 0 6px 16px rgba(15, 23, 42, .22); }
-.admin-nav a.active { box-shadow: 0 7px 18px rgba(13, 138, 255, .4); }
+.admin-nav a, .logout-link { box-shadow: none; }
+.period-switch button, .dashboard-search kbd, .drawer-header > button,
+.status-editor select, .status-save { box-shadow: none; }
+.admin-nav a.active { box-shadow: 0 4px 12px rgba(194, 65, 12, .22); }
 .order-row { cursor: pointer; transition: background-color .15s ease; }
-.order-row:hover, .order-row:focus-visible { outline: none; background: #f3f8ff; }
-.order-row:focus-visible { box-shadow: inset 0 0 0 2px #1684f8; }
+.order-row:hover, .order-row:focus-visible { outline: none; background: #fff7f2; }
+.order-row:focus-visible { box-shadow: inset 0 0 0 2px #c2410c; }
 .order-drawer-backdrop { position: fixed; z-index: 1000; inset: 0; display: flex; justify-content: flex-end; background: rgba(17, 27, 43, .46); animation: drawer-fade .18s ease-out; }
 .order-drawer { width: min(520px, 100vw); height: 100%; overflow-y: auto; padding: 28px; background: #fff; color: #202b3a; box-shadow: -18px 0 48px rgba(15, 23, 42, .2); animation: drawer-slide .22s ease-out; }
-.drawer-header { display: flex; align-items: flex-start; justify-content: space-between; padding-bottom: 22px; border-bottom: 1px solid #e8edf4; }
-.drawer-eyebrow { color: #5782b6; font-size: 11px; font-weight: 700; letter-spacing: .12em; }
+.drawer-header { display: flex; align-items: flex-start; justify-content: space-between; padding-bottom: 22px; border-bottom: 1px solid #efe7de; }
+.drawer-eyebrow { color: #c2410c; font-size: 11px; font-weight: 700; letter-spacing: .12em; }
 .drawer-header h2 { margin: 7px 0 0; font-size: 25px; }
 .drawer-header > button { width: 38px; height: 38px; border: 1px solid #dfe6ef; border-radius: 11px; background: white; color: #58677a; font-size: 25px; cursor: pointer; }
 .drawer-section { padding: 22px 0; border-bottom: 1px solid #edf0f4; }
@@ -706,8 +781,8 @@ td { padding: 14px; font-size: 13px; }
 .drawer-total strong { font-size: 24px; }
 .status-editor { display: grid; gap: 11px; }
 .status-editor label { font-size: 14px; font-weight: 700; }
-.status-editor select { width: 100%; height: 46px; padding: 0 12px; border: 1px solid #ced8e5; border-radius: 10px; background: white; color: #2b3748; font: inherit; }
-.status-save { min-height: 46px; border: 0; border-radius: 10px; background: #087ff0; color: white; font:inherit;font-size:14px;font-weight:700; cursor: pointer; }
+.status-editor select { width: 100%; height: 46px; padding: 0 12px; border: 1px solid #e2d7cc; border-radius: 10px; background: white; color: #2b3748; font: inherit; }
+.status-save { min-height: 46px; border: 0; border-radius: 10px; background: #c2410c; color: white; font:inherit;font-size:14px;font-weight:700; cursor: pointer; }
 .status-save:disabled { opacity: .65; cursor: wait; }
 .drawer-error, .drawer-success { margin: 0; font-size: 13px; }
 .drawer-error { color: #bd3434; }

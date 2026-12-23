@@ -1,6 +1,7 @@
 <script setup>
 import { ref, inject, computed } from "vue";
 import { ClipboardList } from "lucide-vue-next";
+import { useI18n } from "../../stores/i18n";
 
 import KitchenSearch from "../../components/kitchen/KitchenSearch.vue";
 import KitchenStatusTabs from "../../components/kitchen/KitchenStatusTabs.vue";
@@ -11,6 +12,7 @@ import KitchenEmptyState from "../../components/kitchen/KitchenEmptyState.vue";
 
 const orders = inject("kitchenOrders");
 const updateOrderStatus = inject("updateOrderStatus");
+const { t } = useI18n();
 
 const search = ref("");
 const activeTab = ref("All");
@@ -19,9 +21,9 @@ const selectedOrder = ref(null);
 
 const tabs = [
   { label: "All", value: "All" },
-  { label: "Pending", value: "Pending" },
-  { label: "Preparing", value: "Preparing" },
-  { label: "Ready", value: "Ready" },
+  { label: t("kitchen.pending"), value: "Pending" },
+  { label: t("kitchen.preparing"), value: "Preparing" },
+  { label: t("kitchen.ready"), value: "Ready" },
 ];
 
 const filteredOrders = computed(() => {
@@ -52,46 +54,45 @@ function handleUpdate(order) {
 </script>
 
 <template>
-  <div class="d-grid gap-4">
-    <div class="d-flex align-items-center gap-3">
-      <div class="bg-primary-subtle text-primary p-3 rounded-3">
-        <ClipboardList :size="25" />
+  <div class="grid gap-5">
+    <div class="flex items-center gap-3">
+      <div class="grid h-12 w-12 place-items-center rounded-2xl bg-[#fff1e8] text-[#c2410c]">
+        <ClipboardList :size="24" />
       </div>
 
       <div>
-        <h1 class="h2 fw-bold mb-1">All Orders</h1>
-        <p class="small text-secondary mb-0">Manage food orders in the kitchen</p>
+        <h1 class="text-2xl font-bold text-[#231915]">{{ t('kitchen.allOrders') }}</h1>
+        <p class="mt-1 text-sm text-[#786a61]">{{ t('kitchen.manageOrders') }}</p>
       </div>
     </div>
 
-    <div class="card border-0 shadow-sm"><div class="card-body p-3 p-md-4 d-grid gap-3">
+    <div class="rounded-2xl border border-[#e8dfd6] bg-white p-4 shadow-[0_8px_30px_rgba(35,25,21,.05)] sm:p-5">
+      <div class="grid gap-4">
       <KitchenStatusTabs v-model="activeTab" :tabs="tabs" />
 
-      <div class="d-flex flex-column flex-md-row gap-3 align-items-md-center">
+      <div class="flex flex-col gap-3 md:flex-row md:items-center">
         <KitchenSearch v-model="search" />
         <KitchenFilter v-model="selectedTable" />
       </div>
 
-      <p class="small text-secondary mb-0">
-        Found {{ filteredOrders.length }} orders
-      </p>
-    </div></div>
+      <p class="text-xs font-medium text-[#786a61]">{{ t('kitchen.found', { count: filteredOrders.length }) }}</p>
+      </div>
+    </div>
 
     <div
       v-if="filteredOrders.length"
-      class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3"
+      class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"
     >
       <OrderCard
         v-for="order in filteredOrders"
         :key="order.id"
         :order="order"
-        class="col"
         @update="handleUpdate"
         @view="selectedOrder = $event"
       />
     </div>
 
-    <div v-else class="card border-0 shadow-sm">
+    <div v-else class="rounded-2xl border border-[#e8dfd6] bg-white">
       <KitchenEmptyState />
     </div>
 

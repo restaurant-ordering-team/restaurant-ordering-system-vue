@@ -1,166 +1,373 @@
 <script setup>
+import { computed, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
+import {
+  ArrowRight,
+  Clock,
+  Home,
+  LogIn,
+  Mail,
+  MapPin,
+  Menu,
+  MessageSquare,
+  Phone,
+  ReceiptText,
+  ShoppingBag,
+  Sparkles,
+  UtensilsCrossed,
+  X,
+} from 'lucide-vue-next'
+import LanguageSwitcher from '../components/common/LanguageSwitcher.vue'
 import { useCartStore } from '../stores/cart'
+import { useI18n } from '../stores/i18n'
 
 const route = useRoute()
 const router = useRouter()
 const cart = useCartStore()
+const { t } = useI18n()
 const currentYear = new Date().getFullYear()
+const mobileMenuOpen = ref(false)
+const isFullBleedPage = computed(() => route.name === 'home')
+
+const navLinks = computed(() => [
+  { to: '/', label: t('nav.home'), icon: Home, match: (name) => name === 'home' },
+  {
+    to: '/menu',
+    label: t('nav.menu'),
+    icon: UtensilsCrossed,
+    match: (name) => ['menu', 'menu-detail'].includes(name),
+  },
+  { to: '/orders', label: t('nav.orders'), icon: ReceiptText, match: (name) => name === 'orders' },
+  { to: '/contact', label: t('nav.contact'), icon: MessageSquare, match: (name) => name === 'contact' },
+])
+
+function scrollToTop() {
+  window.scrollTo({ top: 0, behavior: 'smooth' })
+}
+
 function openSignIn() {
-  if (localStorage.getItem('token')) {
-    localStorage.removeItem('token')
-    localStorage.removeItem('user')
-  }
+  mobileMenuOpen.value = false
   router.push('/login')
 }
+
+watch(
+  () => route.fullPath,
+  () => {
+    mobileMenuOpen.value = false
+  }
+)
 </script>
 
 <template>
-  <div class="customer-app">
-    <header class="site-header">
-      <div class="header-inner container-xl">
-        <RouterLink to="/" class="site-brand" aria-label="Restaurant Ordering System home"><span class="brand-icon" aria-hidden="true"><svg viewBox="0 0 40 40" fill="none"><path d="M12 5v12m5-12v12m-2.5-12v30M25 5c-3 5-4 9-4 14h8c0-5-1-9-4-14Zm0 14v16" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="brand-name">Restaurant <i>Ordering</i> System</span></RouterLink>
-        <nav class="main-nav nav" aria-label="Main navigation">
-          <RouterLink to="/" :class="{ active: route.name === 'home' }">Home</RouterLink>
-          <RouterLink to="/menu" :class="{ active: ['menu','menu-detail'].includes(route.name) }">Our menu</RouterLink>
-          <RouterLink to="/orders" :class="{ active: route.name === 'orders' }">My orders</RouterLink>
-          <RouterLink to="/contact" :class="{ active: route.name === 'contact' }">Contact</RouterLink>
+  <div translate="no" class="notranslate customer-app min-h-screen overflow-x-clip flex flex-col bg-[#faf8f5] text-[#231915]">
+    <!-- ==================== HEADER ==================== -->
+    <header
+      class="sticky top-0 z-50 border-b border-[#e8dfd6] bg-[#fffcfa]/95 backdrop-blur-md shadow-[0_4px_20px_rgba(35,25,21,0.06)]"
+    >
+      <div class="mx-auto flex h-[68px] max-w-7xl items-center justify-between gap-3 sm:gap-4 px-4 sm:px-8 lg:px-12">
+        <!-- Brand -->
+        <RouterLink
+          to="/"
+          class="group flex items-center gap-3 shrink-0 !text-[#1f1612]"
+          aria-label="Bistro.Order home"
+          @click="scrollToTop"
+        >
+          <span
+            class="grid h-10 w-10 place-items-center rounded-xl border border-[#ea580c]/30 bg-[#c2410c] text-white shadow-sm shadow-[#c2410c]/20 transition-all duration-200 group-hover:-rotate-6 group-hover:bg-[#9a3412]"
+          >
+            <UtensilsCrossed class="h-5 w-5" />
+          </span>
+          <div class="flex flex-col">
+            <span class="font-display text-[19px] font-bold leading-none tracking-[-0.025em] text-[#1f1612]">
+              Bistro<span class="text-[#c2410c]">.</span>Order
+            </span>
+            <span class="mt-1 text-[9.5px] font-bold uppercase tracking-[0.14em] text-[#8a7669]">
+              {{ t('brand.tagline') }}
+            </span>
+          </div>
+        </RouterLink>
+
+        <!-- Desktop Navigation -->
+        <nav class="hidden lg:flex items-center gap-1 rounded-full border border-[#e6ddd4] bg-[#f5efe8]/90 p-1.5 shadow-[inset_0_1px_2px_rgba(35,25,21,0.04)]" aria-label="Main navigation">
+          <RouterLink
+            v-for="link in navLinks"
+            :key="link.to"
+            :to="link.to"
+            class="inline-flex items-center gap-2 whitespace-nowrap rounded-full px-4 py-2 text-[13px] font-semibold transition-all duration-200"
+            :class="
+              link.match(route.name)
+                ? 'bg-[#c2410c] !text-white shadow-sm shadow-[#c2410c]/25'
+                : '!text-[#5a483d] hover:bg-[#ebe1d6] hover:!text-[#1f1612]'
+            "
+            @click="scrollToTop"
+          >
+            <component :is="link.icon" class="h-3.5 w-3.5 shrink-0" />
+            <span>{{ link.label }}</span>
+          </RouterLink>
         </nav>
-        <div class="header-actions">
-          <RouterLink to="/cart" class="cart-link" aria-label="View cart"><svg viewBox="0 0 24 24" fill="none"><path d="M3 4h2l2.1 11.2a2 2 0 0 0 2 1.6h8.6a2 2 0 0 0 1.9-1.4L21 9H6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="20" r="1" fill="currentColor"/><circle cx="18" cy="20" r="1" fill="currentColor"/></svg><span>Cart</span><b>{{ cart.count }}</b></RouterLink>
-          <RouterLink to="/login" class="account-link" @click.prevent="openSignIn">Sign in <span>↗</span></RouterLink>
+
+        <!-- Actions -->
+        <div class="flex items-center gap-2 sm:gap-2.5">
+          <!-- Language Switcher (USA / Cambodia Flag) -->
+          <LanguageSwitcher />
+
+          <RouterLink
+            to="/cart"
+            class="relative inline-flex items-center gap-2 rounded-xl border border-[#e2d7cc] bg-[#fffcfa] px-3 sm:px-3.5 py-2 text-[13px] font-semibold !text-[#231915] shadow-xs transition-all duration-200 hover:border-[#c2410c]/40 hover:bg-[#fff5ee]"
+            :aria-label="t('nav.cart')"
+          >
+            <ShoppingBag class="h-4 w-4 text-[#c2410c]" />
+            <span class="hidden sm:inline">{{ t('nav.cart') }}</span>
+            <span
+              class="grid min-w-[20px] h-5 place-items-center rounded-full px-1.5 text-[11px] font-bold tabular-nums transition-colors"
+              :class="cart.count > 0 ? 'bg-[#c2410c] text-white' : 'bg-[#ffedd5] text-[#9a3412]'"
+            >
+              {{ cart.count }}
+            </span>
+          </RouterLink>
+
+          <RouterLink
+            to="/login"
+            class="hidden sm:inline-flex items-center gap-2 whitespace-nowrap rounded-xl bg-[#23140e] px-3.5 py-2 text-[12px] font-semibold !text-white transition-all duration-200 hover:bg-[#c2410c] hover:-translate-y-0.5 shadow-sm"
+            @click.prevent="openSignIn"
+          >
+            <LogIn class="h-3.5 w-3.5 shrink-0" />
+            <span>Staff</span>
+          </RouterLink>
+
+          <!-- Mobile menu toggle -->
+          <button
+            type="button"
+            class="inline-flex lg:hidden h-10 w-10 items-center justify-center rounded-xl border border-[#e2d7cc] bg-[#fffcfa] text-[#231915] hover:bg-[#fff5ee]"
+            :aria-label="mobileMenuOpen ? t('nav.closeMenu') : t('nav.openMenu')"
+            :aria-expanded="mobileMenuOpen"
+            @click="mobileMenuOpen = !mobileMenuOpen"
+          >
+            <X v-if="mobileMenuOpen" class="h-5 w-5" />
+            <Menu v-else class="h-5 w-5" />
+          </button>
         </div>
       </div>
+
+      <!-- Mobile Dropdown Navigation -->
+      <div
+        v-if="mobileMenuOpen"
+        class="lg:hidden border-t border-[#e8dfd6] bg-[#fffcfa] px-5 py-4 shadow-lg"
+      >
+        <nav class="flex flex-col gap-1.5" aria-label="Mobile navigation">
+          <RouterLink
+            v-for="link in navLinks"
+            :key="link.to"
+            :to="link.to"
+            class="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold transition-colors"
+            :class="
+              link.match(route.name)
+                ? 'bg-[#c2410c] !text-white'
+                : '!text-[#5a483d] hover:bg-[#fff5ee]'
+            "
+            @click="scrollToTop"
+          >
+            <component :is="link.icon" class="h-4 w-4" />
+            <span>{{ link.label }}</span>
+          </RouterLink>
+
+          <RouterLink
+            to="/login"
+            class="mt-2 flex items-center justify-center gap-2 rounded-xl border border-[#23140e] bg-[#23140e] px-4 py-3 text-sm font-semibold !text-white hover:bg-[#c2410c]"
+            @click.prevent="openSignIn"
+          >
+            <LogIn class="h-4 w-4" />
+            <span>Staff login</span>
+          </RouterLink>
+        </nav>
+      </div>
     </header>
-    <main class="customer-main container-xl" :class="{ 'home-main': route.name === 'home' }">
+
+    <!-- ==================== MAIN CONTENT ==================== -->
+    <main
+      class="flex-1 w-full"
+      :class="isFullBleedPage ? 'pb-16' : 'mx-auto max-w-7xl px-5 sm:px-8 lg:px-12 py-10 sm:py-14'"
+    >
       <RouterView />
     </main>
-    <footer class="site-footer"><RouterLink to="/" class="footer-brand">Restaurant <i>Ordering</i> System</RouterLink><p>Good food is better when shared.</p><div class="container-xl"><RouterLink to="/menu">Explore the menu</RouterLink><RouterLink to="/contact">Contact us</RouterLink><span>© {{ currentYear }} Restaurant Ordering System</span></div></footer>
+
+    <!-- ==================== PROFESSIONAL FOOTER ==================== -->
+    <footer class="relative overflow-hidden bg-[#1b110c] text-[#e5d8cf] border-t border-[#342118]">
+      <!-- Subtle decorative glow -->
+      <div
+        class="pointer-events-none absolute -top-28 right-10 h-72 w-72 rounded-full bg-[#c2410c]/20 blur-3xl"
+        aria-hidden="true"
+      />
+      <div
+        class="pointer-events-none absolute bottom-0 left-0 h-56 w-56 rounded-full bg-[#ea580c]/12 blur-3xl"
+        aria-hidden="true"
+      />
+
+      <div class="relative mx-auto max-w-7xl px-5 sm:px-8 lg:px-12 pt-14 pb-10">
+        <!-- Main Footer Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10 lg:gap-8 pb-12 border-b border-white/10">
+          <!-- Brand Column -->
+          <div class="lg:col-span-4 space-y-4">
+            <RouterLink to="/" class="inline-flex items-center gap-3 !text-white" @click="scrollToTop">
+              <span class="grid h-10 w-10 place-items-center rounded-xl bg-[#c2410c] border border-[#ea580c]/40 text-white shadow-sm">
+                <UtensilsCrossed class="h-5 w-5" />
+              </span>
+              <div>
+                <span class="font-display block text-xl font-bold leading-none text-white">
+                  Bistro<span class="text-[#fb923c]">.</span>Order
+                </span>
+                <span class="mt-1 block text-[10px] font-semibold uppercase tracking-[0.14em] text-[#fdba74]/80">
+                  {{ t('brand.footerTagline') }}
+                </span>
+              </div>
+            </RouterLink>
+
+            <p class="max-w-xs text-sm leading-relaxed text-[#c9b7aa]">
+              {{ t('footer.description') }}
+            </p>
+
+            <div class="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-xs font-medium text-[#fed7aa]">
+              <Sparkles class="h-3.5 w-3.5 text-[#fb923c]" />
+              <span>{{ t('footer.badge') }}</span>
+            </div>
+          </div>
+
+          <!-- Explore Links -->
+          <div class="lg:col-span-2 space-y-4">
+            <h3 class="text-xs font-bold uppercase tracking-[0.14em] text-[#fff3e8]">
+              {{ t('footer.explore') }}
+            </h3>
+            <ul class="space-y-2.5 text-sm">
+              <li>
+                <RouterLink to="/" class="inline-flex items-center gap-2 !text-[#cbb9ac] transition-colors hover:!text-white" @click="scrollToTop">
+                  <ArrowRight class="h-3.5 w-3.5 text-[#fb923c]" />
+                  {{ t('nav.home') }}
+                </RouterLink>
+              </li>
+              <li>
+                <RouterLink to="/menu" class="inline-flex items-center gap-2 !text-[#cbb9ac] transition-colors hover:!text-white">
+                  <ArrowRight class="h-3.5 w-3.5 text-[#fb923c]" />
+                  {{ t('nav.menu') }}
+                </RouterLink>
+              </li>
+              <li>
+                <RouterLink to="/orders" class="inline-flex items-center gap-2 !text-[#cbb9ac] transition-colors hover:!text-white">
+                  <ArrowRight class="h-3.5 w-3.5 text-[#fb923c]" />
+                  {{ t('nav.orders') }}
+                </RouterLink>
+              </li>
+              <li>
+                <RouterLink to="/cart" class="inline-flex items-center gap-2 !text-[#cbb9ac] transition-colors hover:!text-white">
+                  <ArrowRight class="h-3.5 w-3.5 text-[#fb923c]" />
+                  {{ t('footer.yourCart') }}
+                </RouterLink>
+              </li>
+              <li>
+                <RouterLink to="/contact" class="inline-flex items-center gap-2 !text-[#cbb9ac] transition-colors hover:!text-white">
+                  <ArrowRight class="h-3.5 w-3.5 text-[#fb923c]" />
+                  {{ t('footer.contactUs') }}
+                </RouterLink>
+              </li>
+            </ul>
+          </div>
+
+          <!-- Opening Hours -->
+          <div class="lg:col-span-3 space-y-4">
+            <h3 class="text-xs font-bold uppercase tracking-[0.14em] text-[#fff3e8]">
+              {{ t('footer.hours') }}
+            </h3>
+            <ul class="space-y-3 text-sm text-[#cbb9ac]">
+              <li class="flex items-start gap-2.5">
+                <Clock class="h-4 w-4 mt-0.5 shrink-0 text-[#fb923c]" />
+                <div>
+                  <p class="font-medium text-[#fff3e8]">{{ t('footer.monFri') }}</p>
+                  <p class="text-xs text-[#b5a093]">10:00 AM – 10:00 PM</p>
+                </div>
+              </li>
+              <li class="flex items-start gap-2.5">
+                <Clock class="h-4 w-4 mt-0.5 shrink-0 text-[#fb923c]" />
+                <div>
+                  <p class="font-medium text-[#fff3e8]">{{ t('footer.satSun') }}</p>
+                  <p class="text-xs text-[#b5a093]">09:00 AM – 11:00 PM</p>
+                </div>
+              </li>
+            </ul>
+          </div>
+
+          <!-- Contact Column -->
+          <div class="lg:col-span-3 space-y-4">
+            <h3 class="text-xs font-bold uppercase tracking-[0.14em] text-[#fff3e8]">
+              {{ t('footer.visit') }}
+            </h3>
+            <ul class="space-y-3 text-sm text-[#cbb9ac]">
+              <li class="flex items-start gap-2.5">
+                <MapPin class="h-4 w-4 mt-0.5 shrink-0 text-[#fb923c]" />
+                <span>{{ t('footer.address') }}</span>
+              </li>
+              <li class="flex items-center gap-2.5">
+                <Phone class="h-4 w-4 shrink-0 text-[#fb923c]" />
+                <span>+1 (555) 234-5678</span>
+              </li>
+              <li class="flex items-center gap-2.5">
+                <Mail class="h-4 w-4 shrink-0 text-[#fb923c]" />
+                <span>hello@bistroorder.com</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Bottom Bar -->
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-4 pt-6 text-xs text-[#ab978a]">
+          <p>© {{ currentYear }} {{ t('footer.rights') }}</p>
+          <div class="flex items-center gap-5">
+            <RouterLink to="/menu" class="!text-[#ab978a] hover:!text-white transition-colors">{{ t('footer.menuShort') }}</RouterLink>
+            <RouterLink to="/orders" class="!text-[#ab978a] hover:!text-white transition-colors">{{ t('footer.ordersShort') }}</RouterLink>
+            <RouterLink to="/contact" class="!text-[#ab978a] hover:!text-white transition-colors">{{ t('footer.support') }}</RouterLink>
+          </div>
+        </div>
+      </div>
+    </footer>
   </div>
 </template>
 
 <style>
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap');
-:root{font-family:'DM Sans',sans-serif;color:#282a22;background:#faf9f5;font-synthesis:none}*{box-sizing:border-box}body{margin:0;min-width:320px}button,input,textarea,select{font:inherit}.customer-app{min-height:100vh;display:flex;flex-direction:column}.site-header{height:82px;background:#fffefa;border-bottom:1px solid #eeece4;position:sticky;top:0;z-index:10}.header-inner{max-width:1180px;height:100%;margin:auto;padding:0 28px;display:flex;align-items:center;justify-content:space-between;gap:28px}.site-brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:#283b2d;font-size:21px;font-weight:700;letter-spacing:-.8px;line-height:1}.site-brand small{display:block;margin-top:6px;color:#99998e;font-size:8px;letter-spacing:1.4px;font-weight:600}.brand-icon{display:grid;place-items:center;width:39px;height:39px;border-radius:12px;background:#e8eee3;color:#4c6a4c;font-size:24px}.brand-dot,.footer-brand span{color:#c27653}.main-nav{display:flex;align-items:center;gap:34px;height:100%}.main-nav a{height:100%;display:flex;align-items:center;position:relative;color:#74766e;text-decoration:none;font-size:13px;font-weight:600}.main-nav a:hover,.main-nav a.active{color:#314934}.main-nav a.active:after{content:'';position:absolute;bottom:0;left:0;right:0;height:2px;background:#607b57}.header-actions{display:flex;align-items:center;gap:20px}.cart-link{display:flex;align-items:center;gap:7px;text-decoration:none;color:#34372f;font-size:13px;font-weight:600}.cart-link svg{width:19px;height:19px}.cart-link b{display:grid;place-items:center;min-width:19px;height:19px;padding:0 5px;border-radius:50px;background:#e9eee4;color:#3f5b3d;font-size:10px}.account-link{border:1px solid #d8ddd2;border-radius:6px;padding:10px 14px;color:#3d533e;text-decoration:none;font-size:12px;font-weight:600}.account-link:hover{background:#f1f4ed}.account-link span{margin-left:8px;color:#82917b}.customer-main{width:100%;max-width:1180px;padding:48px 28px 72px;margin:0 auto;flex:1}.home-main{max-width:none;padding:0 0 72px}.site-footer{padding:26px max(28px,calc((100vw - 1124px)/2));background:#283b2d;color:#d8dfd3;display:flex;align-items:center;gap:24px;font-size:11px}.footer-brand{color:#fffefa;text-decoration:none;font:600 21px 'Playfair Display',serif}.site-footer p{margin:0;color:#aebbad}.site-footer>div{display:flex;gap:22px;margin-left:auto}.site-footer a:not(.footer-brand){color:#d8dfd3;text-decoration:none}.site-footer>div span{color:#aebbad}.page-heading{margin:0 0 30px}.eyebrow{color:#788a6d;font-size:10px;font-weight:700;letter-spacing:1.8px;text-transform:uppercase}.page-heading h1,.section-title{font:600 clamp(32px,4vw,46px)/1.12 'Playfair Display',serif;color:#283b2d;letter-spacing:-.8px;margin:10px 0}.page-heading p{color:#85867e;font-size:14px;margin:0}.primary-button,.secondary-button{min-height:46px;padding:0 21px;border:0;border-radius:6px;background:#486442;color:white;text-decoration:none;display:inline-flex;justify-content:center;align-items:center;gap:9px;font-size:12px;font-weight:700;cursor:pointer;transition:.18s}.primary-button:hover{background:#354e32;transform:translateY(-1px)}.secondary-button{background:#fff;border:1px solid #dce0d6;color:#4b6045}.secondary-button:hover{background:#f3f5ef}.primary-button:disabled{opacity:.6;cursor:wait}.muted{color:#85867e}.error-box{padding:13px 16px;background:#fff2ee;border:1px solid #f0d2c7;border-radius:7px;color:#9e4c38;font-size:13px}.empty-state{padding:60px 24px;text-align:center;border:1px dashed #d9ded3;border-radius:10px;background:#fffefa}.empty-state .empty-icon{font-size:34px;color:#73876a}.empty-state h2{font:600 25px 'Playfair Display',serif;color:#283b2d;margin:12px 0 7px}.empty-state p{max-width:360px;margin:0 auto 20px;color:#85867e;font-size:13px;line-height:1.7}.loading-state{text-align:center;padding:60px;color:#777}.form-field{display:grid;gap:8px;margin:0 0 17px}.form-field label{font-size:12px;font-weight:600;color:#474a40}.form-field input,.form-field textarea,.form-field select{width:100%;border:1px solid #ddded6;border-radius:6px;background:white;padding:12px 13px;color:#32352d;outline:0;font-size:13px}.form-field input:focus,.form-field textarea:focus,.form-field select:focus{border-color:#7d9874;box-shadow:0 0 0 3px #718d691b}.form-field textarea{min-height:86px;resize:vertical}@media(max-width:740px){.site-header{height:auto;position:static}.header-inner{min-height:72px;padding:0 18px;gap:12px;flex-wrap:wrap}.site-brand{font-size:18px}.site-brand small{font-size:7px}.brand-icon{width:34px;height:34px}.main-nav{order:3;width:100%;height:42px;justify-content:center;gap:35px;border-top:1px solid #f1efe9}.main-nav a{font-size:12px}.header-actions{gap:12px;margin-left:auto}.account-link{display:none}.customer-main{padding:32px 18px 52px}.home-main{padding:0 0 52px}.site-footer{padding:23px 18px;flex-wrap:wrap;gap:9px}.site-footer p{width:100%;order:2}.site-footer>div{width:100%;margin:6px 0 0;justify-content:space-between;order:3;font-size:10px}.page-heading h1{font-size:35px}}
-</style>
+.customer-app {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  letter-spacing: -0.01em;
+}
 
-<style>
-.site-header{background:#fffefaed;backdrop-filter:saturate(150%) blur(14px);box-shadow:0 8px 22px #263a2810}
-.header-inner{gap:clamp(14px,2.2vw,30px)}
-.main-nav{gap:clamp(18px,2.6vw,34px)}
-.main-nav a{font-size:12px;letter-spacing:.01em}
-.cart-link b{font-variant-numeric:tabular-nums}
-.page-heading{max-width:760px}
-.page-heading p{line-height:1.7}
-.primary-button,.secondary-button{min-height:46px;border-radius:8px;transition:transform .18s ease,background-color .18s ease,border-color .18s ease,box-shadow .18s ease}
-.primary-button:hover,.secondary-button:hover{transform:translateY(-1px);box-shadow:0 7px 16px #283b2d15}
-.empty-state{border-radius:14px}
-.form-field input,.form-field textarea,.form-field select{border-radius:8px}
-.form-field input:focus,.form-field textarea:focus,.form-field select:focus{border-color:#718b67;box-shadow:0 0 0 4px #718b671c}
-.site-footer{min-height:112px}
-@media(max-width:740px){.main-nav a{font-size:11px}.site-footer{min-height:0}}
-</style>
+.customer-app .font-display {
+  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+  letter-spacing: -0.025em;
+}
 
+@layer base {
+  .customer-app a {
+    color: inherit;
+    text-decoration: none;
+  }
 
-<style>
-.site-brand{color:#273b2e;font-size:16px;letter-spacing:-.4px;white-space:nowrap}
-.site-brand i{color:#a86143;font-style:normal}
-.footer-brand i{color:#d6a27c;font-style:normal}
-.brand-icon{width:39px;height:39px;border:1px solid #d6e0ce;border-radius:12px;background:#edf2e9;color:#486442;font-size:initial;transition:transform .2s ease,background .2s ease}
-.site-brand:hover .brand-icon{transform:rotate(-5deg);background:#e4ecdd}
-.brand-icon svg{width:25px;height:25px}
-.footer-brand{color:#fffefa;font:700 14px 'DM Sans',sans-serif;letter-spacing:-.3px;white-space:nowrap}
-@media(max-width:740px){.site-header{position:sticky;top:0}.site-brand{font-size:14px}.brand-icon{width:34px;height:34px}.brand-icon svg{width:22px;height:22px}}
-</style>
-<style>
-.header-inner.container-xl,.customer-main.container-xl,.site-footer>.container-xl{width:100%;max-width:none}
-.header-inner.container-xl{padding-inline:clamp(20px,4vw,64px)}
-.customer-main.container-xl:not(.home-main){padding-inline:clamp(20px,4vw,64px)}
-@media(max-width:740px){.main-nav{justify-content:space-between;gap:clamp(10px,4vw,28px)}.header-inner{gap:8px}.site-brand{font-size:13px}.header-actions{gap:5px}.cart-link{padding:6px 7px}}
-@media(max-width:360px){.site-brand{font-size:12px}.brand-icon{width:31px;height:31px}.brand-icon svg{width:20px;height:20px}}
-.main-nav a{transition:color .18s ease}
-.main-nav a.active:after{height:3px;border-radius:3px 3px 0 0}
-.cart-link{padding:8px 10px;border:1px solid transparent;border-radius:8px;transition:background .18s ease,border-color .18s ease}
-.cart-link:hover{border-color:#e1e8dc;background:#f4f6f1}
-.cart-link b{background:#e7eee2;color:#3f5b3d}
-.account-link{transition:background .18s ease,border-color .18s ease}
-.account-link:hover{border-color:#bfceb5;background:#eef2e9}
-</style>
+  .customer-app ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
 
-<style>
-.customer-app .eyebrow{font-size:11px;letter-spacing:1.4px}
-.customer-app .page-heading p{font-size:15px;line-height:1.65}
-.customer-app .empty-state p{font-size:15px;line-height:1.65}
-.customer-app .loading-state{font-size:16px}
-.customer-app .primary-button,.customer-app .secondary-button{font-size:14px}
-.customer-app .main-nav a,.customer-app .cart-link{font-size:14px}
-.customer-app .site-footer{font-size:13px;line-height:1.6}
-.customer-app .site-footer>div{flex-wrap:wrap;gap:10px 22px}
-.customer-app .site-footer>div span{font-size:12px}
-.customer-app .menu-card .menu-category{font-size:11px;letter-spacing:.9px}
-.customer-app .menu-card .menu-card-title{font-size:20px;line-height:1.3}
-.customer-app .menu-card .menu-card-title{display:-webkit-box;min-height:2.6em;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-.customer-app .menu-card .menu-card-content p{height:auto;min-height:45px;font-size:14px;line-height:1.55}
-.customer-app .menu-card .menu-card-content{display:flex;flex-direction:column}
-.customer-app .menu-card .menu-card-content p{display:-webkit-box;min-height:4.65em;max-height:4.65em;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
-.customer-app .menu-card .menu-card-bottom{margin-top:auto;padding-top:14px}
-.customer-app .menu-card:focus-within{border-color:#b6c7ab;box-shadow:0 0 0 3px #718b671c}
-.customer-app .menu-card .menu-card-bottom strong{font-size:17px}
-.customer-app .menu-card .menu-card-bottom button{font-size:13px}
-.customer-app .menu-toolbar .category-tabs button{font-size:14px}
-.customer-app .search-field input{font-size:14px}
-.customer-app .hero-label{font-size:11px}
-.customer-app .hero-copy p{font-size:16px;line-height:1.75}
-.customer-app .hero-art{margin-inline:auto}
-.customer-app .hero-note{font-size:12px}
-.customer-app .hero-bottom{font-size:10px;letter-spacing:1px}
-.customer-app .section-heading p{font-size:14px}
-.customer-app .text-link{font-size:13px}
-.customer-app .visit-banner p{font-size:14px;line-height:1.6}
-.customer-app .light-button{font-size:13px}
-.customer-app .breadcrumb{font-size:12px}
-.customer-app .detail-description{font-size:16px;line-height:1.75}
-.customer-app .detail-meta,.customer-app .back-link{font-size:13px}
-.customer-app .cart-list-heading{font-size:14px}
-.customer-app .cart-thumb{width:88px;height:auto;aspect-ratio:1;border-radius:10px}
-.customer-app .cart-thumb img{object-fit:contain;padding:6px}
-.customer-app .summary-card{border-radius:14px;box-shadow:0 14px 36px #283b2d0c}
-.customer-app .cart-item-info p,.customer-app .quantity-stepper span,.customer-app .row-total{font-size:14px}
-.customer-app .cart-item-info .remove-link,.customer-app .cart-list-heading button{font-size:12px}
-.customer-app .summary-line{gap:12px;font-size:14px}
-.customer-app .summary-card>p,.customer-app .fresh-note{font-size:12px;line-height:1.5}
-.customer-app .section-intro{font-size:14px;line-height:1.6}
-.customer-app .order-line{font-size:13px;line-height:1.5}
-.customer-app .order-line span{min-width:0;overflow-wrap:anywhere}
-.customer-app .back-to-cart{font-size:13px}
-.customer-app .contact-info p,.customer-app .contact-info small{font-size:14px;line-height:1.65}
-.customer-app .response-note strong{font-size:14px}
-.customer-app .response-note small{font-size:13px}
-.customer-app .contact-form .form-field label{font-size:14px}
-.customer-app .contact-form .form-control{font-size:15px}
-.customer-app .success-box,.customer-app .error-box{font-size:14px;line-height:1.55}
-.customer-app .orders-heading .secondary-button{font-size:13px}
-.customer-app .orders-heading{max-width:none}
-.customer-app .order-card{border-radius:12px;transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
-.customer-app .order-card:hover{transform:translateY(-2px);border-color:#d6dfcf;box-shadow:0 10px 26px #283b2d10}
-.customer-app .order-reference{font-size:11px}
-.customer-app .order-card-top p{font-size:12px}
-.customer-app .status-pill{font-size:11px}
-.customer-app .order-dishes{font-size:13px}
-.customer-app .order-note{font-size:12px}
-@media(max-width:740px){.customer-app .main-nav a{font-size:12px}.customer-app .menu-card .menu-card-content p{min-height:0}.customer-app .detail-description{font-size:15px}.customer-app .hero-bottom{font-size:8px;letter-spacing:.7px}.customer-app .site-footer>div span{width:100%}}
-@keyframes customer-rise-in{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
-@keyframes customer-art-in{from{opacity:0;transform:translateY(12px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
-.customer-app .hero-copy{animation:customer-rise-in .65s cubic-bezier(.2,.7,.2,1) both}
-.customer-app .hero-art{animation:customer-art-in .8s .08s cubic-bezier(.2,.7,.2,1) both}
-.customer-app .page-heading,.customer-app .section-heading{animation:customer-rise-in .5s cubic-bezier(.2,.7,.2,1) both}
-.customer-app .menu-card{animation:customer-rise-in .48s cubic-bezier(.2,.7,.2,1) both}
-.customer-app .menu-card:nth-child(4n+1){animation-delay:.03s}
-.customer-app .menu-card:nth-child(4n+2){animation-delay:.08s}
-.customer-app .menu-card:nth-child(4n+3){animation-delay:.13s}
-.customer-app .menu-card:nth-child(4n){animation-delay:.18s}
-.customer-app .order-card,.customer-app .contact-layout,.customer-app .cart-layout,.customer-app .checkout-layout{animation:customer-rise-in .48s cubic-bezier(.2,.7,.2,1) both}
-.customer-app .dish-greens{animation:customer-dish-drift 8s ease-in-out infinite alternate}
-@keyframes customer-dish-drift{from{transform:rotate(-18deg) translateY(0)}to{transform:rotate(-15deg) translateY(-3px)}}
-@media(prefers-reduced-motion:reduce){.customer-app .hero-copy,.customer-app .hero-art,.customer-app .page-heading,.customer-app .section-heading,.customer-app .menu-card,.customer-app .order-card,.customer-app .contact-layout,.customer-app .cart-layout,.customer-app .checkout-layout,.customer-app .dish-greens{animation:none!important}}
+  .customer-app h1,
+  .customer-app h2,
+  .customer-app h3,
+  .customer-app p {
+    margin-top: 0;
+    margin-bottom: 0;
+  }
+}
+
+.customer-app .error-box {
+  padding: 13px 16px;
+  background: #fff2ee;
+  border: 1px solid #f0d2c7;
+  border-radius: 12px;
+  color: #9e4c38;
+  font-size: 14px;
+}
 </style>

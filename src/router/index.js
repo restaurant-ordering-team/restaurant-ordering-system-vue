@@ -29,6 +29,9 @@ import WaiterOrderDetail from "../views/waiter/WaiterOrderDetail.vue";
 import WaiterBilling from "../views/waiter/WaiterBilling.vue";
 
 import AdminDashboardView from "../views/admin/DashboardView.vue";
+import AddressManageView from "../views/admin/AddressManageView.vue";
+import AuditLogsView from "../views/admin/AuditLogsView.vue";
+import CategoryManageView from "../views/admin/CategoryManageView.vue";
 import ManageMenuView from "../views/admin/ManageMenuView.vue";
 import ManageUsersView from "../views/admin/ManageUsersView.vue";
 import ManageTablesView from "../views/admin/ManageTablesView.vue";
@@ -43,6 +46,11 @@ import ViewContactsView from "../views/admin/ViewContactsView.vue";
 
 const router = createRouter({
   history: createWebHistory(),
+  scrollBehavior(to, from, savedPosition) {
+    if (savedPosition) return savedPosition
+    if (to.hash) return { el: to.hash, behavior: 'smooth' }
+    return { top: 0, left: 0 }
+  },
 
   routes: [
     {
@@ -111,11 +119,18 @@ const router = createRouter({
       component: AdminDashboardView,
     },
     {
+      path: "/admin/categories",
+      name: "admin-categories",
+      component: CategoryManageView,
+    },
+    {
       path: "/admin/menu",
       name: "admin-menu",
       component: ManageMenuView,
     },
     { path: "/admin/users", name: "admin-users", component: ManageUsersView },
+    { path: "/admin/addresses", name: "admin-addresses", component: AddressManageView },
+    { path: "/admin/audit-logs", name: "admin-audit-logs", component: AuditLogsView },
     { path: "/admin/tables", name: "admin-tables", component: ManageTablesView },
     { path: "/admin/orders", name: "admin-orders", component: ManageOrdersView },
     { path: "/admin/reports", name: "admin-reports", component: ViewReportsView },
@@ -264,6 +279,11 @@ router.beforeEach((to) => {
   }
   if (isAdminRoute && !roles.includes('ADMIN')) return roleHome(roles)
   if (isKitchenRoute && !roles.includes('KITCHEN_STAFF') && !roles.includes('ADMIN')) return roleHome(roles)
+  if (to.name === 'register') {
+    const staffRoles = roles.some(role => ['ADMIN', 'KITCHEN_STAFF', 'WAITER', 'STAFF', 'MANAGER'].includes(role))
+    if (!token) return { name: 'login', query: { redirect: '/register' } }
+    if (!staffRoles) return roleHome(roles)
+  }
   if (to.name === 'login' && token) return roleHome(roles)
   return true
 });

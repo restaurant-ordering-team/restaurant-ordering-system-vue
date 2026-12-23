@@ -1,35 +1,63 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import {
+  BarChart3,
+  ClipboardList,
+  DatabaseBackup,
+  Download,
+  FolderKanban,
+  LayoutDashboard,
+  LogOut,
+  Mail,
+  MapPin,
+  Pencil,
+  ScrollText,
+  Search,
+  Settings,
+  Trash2,
+  TrendingUp,
+  UserCog,
+  Users,
+  UtensilsCrossed,
+} from 'lucide-vue-next'
+import AdminProfileModal from '../../components/admin/AdminProfileModal.vue'
+import LanguageSwitcher from '../../components/common/LanguageSwitcher.vue'
 import { menuItemApi } from '../../api/menuItemApi'
 import { menuImageApi } from '../../api/menuImageApi'
 import { categoryApi } from '../../api/categoryApi'
 import { userApi } from '../../api/userApi'
+import { tableApi } from '../../api/tableApi'
+import { addressApi } from '../../api/addressApi'
+import { orderApi } from '../../api/orderApi'
+import { settingsApi } from '../../api/settingsApi'
 import { useCurrentUser } from '../../composables/useCurrentUser'
+import { useI18n } from '../../stores/i18n'
 import { menuItems, categories, menuLoading, menuError, menuSource, loadMenu } from '../../stores/menu'
 
 const props = defineProps({ page: { type: String, required: true } })
 const route = useRoute()
-const { name: currentUserName, role: currentUserRole, initials: currentUserInitials, loadCurrentUser } = useCurrentUser()
+const { t, tr } = useI18n()
+const { name: currentUserName, role: currentUserRole, initials: currentUserInitials, avatarUrl: currentUserAvatar, loadCurrentUser } = useCurrentUser()
+const profileModalOpen = ref(false)
 const navigation = [
-  ['Dashboard', '/admin/dashboard', '▦'], ['Manage Users', '/admin/users', '♙'], ['Manage Menu', '/admin/menu', '☷'],
-  ['Manage Tables', '/admin/tables', '▤'], ['Manage Orders', '/admin/orders', '▣'], ['View Contacts', '/admin/contacts', '✉'], ['View Reports', '/admin/reports', '▥'],
-  ['Analytics', '/admin/analytics', '⌁'], ['Export Data', '/admin/export', '⇩'], ['System Settings', '/admin/settings', '⚙'], ['Backup Data', '/admin/backup', '⤓'],
+  ['admin.nav.dashboard', '/admin/dashboard', LayoutDashboard],
+  ['admin.nav.users', '/admin/users', Users],
+  ['admin.nav.categories', '/admin/categories', FolderKanban],
+  ['admin.nav.menu', '/admin/menu', UtensilsCrossed],
+  ['admin.nav.addresses', '/admin/addresses', MapPin],
+  ['admin.nav.tables', '/admin/tables', UtensilsCrossed],
+  ['admin.nav.orders', '/admin/orders', ClipboardList],
+  ['admin.nav.contacts', '/admin/contacts', Mail],
+  ['admin.nav.reports', '/admin/reports', BarChart3],
+  ['admin.nav.analytics', '/admin/analytics', TrendingUp],
+  ['admin.nav.auditLogs', '/admin/audit-logs', ScrollText],
+  ['admin.nav.export', '/admin/export', Download],
+  ['admin.nav.settings', '/admin/settings', Settings],
+  ['admin.nav.backup', '/admin/backup', DatabaseBackup],
 ]
-const pageInfo = {
-  users: ['Manage Users', 'Manage your restaurant team, roles, and shift access.'],
-  menu: ['Manage Menu', 'Keep your menu items, pricing, and availability up to date.'],
-  tables: ['Manage Tables', 'See floor availability and update table assignments.'],
-  orders: ['Manage Orders', 'Review guest orders and keep the kitchen moving.'],
-  reports: ['View Reports', 'Review sales performance for your restaurant.'],
-  analytics: ['Analytics', 'Understand service patterns and guest behavior.'],
-  export: ['Export Data', 'Download restaurant records for your selected date range.'],
-  settings: ['System Settings', 'Manage restaurant details and service preferences.'],
-  backup: ['Backup Data', 'Create and restore local data backups.'],
-  contacts: ['View Contacts', 'Read guest messages and follow up with your customers.'],
-}
-const title = computed(() => pageInfo[props.page]?.[0] || 'RestoAdmin')
-const description = computed(() => pageInfo[props.page]?.[1] || '')
+const title = computed(() => t(`admin.page.${props.page}.title`))
+const description = computed(() => t(`admin.page.${props.page}.desc`))
 const search = ref('')
 const toast = ref('')
 const toastTimer = ref(0)
@@ -85,27 +113,98 @@ const availableMenuCount = computed(() => adminMenuItems.value.filter((item) => 
 const menuCategoryCount = computed(() => new Set(adminMenuItems.value.map((item) => item.categoryLabel).filter(Boolean)).size)
 const menuSaving = ref(false)
 const menuActionError = ref('')
+const managedCategories = ref([])
 const categoryDialog = ref(false)
+const editingCategoryId = ref(null)
 const categoryName = ref('')
+const categoryActive = ref(true)
+const categoryIconFile = ref(null)
+const categoryIconPreview = ref('')
 const categorySaving = ref(false)
 const continueToMenuAfterCategory = ref(false)
+async function loadManagedCategories() {
+  try {
+    const { data } = await categoryApi.getManage()
+    managedCategories.value = Array.isArray(data) ? data : (data?.content ?? data?.items ?? [])
+  } catch {
+    managedCategories.value = categories.value
+  }
+}
+function resolveAssetUrl(url) {
+  if (!url) return ''
+  const s = String(url).trim()
+  if (/^(https?:|data:|blob:)/i.test(s)) return s
+  return s.startsWith('/') ? s : `/${s}`
+}
+const sourceCategories = computed(() => (managedCategories.value.length ? managedCategories.value : categories.value))
+const adminCategories = computed(() =>
+  sourceCategories.value.map((cat) => {
+    const id = cat?.id ?? cat?._id ?? cat?.name
+    const name = categoryLabel(cat)
+    const count = adminMenuItems.value.filter(
+      (item) => String(item.categoryId || '') === String(id) || item.categoryLabel.toLowerCase() === name.toLowerCase()
+    ).length
+    return {
+      id,
+      name,
+      count,
+      iconUrl: resolveAssetUrl(cat?.iconUrl || cat?.icon || ''),
+      sortOrder: cat?.sortOrder ?? 0,
+      active: cat?.isActive !== false && cat?.active !== false,
+      raw: cat,
+    }
+  })
+)
+const filteredCategories = computed(() => {
+  const q = search.value.trim().toLowerCase()
+  if (!q) return adminCategories.value
+  return adminCategories.value.filter((cat) => cat.name.toLowerCase().includes(q))
+})
 onMounted(() => {
   loadCurrentUser()
-  if (props.page === 'menu') loadMenu()
+  if (props.page === 'menu' || props.page === 'categories') {
+    loadMenu()
+    loadManagedCategories()
+  }
   if (props.page === 'users') loadUsers()
+  if (props.page === 'tables') loadTablesFromApi()
+  if (props.page === 'orders') loadOrdersFromApi()
+  if (props.page === 'settings') loadSettingsFromApi()
 })
 function startMenuItem() {
   if (!categories.value.length) {
-    continueToMenuAfterCategory.value = true
-    categoryDialog.value = true
+    notify(tr('Please create a category first in the Categories page.'))
     return
   }
   openAdd('menu')
 }
 function startCategory() {
   continueToMenuAfterCategory.value = false
+  editingCategoryId.value = null
   categoryName.value = ''
+  categoryActive.value = true
+  categoryIconFile.value = null
+  categoryIconPreview.value = ''
   categoryDialog.value = true
+}
+function editCategory(cat) {
+  continueToMenuAfterCategory.value = false
+  editingCategoryId.value = cat.id
+  categoryName.value = cat.name
+  categoryActive.value = cat.active
+  categoryIconFile.value = null
+  categoryIconPreview.value = cat.iconUrl || ''
+  categoryDialog.value = true
+}
+function selectCategoryIcon(event) {
+  const file = event.target.files?.[0]
+  if (!file) return
+  categoryIconFile.value = file
+  const reader = new FileReader()
+  reader.onload = () => {
+    if (typeof reader.result === 'string') categoryIconPreview.value = reader.result
+  }
+  reader.readAsDataURL(file)
 }
 async function createCategory() {
   menuActionError.value = ''
@@ -113,36 +212,83 @@ async function createCategory() {
   if (!name) return notify('Enter a category name.')
   categorySaving.value = true
   try {
-    await categoryApi.create({ name, sortOrder: categories.value.length, isActive: true })
-    await loadMenu()
-    categoryDialog.value = false
-    categoryName.value = ''
-    if (continueToMenuAfterCategory.value && categories.value.length) {
-      continueToMenuAfterCategory.value = false
-      openAdd('menu')
-      notify('Category created. Add your menu item.')
+    if (editingCategoryId.value) {
+      await categoryApi.update(editingCategoryId.value, {
+        name,
+        sortOrder: sourceCategories.value.find((c) => (c.id ?? c._id) === editingCategoryId.value)?.sortOrder ?? 0,
+        isActive: categoryActive.value,
+        iconFile: categoryIconFile.value,
+      })
+      await Promise.all([loadMenu(), loadManagedCategories()])
+      categoryDialog.value = false
+      editingCategoryId.value = null
+      categoryName.value = ''
+      categoryIconFile.value = null
+      notify('Category updated.')
     } else {
-      continueToMenuAfterCategory.value = false
-      notify('Category created.')
+      await categoryApi.create({
+        name,
+        sortOrder: sourceCategories.value.length,
+        isActive: categoryActive.value,
+        iconFile: categoryIconFile.value,
+      })
+      await Promise.all([loadMenu(), loadManagedCategories()])
+      categoryDialog.value = false
+      categoryName.value = ''
+      categoryIconFile.value = null
+      if (continueToMenuAfterCategory.value && categories.value.length) {
+        continueToMenuAfterCategory.value = false
+        openAdd('menu')
+        notify('Category created. Add your menu item.')
+      } else {
+        continueToMenuAfterCategory.value = false
+        notify('Category created.')
+      }
     }
   } catch (error) {
-    menuActionError.value = saveErrorMessage(error, 'create category')
+    menuActionError.value = saveErrorMessage(error, editingCategoryId.value ? 'update category' : 'create category')
     notify(menuActionError.value)
   } finally {
     categorySaving.value = false
   }
 }
+async function toggleCategoryActive(cat) {
+  menuActionError.value = ''
+  try {
+    await categoryApi.update(cat.id, {
+      name: cat.name,
+      sortOrder: cat.sortOrder ?? 0,
+      isActive: !cat.active,
+    })
+    await Promise.all([loadMenu(), loadManagedCategories()])
+    notify(!cat.active ? tr('Category is now active.') : tr('Category is now hidden.'))
+  } catch (error) {
+    menuActionError.value = saveErrorMessage(error, 'update category status')
+    notify(menuActionError.value)
+  }
+}
+async function deleteCategory(cat) {
+  if (!window.confirm(`Delete category "${cat.name}"?`)) return
+  menuActionError.value = ''
+  try {
+    await categoryApi.delete(cat.id)
+    await Promise.all([loadMenu(), loadManagedCategories()])
+    notify('Category deleted.')
+  } catch (error) {
+    menuActionError.value = saveErrorMessage(error, 'delete category')
+    notify(menuActionError.value)
+  }
+}
 function menuPayload(draft) {
-  const payload = {
+  return {
     name: draft.name.trim(),
     description: draft.description?.trim() || '',
     price: Number(draft.price) || 0,
-    categoryId: draft.categoryId,
+    categoryId: Number(draft.categoryId),
     isAvailable: Boolean(draft.available),
   }
-  if (draft.image && !draft.image.startsWith('data:')) payload.imageUrl = draft.image
-  return payload
 }
+
 function localMenuRecord(draft, id) {
   const category = categories.value.find((entry) => String(entry.id ?? entry._id) === String(draft.categoryId))
   return {
@@ -158,37 +304,114 @@ function localMenuRecord(draft, id) {
     ...(draft.image ? { imageUrl: draft.image } : {}),
   }
 }
-const tables = ref(Array.from({ length: 16 }, (_, index) => ({ id: index + 1, number: `T-${String(index + 1).padStart(2, '0')}`, seats: [2, 4, 4, 6][index % 4], area: ['Main Floor', 'Patio', 'Booths', 'Private Room'][Math.floor(index / 4)], status: ['Available', 'Occupied', 'Reserved', 'Available'][index % 4], guest: index % 4 === 1 ? ['Julian Hernandez', 'Sophia Chen', 'Marcus Sterling', 'Liam O’Connor'][Math.floor(index / 4)] : '' })))
-const areas = ['All Areas', 'Main Floor', 'Patio', 'Booths', 'Private Room']
+const tables = ref([])
+const areas = ref(['All Areas'])
 const tableArea = ref('All Areas')
 const filteredTables = computed(() => tables.value.filter((item) => (tableArea.value === 'All Areas' || item.area === tableArea.value) && `${item.number} ${item.area} ${item.guest}`.toLowerCase().includes(search.value.toLowerCase())))
-const orderStatuses = ['Pending', 'In Kitchen', 'Preparing', 'Completed', 'Cancelled']
-const orders = ref(Array.from({ length: 17 }, (_, index) => {
-  const customers = ['Julian Hernandez', 'Sophia Chen', 'Marcus Sterling', 'Liam O’Connor', 'Clara Beaumont', 'David K. Miller', 'Nina Patel', 'Oliver Brooks', 'Amara Wilson', 'Ethan Park']
-  const dishes = ['Truffle Mushroom Risotto', 'Grilled Atlantic Salmon', 'Wagyu Beef Burger', 'Margherita Pizza', 'Roast Chicken', 'House Lemonade']
-  return { id: `#ORD-${9841 - index}`, customer: customers[index % customers.length], table: ['T-12 (Main)', 'Patio 04', 'T-06 (Booth)', 'Pickup #18', 'Bar Stool 02'][index % 5], items: [{ name: dishes[index % dishes.length], qty: (index % 3) + 1, price: [34.5, 42, 44, 32.5, 59, 6][index % 6] }], total: [148.5, 64, 282, 52.5, 22, 118][index % 6], status: orderStatuses[index % 5], time: `${String(11 + Math.floor(index / 6)).padStart(2, '0')}:${String((index * 7) % 60).padStart(2, '0')}` }
-}))
+async function loadTablesFromApi() {
+  try {
+    const [tablesRes, addrRes] = await Promise.allSettled([tableApi.getAll(), addressApi.getAll()])
+    if (tablesRes.status === 'fulfilled') {
+      const list = Array.isArray(tablesRes.value.data) ? tablesRes.value.data : []
+      tables.value = list.map((tItem) => {
+        const rawStatus = String(tItem.status || 'AVALIABLE').toUpperCase()
+        const status = rawStatus === 'OCCUPIED' ? 'Occupied' : rawStatus === 'RESERVED' ? 'Reserved' : 'Available'
+        const area = tItem.address?.name || 'Main Floor'
+        return {
+          id: tItem.id,
+          number: `T-${String(tItem.tableNumber ?? tItem.id).padStart(2, '0')}`,
+          seats: Number(tItem.seats) || 4,
+          area,
+          status,
+          guest: '',
+        }
+      })
+    }
+    const addrNames = new Set()
+    if (addrRes.status === 'fulfilled' && Array.isArray(addrRes.value.data)) {
+      addrRes.value.data.forEach((a) => a?.name && addrNames.add(a.name))
+    }
+    tables.value.forEach((tItem) => tItem.area && addrNames.add(tItem.area))
+    areas.value = ['All Areas', ...addrNames]
+  } catch {
+    // Keep empty state gracefully if backend is unreachable.
+  }
+}
+const orderStatuses = ['PENDING', 'SUBMITTED', 'CANCELED']
+const orders = ref([])
+async function loadOrdersFromApi() {
+  try {
+    const { data } = await orderApi.getAll()
+    const list = Array.isArray(data) ? data : []
+    orders.value = list.map((order) => ({
+      id: `#ORD-${order.id}`,
+      rawId: order.id,
+      customer: order.submittedBy ? `User #${order.submittedBy}` : 'Guest',
+      table: order.sessionId ? `Session #${order.sessionId}` : '—',
+      items: Array.isArray(order.items)
+        ? order.items.map((line) => ({
+            name: line.menuItemName || line.name || `Item #${line.menuItemId || ''}`,
+            qty: Number(line.quantity) || 1,
+            price: Number(line.unitPrice ?? line.price) || 0,
+          }))
+        : [],
+      total: Number(order.totalAmount) || 0,
+      status: String(order.status || 'PENDING').toUpperCase(),
+      time: order.createdAt
+        ? new Date(order.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        : '—',
+    }))
+  } catch {
+    orders.value = []
+  }
+}
 const orderFilter = ref('All')
-const orderFilters = ['All', 'Pending', 'In Kitchen', 'Preparing', 'Completed', 'Cancelled']
+const orderFilters = ['All', 'PENDING', 'SUBMITTED', 'CANCELED']
 const selectedOrder = ref(null)
 const filteredOrders = computed(() => orders.value.filter((item) => (orderFilter.value === 'All' || item.status === orderFilter.value) && `${item.id} ${item.customer} ${item.table}`.toLowerCase().includes(search.value.toLowerCase())))
 const orderSummary = computed(() => ({
   total: orders.value.length,
-  pending: orders.value.filter((order) => order.status === 'Pending').length,
-  preparing: orders.value.filter((order) => ['In Kitchen', 'Preparing'].includes(order.status)).length,
-  completed: orders.value.filter((order) => order.status === 'Completed').length,
-  revenue: orders.value.filter((order) => order.status === 'Completed').reduce((sum, order) => sum + Number(order.total || 0), 0),
+  pending: orders.value.filter((order) => order.status === 'PENDING').length,
+  preparing: orders.value.filter((order) => order.status === 'SUBMITTED').length,
+  completed: orders.value.filter((order) => order.status === 'SUBMITTED').length,
+  revenue: orders.value.filter((order) => order.status === 'SUBMITTED').reduce((sum, order) => sum + Number(order.total || 0), 0),
 }))
 function orderCount(status) {
-  return status === 'All' ? orders.value.length : status === 'Preparing' ? orders.value.filter((order) => ['In Kitchen', 'Preparing'].includes(order.status)).length : orders.value.filter((order) => order.status === status).length
+  return status === 'All' ? orders.value.length : orders.value.filter((order) => order.status === status).length
 }
 function exportOrders() {
   downloadCsv('restaurant-orders.csv', ['Order ID', 'Customer', 'Table / Area', 'Items', 'Total', 'Status', 'Time'], filteredOrders.value.map((order) => [order.id, order.customer, order.table, order.items.reduce((sum, item) => sum + item.qty, 0), order.total, order.status, order.time]))
   notify('Orders export downloaded.')
 }
-function saveOrderStatus() {
-  notify(`Order ${selectedOrder.value.id} updated to ${selectedOrder.value.status}.`)
-  selectedOrder.value = null
+async function saveOrderStatus() {
+  if (!selectedOrder.value) return
+  try {
+    if (selectedOrder.value.rawId) {
+      await orderApi.updateStatus(selectedOrder.value.rawId, selectedOrder.value.status)
+    }
+    notify(`Order ${selectedOrder.value.id} updated to ${selectedOrder.value.status}.`)
+    selectedOrder.value = null
+  } catch (error) {
+    notify(saveErrorMessage(error, 'update order status'))
+  }
+}
+async function loadSettingsFromApi() {
+  try {
+    const { data } = await settingsApi.getAll()
+    const list = Array.isArray(data) ? data : []
+    list.forEach((s) => {
+      if (s?.key && s.key in settings.value) {
+        const num = Number(s.value)
+        settings.value[s.key] = (s.key === 'vat' || s.key === 'service') && !Number.isNaN(num)
+          ? num
+          : s.key === 'autoPrint'
+            ? s.value === 'true'
+            : s.value
+      }
+    })
+  } catch {
+    // Keep defaults if settings API is unavailable.
+  }
 }
 const contactFilter = ref('All messages')
 const selectedContact = ref(null)
@@ -386,20 +609,69 @@ function confirmRestoreNow() {
 }
 function printReceipt(order) { const content = [`${settings.value.name}`, `Receipt for ${order.id}`, `Customer: ${order.customer}`, `Table: ${order.table}`, ...order.items.map((item) => `${item.qty} × ${item.name} — ${money(item.qty * item.price)}`), `TOTAL ${money(order.total)}`].join('\n'); const popup = window.open('', '_blank', 'width=420,height=620'); if (popup) { popup.document.write(`<pre style="font:16px monospace;white-space:pre-wrap">${content}</pre>`); popup.document.close(); popup.print() } }
 function logout() { localStorage.removeItem('token'); localStorage.removeItem('user'); window.location.href = '/login' }
-function saveSettings() { localStorage.setItem('restoadmin-settings', JSON.stringify(settings.value)); notify('Settings saved successfully.') }
+async function saveSettings() {
+  localStorage.setItem('restoadmin-settings', JSON.stringify(settings.value))
+  try {
+    await Promise.all(
+      Object.entries(settings.value).map(([key, val]) =>
+        settingsApi.save({ key, value: String(val ?? ''), description: `Restaurant setting: ${key}` })
+      )
+    )
+    notify('Settings saved to server.')
+  } catch {
+    notify('Settings saved locally.')
+  }
+}
 </script>
 
 <template>
-  <div class="workspace-shell d-flex vh-100">
-    <aside class="workspace-sidebar d-flex flex-column bg-white border-end">
-      <RouterLink class="workspace-brand" to="/admin/dashboard"><span>R</span>RestoAdmin</RouterLink>
-      <nav><RouterLink v-for="item in navigation" :key="item[1]" :to="item[1]" :class="{ active: route.path === item[1] }"><i>{{ item[2] }}</i>{{ item[0] }}</RouterLink></nav>
-      <button class="workspace-logout" @click="logout">↪　Logout</button>
+  <div translate="no" class="notranslate workspace-shell d-flex vh-100">
+    <aside class="workspace-sidebar d-flex flex-column">
+      <RouterLink class="workspace-brand" to="/admin/dashboard">
+        <span class="workspace-brand-badge"><UtensilsCrossed :size="18" /></span>
+        <div class="workspace-brand-text">
+          <b>Bistro<em>.</em>Order</b>
+          <small>{{ t('admin.panel') }}</small>
+        </div>
+      </RouterLink>
+      <nav aria-label="Admin navigation">
+        <RouterLink v-for="item in navigation" :key="item[1]" :to="item[1]" :class="{ active: route.path === item[1] }">
+          <component :is="item[2]" :size="16" class="nav-icon" />
+          <span>{{ t(item[0]) }}</span>
+        </RouterLink>
+      </nav>
+      <button class="workspace-logout" type="button" @click="logout">
+        <LogOut :size="16" />
+        <span>{{ t('admin.logout') }}</span>
+      </button>
     </aside>
     <section class="workspace-main d-flex flex-column flex-grow-1">
-      <header class="workspace-header"><label class="workspace-search">⌕ <input v-model="search" placeholder="Search orders, tables, items..." /><kbd>⌘K</kbd></label><span class="workspace-role">{{ currentUserRole }}</span><div class="workspace-user"><span class="avatar">{{ currentUserInitials }}</span><span><b>{{ currentUserName }}</b><small>{{ currentUserRole }}</small></span></div></header>
+      <header class="workspace-header">
+        <label class="workspace-search">
+          <Search :size="16" class="search-icon" />
+          <input v-model="search" :placeholder="t('admin.searchPlaceholder')" />
+          <kbd>⌘K</kbd>
+        </label>
+        <span class="workspace-role">{{ currentUserRole }}</span>
+        <div class="workspace-header-right">
+          <LanguageSwitcher />
+          <button
+            type="button"
+            class="workspace-user workspace-user-btn"
+            :title="t('admin.editProfile')"
+            @click="profileModalOpen = true"
+          >
+            <span class="avatar">
+              <img v-if="currentUserAvatar" :src="currentUserAvatar" alt="Avatar" class="avatar-img" />
+              <template v-else>{{ currentUserInitials }}</template>
+            </span>
+            <span><b>{{ currentUserName }}</b><small>{{ currentUserRole }}</small></span>
+            <UserCog :size="14" class="user-edit-cog" />
+          </button>
+        </div>
+      </header>
       <main class="workspace-content container-fluid flex-grow-1 overflow-auto">
-        <p class="workspace-eyebrow"><i></i> LIVE OPERATIONS · FLOOR ACTIVE</p><div class="workspace-title"><div><h1>{{ title }}</h1><p>{{ description }}</p></div><span class="date-label">Grand Central Bistro</span></div>
+        <p class="workspace-eyebrow"><i></i> {{ t('admin.liveOperations') }}</p><div class="workspace-title"><div><h1>{{ title }}</h1><p>{{ description }}</p></div><span class="date-label">{{ t('admin.dashboard.subtitle') }}</span></div>
 
         <template v-if="page === 'users'">
           <p v-if="usersError" class="error-box" role="alert">{{ usersError }} <button class="text-action" type="button" @click="loadUsers">Try again</button></p>
@@ -407,12 +679,74 @@ function saveSettings() { localStorage.setItem('restoadmin-settings', JSON.strin
           <section class="workspace-card users-panel"><div class="users-panel-heading"><div class="users-title-group"><span class="users-heading-icon">♙</span><div><h2>Team directory</h2><p>Manage staff profiles, roles and shift access.</p></div></div><div class="users-actions"><button class="secondary-button btn btn-outline-secondary" @click="exportUsers">⇩ Export</button><button class="primary-button btn btn-primary" @click="openAdd('users')">＋ Add team member</button></div></div><div class="user-filter-row"><div class="tabs user-role-tabs" aria-label="Filter staff by role"><button v-for="role in userRoles" :key="role" :class="{ selected: userRole === role }" @click="userRole = role">{{ role === 'All roles' ? 'Everyone' : userRoleLabel(role) }}<span>{{ userCount(role) }}</span></button></div><span class="staff-count">{{ filteredUsers.length }} member{{ filteredUsers.length === 1 ? '' : 's' }}</span></div><div v-if="usersLoading" class="users-empty" role="status">Loading user accounts…</div><div v-else-if="filteredUsers.length" class="table-scroll"><table class="table table-hover align-middle mb-0 users-table"><thead><tr><th>TEAM MEMBER</th><th>ROLE</th><th>USERNAME</th><th>ACCOUNT</th><th>QUICK ACTIONS</th></tr></thead><tbody><tr v-for="user in filteredUsers" :key="user.id"><td><div class="team-member-cell"><span class="team-avatar" :class="'avatar-' + user.role.toLowerCase()">{{ userInitials(user.name) }}</span><span><b>{{ user.name }}</b><small>{{ user.email }}</small></span></div></td><td><span class="user-role-badge" :class="'role-' + user.role.toLowerCase()">{{ userRoleLabel(user.role) }}</span></td><td><span class="shift-label">{{ user.username }}</span></td><td><button class="account-state" :class="user.active ? 'account-active' : 'account-inactive'" :disabled="usersLoading" @click="toggleUserAccess(user)"><i></i>{{ user.status === 'LOCKED' ? 'Locked · unlock' : user.active ? 'Active' : 'Inactive' }}</button></td><td><div class="user-row-actions"><button class="user-edit-button" @click="openEdit('users', user)">Edit profile</button><button class="user-delete-button" :aria-label="`Delete ${user.name}`" @click="removeItem('users', user)">···</button></div></td></tr></tbody></table></div><div v-else class="users-empty"><span>♙</span><h3>{{ users.length ? 'No team members found' : 'No user accounts yet' }}</h3><p>{{ users.length ? 'Try a different role or update your search.' : 'Create a user account to get started.' }}</p><button class="secondary-button btn btn-outline-secondary" @click="userRole = 'All roles'; search = ''">Clear filters</button></div><footer class="users-panel-footer"><span>Showing <b>{{ filteredUsers.length }}</b> of <b>{{ users.length }}</b> team members</span><span>Changes are saved to the server</span></footer></section>
         </template>
 
+        <template v-else-if="page === 'categories'">
+          <section class="workspace-kpis menu-kpis">
+            <article><small>{{ tr('TOTAL CATEGORIES') }}</small><strong>{{ adminCategories.length }}</strong><span>{{ tr('Menu sections') }}</span></article>
+            <article><small>{{ tr('ACTIVE CATEGORIES') }}</small><strong>{{ adminCategories.filter(c => c.active).length }}</strong><span>{{ tr('Visible to guests') }}</span></article>
+            <article><small>{{ tr('HIDDEN CATEGORIES') }}</small><strong>{{ adminCategories.filter(c => !c.active).length }}</strong><span>{{ tr('Draft or hidden') }}</span></article>
+            <article><small>{{ tr('TOTAL DISHES') }}</small><strong>{{ adminMenuItems.length }}</strong><span>{{ tr('Assigned across categories') }}</span></article>
+          </section>
+          <p v-if="menuError" class="error-box" role="alert">{{ tr(menuError) }} <button class="text-action" @click="loadMenu">{{ tr('Try again') }}</button></p>
+          <p v-if="menuActionError" class="error-box" role="alert">{{ tr(menuActionError) }}</p>
+          <section class="workspace-card menu-toolbar">
+            <div class="menu-toolbar-copy">
+              <span class="menu-toolbar-icon"><FolderKanban :size="20" /></span>
+              <div><h2>{{ tr('Menu categories') }}</h2><p>{{ tr('Create, rename, or remove categories used across the public menu.') }}</p></div>
+            </div>
+            <div class="menu-toolbar-actions">
+              <button class="primary-button btn btn-primary" type="button" @click="startCategory">＋ {{ tr('Add category') }}</button>
+            </div>
+            <div class="menu-toolbar-bottom">
+              <label class="menu-search"><Search :size="15" /> <input v-model="search" :placeholder="tr('Search categories')" aria-label="Search categories" /></label>
+              <RouterLink to="/admin/menu" class="secondary-button btn btn-outline-secondary">{{ tr('Open Menu Items') }} →</RouterLink>
+            </div>
+          </section>
+          <section v-if="filteredCategories.length" class="category-card-grid">
+            <article v-for="cat in filteredCategories" :key="cat.id" class="floor-table category-admin-card">
+              <div class="category-card-head">
+                <div class="category-icon-box">
+                  <img v-if="cat.iconUrl" :src="cat.iconUrl" :alt="cat.name" class="category-icon-img" />
+                  <FolderKanban v-else :size="22" />
+                </div>
+                <div class="category-card-meta">
+                  <b>{{ tr(cat.name) }}</b>
+                  <span class="category-dish-count">{{ cat.count }} {{ cat.count === 1 ? tr('dish') : tr('dishes') }}</span>
+                </div>
+                <button
+                  type="button"
+                  class="table-status category-status-btn"
+                  :class="cat.active ? 'available' : 'muted'"
+                  :title="cat.active ? tr('Click to hide') : tr('Click to activate')"
+                  @click="toggleCategoryActive(cat)"
+                >
+                  {{ cat.active ? tr('Active') : tr('Hidden') }}
+                </button>
+              </div>
+              <div class="category-card-actions">
+                <button class="cat-action-btn" type="button" @click="editCategory(cat)">
+                  <Pencil :size="13" /> {{ tr('Edit') }}
+                </button>
+                <button class="cat-action-btn danger" type="button" @click="deleteCategory(cat)">
+                  <Trash2 :size="13" /> {{ tr('Delete') }}
+                </button>
+              </div>
+            </article>
+          </section>
+          <section v-else class="workspace-card menu-empty">
+            <span><FolderKanban :size="22" /></span>
+            <h2>{{ search ? tr('No matching categories') : tr('No categories yet') }}</h2>
+            <p>{{ search ? tr('Try another search term.') : tr('Create your first category to organize menu items.') }}</p>
+            <button v-if="search" class="secondary-button btn btn-outline-secondary" @click="search = ''">{{ tr('Clear search') }}</button>
+            <button v-else class="primary-button btn btn-primary" @click="startCategory">＋ {{ tr('Add category') }}</button>
+          </section>
+        </template>
+
         <template v-else-if="page === 'menu'">
           <section class="workspace-kpis row row-cols-2 row-cols-xl-4 g-3 menu-kpis"><article><small>MENU ITEMS</small><strong>{{ menuItems.length }}</strong><span>Across {{ menuCategoryCount }} categories</span></article><article><small>AVAILABLE NOW</small><strong>{{ availableMenuCount }}</strong><span>Visible to customers</span></article><article><small>SOLD OUT</small><strong>{{ menuItems.length - availableMenuCount }}</strong><span>Temporarily unavailable</span></article><article><small>AVERAGE PRICE</small><strong>{{ money(menuItems.length ? menuItems.reduce((sum, item) => sum + Number(item.price || 0), 0) / menuItems.length : 0) }}</strong><span>Across the full menu</span></article></section>
           <p v-if="menuError" class="error-box" role="alert">{{ menuError }} <button class="text-action" @click="loadMenu">Try again</button></p>
           <p v-if="menuActionError" class="error-box" role="alert">{{ menuActionError }}</p>
           <div v-if="menuLoading && !menuItems.length" class="workspace-card menu-empty"><span>◌</span><h2>Loading the restaurant menu</h2><p>Getting the latest items from the menu catalog.</p></div>
-          <section class="workspace-card menu-toolbar"><div class="menu-toolbar-copy"><span class="menu-toolbar-icon">☷</span><div><h2>Menu catalog</h2><p>These are the same dishes guests see on the public menu.</p></div></div><div class="menu-toolbar-actions"><button class="secondary-button btn btn-outline-secondary" type="button" @click="startCategory">＋ Add category</button><button class="primary-button btn btn-primary" type="button" @click="startMenuItem">＋ Add menu item</button></div><div class="menu-toolbar-bottom"><label class="menu-search">⌕ <input v-model="search" placeholder="Search menu items" aria-label="Search menu items" /></label><div class="tabs" aria-label="Filter menu by category"><button v-for="category in menuCategories" :key="category" :class="{ selected: menuCategory === category }" @click="menuCategory = category">{{ category }}<span v-if="category === 'All'">{{ menuItems.length }}</span></button></div></div></section>
+          <section class="workspace-card menu-toolbar"><div class="menu-toolbar-copy"><span class="menu-toolbar-icon"><UtensilsCrossed :size="20" /></span><div><h2>{{ tr('Menu catalog') }}</h2><p>{{ tr('These are the same dishes guests see on the public menu.') }}</p></div></div><div class="menu-toolbar-actions"><button class="primary-button btn btn-primary" type="button" @click="startMenuItem">＋ {{ tr('Add menu item') }}</button></div><div class="menu-toolbar-bottom"><label class="menu-search"><Search :size="15" /> <input v-model="search" :placeholder="tr('Search menu items')" aria-label="Search menu items" /></label><div class="tabs" aria-label="Filter menu by category"><button v-for="category in menuCategories" :key="category" :class="{ selected: menuCategory === category }" @click="menuCategory = category">{{ category === 'All' ? t('home.all') : tr(category) }}<span v-if="category === 'All'">{{ menuItems.length }}</span></button></div></div></section>
           <div class="menu-results-heading"><div><h2>{{ menuCategory === 'All' ? 'All dishes' : menuCategory }}</h2><p>{{ filteredMenu.length }} item{{ filteredMenu.length === 1 ? '' : 's' }} in this view</p></div><span class="menu-live-label"><i></i>{{ menuSource === 'remote' ? 'Synced with public menu' : 'Shared in this browser' }}</span></div>
           <section v-if="filteredMenu.length" class="menu-grid row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3"><article v-for="item in filteredMenu" :key="item.id" class="menu-item-card col"><div class="menu-art"><img v-if="item.image" :src="item.image" :alt="item.name" /><span v-else>🍽️</span><span class="menu-availability" :class="item.available ? 'is-available' : 'is-unavailable'">{{ item.available ? 'Available' : 'Sold out' }}</span><button class="menu-edit-icon" aria-label="Edit menu item" @click="openEdit('menu', item)">✎</button></div><div class="menu-item-body"><div class="menu-meta"><span class="menu-category-label">{{ item.categoryLabel || 'Uncategorized' }}</span><span v-if="item.prep">◷ {{ item.prep }} min</span></div><h3>{{ item.name }}</h3><p class="menu-description">{{ item.description || 'No description has been added yet.' }}</p><div class="menu-bottom"><strong>{{ money(item.price) }}</strong><button class="menu-availability-toggle" :class="item.available ? 'is-available' : 'is-unavailable'" @click="toggleMenuAvailability(item)"><i></i>{{ item.available ? 'Mark sold out' : 'Mark available' }}</button></div><div class="menu-actions"><button class="text-action" @click="openEdit('menu', item)">Edit details</button><button class="text-action danger" @click="removeItem('menu', item)">Delete item</button></div></div></article></section>
           <section v-else-if="!menuLoading" class="workspace-card menu-empty"><span>☷</span><h2>{{ search || menuCategory !== 'All' ? 'No matching menu items' : 'Your menu is empty' }}</h2><p>{{ search || menuCategory !== 'All' ? 'Try clearing your search or selecting another category.' : 'Add items here and they will appear on the public menu.' }}</p><button v-if="search || menuCategory !== 'All'" class="secondary-button btn btn-outline-secondary" @click="search = ''; menuCategory = 'All'">Clear filters</button><button v-else class="primary-button btn btn-primary" :disabled="!categories.length" @click="openAdd('menu')">Add your first item</button></section>
@@ -429,44 +763,65 @@ function saveSettings() { localStorage.setItem('restoadmin-settings', JSON.strin
         </template>
 
         <template v-else-if="page === 'reports'">
-          <section class="workspace-card report-toolbar"><div><h2>Sales overview</h2><p>Revenue and order activity</p></div><select v-model="reportRange"><option>Today</option><option>Last 7 Days</option><option>This Month</option></select></section><section class="workspace-kpis"><article><small>NET REVENUE</small><strong>{{ money(reportRevenue * .92) }}</strong><span>After estimated tax</span></article><article><small>TAX COLLECTED</small><strong>{{ money(reportRevenue * .08) }}</strong><span>Estimated VAT</span></article><article><small>AVG ORDER VALUE</small><strong>{{ money(reportRevenue / reportRows.reduce((sum, row) => sum + row.orders, 0)) }}</strong><span>Across selected period</span></article><article><small>REFUNDS</small><strong>{{ money(124) }}</strong><span>2 transactions</span></article></section><section class="workspace-card"><div class="card-heading"><div><h2>Daily sales breakdown</h2><p>{{ reportRange }} performance</p></div><button class="primary-button btn btn-primary" @click="exportReport">⇩ Download CSV Report</button></div><div class="table-scroll"><table><thead><tr><th>DAY</th><th>ORDERS</th><th>NET SALES</th><th>AVERAGE ORDER</th></tr></thead><tbody><tr v-for="row in reportRows" :key="row.day"><td><b>{{ row.day }}</b></td><td>{{ row.orders }}</td><td>{{ money(row.revenue) }}</td><td>{{ money(row.revenue / row.orders) }}</td></tr></tbody></table></div></section>
+          <section class="workspace-card report-toolbar"><div><h2>{{ tr('Sales overview') }}</h2><p>{{ tr('Revenue and order activity') }}</p></div><select v-model="reportRange"><option value="Today">{{ tr('Today') }}</option><option value="Last 7 Days">{{ tr('Last 7 Days') }}</option><option value="This Month">{{ tr('This Month') }}</option></select></section><section class="workspace-kpis"><article><small>{{ tr('NET REVENUE') }}</small><strong>{{ money(reportRevenue * .92) }}</strong><span>{{ tr('After estimated tax') }}</span></article><article><small>{{ tr('TAX COLLECTED') }}</small><strong>{{ money(reportRevenue * .08) }}</strong><span>{{ tr('Estimated VAT') }}</span></article><article><small>{{ tr('AVG ORDER VALUE') }}</small><strong>{{ money(reportRevenue / reportRows.reduce((sum, row) => sum + row.orders, 0)) }}</strong><span>{{ tr('Across selected period') }}</span></article><article><small>{{ tr('REFUNDS') }}</small><strong>{{ money(124) }}</strong><span>{{ tr('2 transactions') }}</span></article></section><section class="workspace-card"><div class="card-heading"><div><h2>{{ tr('Daily sales breakdown') }}</h2><p>{{ tr(reportRange) }} {{ tr('performance') }}</p></div><button class="primary-button btn btn-primary" @click="exportReport">⇩ {{ tr('Download CSV Report') }}</button></div><div class="table-scroll"><table><thead><tr><th>{{ tr('DAY') }}</th><th>{{ tr('ORDERS') }}</th><th>{{ tr('NET SALES') }}</th><th>{{ tr('AVERAGE ORDER') }}</th></tr></thead><tbody><tr v-for="row in reportRows" :key="row.day"><td><b>{{ tr(row.day) }}</b></td><td>{{ row.orders }}</td><td>{{ money(row.revenue) }}</td><td>{{ money(row.revenue / row.orders) }}</td></tr></tbody></table></div></section>
         </template>
 
         <template v-else-if="page === 'analytics'">
-          <section class="workspace-kpis"><article><small>TABLE TURNOVER RATE</small><strong>2.8×</strong><span>+0.3 vs last month</span></article><article><small>CUSTOMER RETURN RATE</small><strong>38.4%</strong><span>Returning guests</span></article><article><small>PEAK DINING HOUR</small><strong>7–8 PM</strong><span>Highest order volume</span></article><article><small>AVG. TABLE TIME</small><strong>64 min</strong><span>Across all areas</span></article></section><section class="analytics-cards"><article class="workspace-card"><div class="card-heading"><div><h2>Peak dining hours</h2><p>Guest orders by hour</p></div><span class="date-label">This week</span></div><div class="bar-chart"><div v-for="(hour, index) in ['11a','12p','1p','2p','3p','4p','5p','6p','7p','8p','9p']" :key="hour"><span :style="{ height: [22,42,36,20,18,28,48,72,96,84,55][index] + '%' }"></span><small>{{ hour }}</small></div></div></article><article class="workspace-card"><div class="card-heading"><div><h2>Top selling categories</h2><p>Share of menu revenue</p></div></div><div class="category-metrics"><div v-for="item in [{name:'Main Course',value:48,color:'#0d8aff'},{name:'Appetizers',value:22,color:'#43b581'},{name:'Drinks',value:18,color:'#f3ad42'},{name:'Desserts',value:12,color:'#a58bff'}]" :key="item.name"><span><i :style="{background:item.color}"></i>{{ item.name }}</span><b>{{ item.value }}%</b><div><i :style="{width:item.value+'%',background:item.color}"></i></div></div></div></article></section>
+          <section class="workspace-kpis"><article><small>{{ tr('TABLE TURNOVER RATE') }}</small><strong>2.8×</strong><span>+0.3 {{ tr('vs last month') }}</span></article><article><small>{{ tr('CUSTOMER RETURN RATE') }}</small><strong>38.4%</strong><span>{{ tr('Returning guests') }}</span></article><article><small>{{ tr('PEAK DINING HOUR') }}</small><strong>7–8 PM</strong><span>{{ tr('Highest order volume') }}</span></article><article><small>{{ tr('AVG. TABLE TIME') }}</small><strong>64 min</strong><span>{{ tr('Across all areas') }}</span></article></section><section class="analytics-cards"><article class="workspace-card"><div class="card-heading"><div><h2>{{ tr('Peak dining hours') }}</h2><p>{{ tr('Guest orders by hour') }}</p></div><span class="date-label">{{ tr('This week') }}</span></div><div class="bar-chart"><div v-for="(hour, index) in ['11a','12p','1p','2p','3p','4p','5p','6p','7p','8p','9p']" :key="hour"><span :style="{ height: [22,42,36,20,18,28,48,72,96,84,55][index] + '%' }"></span><small>{{ hour }}</small></div></div></article><article class="workspace-card"><div class="card-heading"><div><h2>{{ tr('Top selling categories') }}</h2><p>{{ tr('Share of menu revenue') }}</p></div></div><div class="category-metrics"><div v-for="item in [{name:'Main Course',value:48,color:'#c2410c'},{name:'Appetizers',value:22,color:'#43b581'},{name:'Drinks',value:18,color:'#f3ad42'},{name:'Desserts',value:12,color:'#a58bff'}]" :key="item.name"><span><i :style="{background:item.color}"></i>{{ tr(item.name) }}</span><b>{{ item.value }}%</b><div><i :style="{width:item.value+'%',background:item.color}"></i></div></div></div></article></section>
         </template>
 
         <template v-else-if="page === 'export'">
-          <section class="workspace-card export-options"><div class="card-heading"><div><h2>Choose data to export</h2><p>Select one or more datasets for your report.</p></div></div><div class="export-grid"><button v-for="(type, index) in exportTypes" :key="type" class="export-choice" :class="{ chosen: selectedExports.includes(type) }" @click="toggleExport(type)"><span>{{ ['▤','☷','♙','$'][index] }}</span><b>{{ type }}</b><small>{{ ['Order details and payment history','Current dishes, categories and pricing','Team member and shift records','Revenue, tax and refund summaries'][index] }}</small><i>{{ selectedExports.includes(type) ? '✓ Selected' : 'Select' }}</i></button></div><div class="export-settings"><label>Date range<select v-model="exportRange"><option>Today</option><option>Last 7 Days</option><option>This Month</option><option>All time</option></select></label><label>File format<select v-model="exportFormat"><option>CSV</option><option>JSON</option><option>Excel/XLSX</option></select></label><button class="primary-button btn btn-primary" @click="exportSelected">⇩ Export Now</button></div></section>
+          <section class="workspace-card export-options"><div class="card-heading"><div><h2>{{ tr('Choose data to export') }}</h2><p>{{ tr('Select one or more datasets for your report.') }}</p></div></div><div class="export-grid"><button v-for="(type, index) in exportTypes" :key="type" class="export-choice" :class="{ chosen: selectedExports.includes(type) }" @click="toggleExport(type)"><span>{{ ['▤','☷','♙','$'][index] }}</span><b>{{ tr(type) }}</b><small>{{ tr(['Order details and payment history','Current dishes, categories and pricing','Team member and shift records','Revenue, tax and refund summaries'][index]) }}</small><i>{{ selectedExports.includes(type) ? `✓ ${tr('Selected')}` : tr('Select') }}</i></button></div><div class="export-settings"><label>{{ tr('Date range') }}<select v-model="exportRange"><option value="Today">{{ tr('Today') }}</option><option value="Last 7 Days">{{ tr('Last 7 Days') }}</option><option value="This Month">{{ tr('This Month') }}</option><option value="All time">{{ tr('All time') }}</option></select></label><label>{{ tr('File format') }}<select v-model="exportFormat"><option>CSV</option><option>JSON</option><option>Excel/XLSX</option></select></label><button class="primary-button btn btn-primary" @click="exportSelected">⇩ {{ tr('Export Now') }}</button></div></section>
         </template>
 
         <template v-else-if="page === 'settings'">
-          <form class="settings-stack" @submit.prevent="saveSettings"><section class="workspace-card settings-card"><div class="card-heading"><div><h2>Restaurant Profile</h2><p>Business details shown on receipts and reports</p></div></div><div class="settings-grid"><label>Restaurant name<input v-model="settings.name" /></label><label>Address<input v-model="settings.address" /></label><label>Phone number<input v-model="settings.phone" /></label><label>Currency<select v-model="settings.currency"><option>USD</option><option>EUR</option><option>GBP</option><option>CAD</option></select></label></div></section><section class="workspace-card settings-card"><div class="card-heading"><div><h2>Tax & Service Charge</h2><p>Applied to eligible guest orders</p></div></div><div class="settings-grid"><label>VAT / sales tax (%)<input v-model.number="settings.vat" type="number" min="0" max="100" step="0.1" /></label><label>Service fee (%)<input v-model.number="settings.service" type="number" min="0" max="100" step="0.1" /></label></div></section><section class="workspace-card settings-card"><div class="card-heading"><div><h2>Receipt & Printer Preferences</h2><p>Customize printed guest receipts</p></div></div><div class="settings-grid"><label class="wide-field">Receipt footer<input v-model="settings.receiptFooter" /></label><label>Printer<select v-model="settings.printer"><option>Front Counter Printer</option><option>Kitchen Printer</option><option>Receipt Printer 2</option></select></label><label class="switch-field">Automatically print receipts<input v-model="settings.autoPrint" type="checkbox" /></label></div></section><div class="settings-save"><button class="primary-button btn btn-primary">Save Changes</button></div></form>
+          <form class="settings-stack" @submit.prevent="saveSettings"><section class="workspace-card settings-card"><div class="card-heading"><div><h2>{{ tr('Restaurant Profile') }}</h2><p>{{ tr('Business details shown on receipts and reports') }}</p></div></div><div class="settings-grid"><label>{{ tr('Restaurant name') }}<input v-model="settings.name" /></label><label>{{ tr('Address') }}<input v-model="settings.address" /></label><label>{{ tr('Phone number') }}<input v-model="settings.phone" /></label><label>{{ tr('Currency') }}<select v-model="settings.currency"><option>USD</option><option>EUR</option><option>GBP</option><option>CAD</option></select></label></div></section><section class="workspace-card settings-card"><div class="card-heading"><div><h2>{{ tr('Tax & Service Charge') }}</h2><p>{{ tr('Applied to eligible guest orders') }}</p></div></div><div class="settings-grid"><label>{{ tr('VAT / sales tax (%)') }}<input v-model.number="settings.vat" type="number" min="0" max="100" step="0.1" /></label><label>{{ tr('Service fee (%)') }}<input v-model.number="settings.service" type="number" min="0" max="100" step="0.1" /></label></div></section><section class="workspace-card settings-card"><div class="card-heading"><div><h2>{{ tr('Receipt & Printer Preferences') }}</h2><p>{{ tr('Customize printed guest receipts') }}</p></div></div><div class="settings-grid"><label class="wide-field">{{ tr('Receipt footer') }}<input v-model="settings.receiptFooter" /></label><label>{{ tr('Printer') }}<select v-model="settings.printer"><option>Front Counter Printer</option><option>Kitchen Printer</option><option>Receipt Printer 2</option></select></label><label class="switch-field">{{ tr('Automatically print receipts') }}<input v-model="settings.autoPrint" type="checkbox" /></label></div></section><div class="settings-save"><button class="primary-button btn btn-primary">{{ tr('Save Changes') }}</button></div></form>
         </template>
 
         <template v-else-if="page === 'contacts'">
-          <section class="workspace-kpis row row-cols-2 row-cols-xl-4 g-3 contacts-kpis"><article><small>MESSAGES</small><strong>{{ contacts.length }}</strong><span>Guest conversations</span></article><article><small>NEW MESSAGES</small><strong>{{ newContactCount }}</strong><span>Waiting for a reply</span></article><article><small>IN PROGRESS</small><strong>{{ contactCount('In progress') }}</strong><span>Being followed up</span></article><article><small>RESOLVED</small><strong>{{ contactCount('Resolved') }}</strong><span>Closed conversations</span></article></section>
-          <section class="workspace-card contact-inbox"><header class="contact-inbox-header"><div><span class="contact-inbox-icon">✉</span><span><h2>Guest inbox</h2><small>Messages sent through your restaurant contact form.</small></span></div><span class="inbox-live"><i></i> Inbox updated</span></header><div class="contact-filter-bar"><div class="tabs"><button v-for="filter in contactFilters" :key="filter" :class="{ selected: contactFilter === filter }" @click="contactFilter = filter">{{ filter }}<span>{{ contactCount(filter) }}</span></button></div></div><div class="contact-inbox-body"><div class="contact-list"><button v-for="contact in filteredContacts" :key="contact.id" class="contact-list-item" :class="{ selected: selectedContact?.id === contact.id, unread: contact.status === 'New' }" @click="openContact(contact)"><span class="contact-avatar">{{ userInitials(contact.name) }}</span><span class="contact-preview"><span class="contact-preview-top"><b>{{ contact.name }}</b><small>{{ contact.date }}</small></span><strong>{{ contact.subject }}</strong><span class="contact-snippet">{{ contact.message }}</span><span class="contact-status" :class="'contact-' + contact.status.toLowerCase().replaceAll(' ', '-')"><i></i>{{ contact.status }}</span></span></button><div v-if="!filteredContacts.length" class="contact-list-empty">No messages match this filter.</div></div><article v-if="selectedContact" class="contact-detail"><header><div><small>GUEST MESSAGE</small><h2>{{ selectedContact.subject }}</h2><span>{{ selectedContact.date }}</span></div><button aria-label="Close message" @click="selectedContact = null">×</button></header><div class="contact-sender"><span class="contact-avatar">{{ userInitials(selectedContact.name) }}</span><span><b>{{ selectedContact.name }}</b><a :href="`mailto:${selectedContact.email}`">{{ selectedContact.email }}</a></span></div><p class="contact-message-body">{{ selectedContact.message }}</p><div class="contact-detail-footer"><label>Message status<select :value="selectedContact.status" @change="updateContactStatus($event.target.value)"><option v-for="status in contactFilters.slice(1)" :key="status">{{ status }}</option></select></label><a class="primary-button btn btn-primary contact-reply-button" :href="`mailto:${selectedContact.email}?subject=${encodeURIComponent('Re: ' + selectedContact.subject)}`">Reply by email <span>↗</span></a></div></article><div v-else class="contact-detail contact-detail-empty"><span>✉</span><h3>Select a message</h3><p>Choose a conversation to see the full message and guest details.</p></div></div></section>
+          <section class="workspace-kpis row row-cols-2 row-cols-xl-4 g-3 contacts-kpis"><article><small>{{ tr('MESSAGES') }}</small><strong>{{ contacts.length }}</strong><span>{{ tr('Guest conversations') }}</span></article><article><small>{{ tr('NEW MESSAGES') }}</small><strong>{{ newContactCount }}</strong><span>{{ tr('Waiting for a reply') }}</span></article><article><small>{{ tr('IN PROGRESS') }}</small><strong>{{ contactCount('In progress') }}</strong><span>{{ tr('Being followed up') }}</span></article><article><small>{{ tr('RESOLVED') }}</small><strong>{{ contactCount('Resolved') }}</strong><span>{{ tr('Closed conversations') }}</span></article></section>
+          <section class="workspace-card contact-inbox"><header class="contact-inbox-header"><div><span class="contact-inbox-icon">✉</span><span><h2>{{ tr('Guest inbox') }}</h2><small>{{ tr('Messages sent through your restaurant contact form.') }}</small></span></div><span class="inbox-live"><i></i> {{ tr('Inbox updated') }}</span></header><div class="contact-filter-bar"><div class="tabs"><button v-for="filter in contactFilters" :key="filter" :class="{ selected: contactFilter === filter }" @click="contactFilter = filter">{{ tr(filter) }}<span>{{ contactCount(filter) }}</span></button></div></div><div class="contact-inbox-body"><div class="contact-list"><button v-for="contact in filteredContacts" :key="contact.id" class="contact-list-item" :class="{ selected: selectedContact?.id === contact.id, unread: contact.status === 'New' }" @click="openContact(contact)"><span class="contact-avatar">{{ userInitials(contact.name) }}</span><span class="contact-preview"><span class="contact-preview-top"><b>{{ contact.name }}</b><small>{{ contact.date }}</small></span><strong>{{ tr(contact.subject) }}</strong><span class="contact-snippet">{{ tr(contact.message) }}</span><span class="contact-status" :class="'contact-' + contact.status.toLowerCase().replaceAll(' ', '-')"><i></i>{{ tr(contact.status) }}</span></span></button><div v-if="!filteredContacts.length" class="contact-list-empty">{{ tr('No messages match this filter.') }}</div></div><article v-if="selectedContact" class="contact-detail"><header><div><small>{{ tr('GUEST MESSAGE') }}</small><h2>{{ tr(selectedContact.subject) }}</h2><span>{{ selectedContact.date }}</span></div><button aria-label="Close message" @click="selectedContact = null">×</button></header><div class="contact-sender"><span class="contact-avatar">{{ userInitials(selectedContact.name) }}</span><span><b>{{ selectedContact.name }}</b><a :href="`mailto:${selectedContact.email}`">{{ selectedContact.email }}</a></span></div><p class="contact-message-body">{{ tr(selectedContact.message) }}</p><div class="contact-detail-footer"><label>{{ tr('Message status') }}<select :value="selectedContact.status" @change="updateContactStatus($event.target.value)"><option v-for="status in contactFilters.slice(1)" :key="status" :value="status">{{ tr(status) }}</option></select></label><a class="primary-button btn btn-primary contact-reply-button" :href="`mailto:${selectedContact.email}?subject=${encodeURIComponent('Re: ' + selectedContact.subject)}`">{{ tr('Reply by email') }} <span>↗</span></a></div></article><div v-else class="contact-detail contact-detail-empty"><span>✉</span><h3>{{ tr('Select a message') }}</h3><p>{{ tr('Choose a conversation to see the full message and guest details.') }}</p></div></div></section>
         </template>
 
         <template v-else-if="page === 'backup'">
-          <section class="workspace-card backup-hero"><div><span class="backup-icon">⤓</span><h2>Protect your restaurant data</h2><p>Create a downloadable snapshot of staff, menu, tables, orders, and settings.</p></div><button class="primary-button btn btn-primary" @click="createBackup">＋ Create Instant Backup</button></section><section class="workspace-card backup-settings"><div><h2>Automatic backup schedule</h2><p>Keep a rolling daily backup of your restaurant data.</p></div><label class="switch-field">{{ backupAutomatic ? 'Enabled' : 'Disabled' }}<input v-model="backupAutomatic" type="checkbox" /></label></section><section class="workspace-card"><div class="card-heading"><div><h2>Backup History</h2><p>{{ backups.length }} available backup{{ backups.length === 1 ? '' : 's' }}</p></div></div><div class="table-scroll"><table><thead><tr><th>BACKUP</th><th>CREATED</th><th>SIZE</th><th>ACTIONS</th></tr></thead><tbody><tr v-for="backup in backups" :key="backup.id"><td><b>{{ backup.name }}</b></td><td>{{ new Date(backup.date).toLocaleString() }}</td><td>{{ backup.size }}</td><td><button class="text-action" @click="downloadBackup(backup)">Download JSON</button><button class="text-action" @click="restoreBackup(backup)">Restore</button></td></tr></tbody></table></div></section>
+          <section class="workspace-card backup-hero"><div><span class="backup-icon">⤓</span><h2>{{ tr('Protect your restaurant data') }}</h2><p>{{ tr('Create a downloadable snapshot of staff, menu, tables, orders, and settings.') }}</p></div><button class="primary-button btn btn-primary" @click="createBackup">＋ {{ tr('Create Instant Backup') }}</button></section><section class="workspace-card backup-settings"><div><h2>{{ tr('Automatic backup schedule') }}</h2><p>{{ tr('Keep a rolling daily backup of your restaurant data.') }}</p></div><label class="switch-field">{{ backupAutomatic ? tr('Enabled') : tr('Disabled') }}<input v-model="backupAutomatic" type="checkbox" /></label></section><section class="workspace-card"><div class="card-heading"><div><h2>{{ tr('Backup History') }}</h2><p>{{ backups.length }} {{ tr('available backup(s)') }}</p></div></div><div class="table-scroll"><table><thead><tr><th>{{ tr('BACKUP') }}</th><th>{{ tr('CREATED') }}</th><th>{{ tr('SIZE') }}</th><th>{{ tr('ACTIONS') }}</th></tr></thead><tbody><tr v-for="backup in backups" :key="backup.id"><td><b>{{ tr(backup.name) }}</b></td><td>{{ new Date(backup.date).toLocaleString() }}</td><td>{{ backup.size }}</td><td><button class="text-action" @click="downloadBackup(backup)">{{ tr('Download JSON') }}</button><button class="text-action" @click="restoreBackup(backup)">{{ tr('Restore') }}</button></td></tr></tbody></table></div></section>
         </template>
       </main>
     </section>
 
-    <div v-if="categoryDialog" class="workspace-overlay" @click.self="categoryDialog = false"><form class="workspace-modal" @submit.prevent="createCategory"><header><div><small>MENU SETUP</small><h2>Add menu category</h2></div><button type="button" @click="categoryDialog = false">×</button></header><label>Category name<input class="form-control" v-model.trim="categoryName" required maxlength="60" placeholder="e.g. Main Course" /></label><footer><button type="button" class="secondary-button btn btn-outline-secondary" @click="categoryDialog = false">Cancel</button><button class="primary-button btn btn-primary" :disabled="categorySaving">{{ categorySaving ? "Saving…" : "Create category" }}</button></footer></form></div>
+    <div v-if="categoryDialog" class="workspace-overlay" @click.self="categoryDialog = false"><form class="workspace-modal" @submit.prevent="createCategory"><header><div><small>MENU SETUP</small><h2>{{ editingCategoryId ? tr('Edit menu category') : tr('Add menu category') }}</h2></div><button type="button" @click="categoryDialog = false">×</button></header><label>{{ tr('Category name') }}<input class="form-control" v-model.trim="categoryName" required maxlength="60" placeholder="e.g. Pizza" /></label><div class="menu-image-field"><div class="menu-image-preview"><img v-if="categoryIconPreview" :src="categoryIconPreview" alt="Category icon preview" /><span v-else>✳</span></div><label class="menu-image-picker">{{ categoryIconPreview ? tr('Change icon') : tr('Add icon (optional)') }}<input type="file" accept="image/*" @change="selectCategoryIcon" /></label><small>PNG, JPEG, or WebP</small></div><label class="switch-field">{{ tr('Active on public menu') }}<input class="form-check-input" v-model="categoryActive" type="checkbox" /></label><footer><button type="button" class="secondary-button btn btn-outline-secondary" @click="categoryDialog = false">{{ tr('Cancel') }}</button><button class="primary-button btn btn-primary" :disabled="categorySaving">{{ categorySaving ? tr('Saving…') : editingCategoryId ? tr('Save changes') : tr('Create category') }}</button></footer></form></div>
     <div v-if="modal" class="workspace-overlay" @click.self="modal = false"><form class="workspace-modal" :class="{ 'menu-item-modal': modalKind === 'menu' }" @submit.prevent="saveDraft"><header><div><small>{{ editingId ? 'EDIT DETAILS' : 'NEW RECORD' }}</small><h2>{{ modalKind === 'users' ? (editingId ? 'Edit staff member' : 'Add staff member') : modalKind === 'menu' ? (editingId ? 'Edit menu item' : 'Add menu item') : 'Add restaurant table' }}</h2></div><button type="button" @click="modal = false">×</button></header><template v-if="modalKind === 'users'"><label>Username<input class="form-control" v-model.trim="draft.username" required minlength="2" maxlength="50" /></label><label>Full name<input class="form-control" v-model.trim="draft.name" required /></label><label>Email address<input class="form-control" v-model.trim="draft.email" type="email" required /></label><label>Role<select class="form-select" v-model="draft.role"><option v-for="role in userRoles.slice(1)" :key="role" :value="role">{{ userRoleLabel(role) }}</option></select></label><label>{{ editingId ? 'Set new password (optional)' : 'Temporary password' }}<input class="form-control" v-model="draft.password" type="password" minlength="8" :required="!editingId" /></label></template><template v-else-if="modalKind === 'menu'"><label>Dish name<input class="form-control" v-model="draft.name" required placeholder="e.g. Roasted tomato pasta" /></label><label>Description<textarea class="form-control" v-model="draft.description" rows="3" placeholder="Describe the ingredients and what makes this dish special" /></label><div class="menu-image-field"><div class="menu-image-preview"><img v-if="draft.image" :src="draft.image" alt="Menu item preview" /><span v-else>✳</span></div><label class="menu-image-picker">{{ draft.image ? 'Change image' : 'Add dish image' }}<input type="file" accept="image/*" @change="selectMenuImage" /></label><small>JPEG, PNG, or WebP · up to 2 MB</small></div><div class="settings-grid"><label>Category<select class="form-select" v-model="draft.categoryId" required><option value="" disabled>Select a category</option><option v-for="category in categories" :key="category.id ?? category._id" :value="category.id ?? category._id">{{ category.name }}</option></select></label><label>Price<input class="form-control" v-model.number="draft.price" type="number" min="0" step="0.01" required /></label><label>Prep time (minutes)<input class="form-control" v-model.number="draft.prep" type="number" min="0" /></label></div><label class="switch-field">Available to order<input class="form-check-input" v-model="draft.available" type="checkbox" /></label></template><template v-else><label>Area<select class="form-select" v-model="draft.area"><option v-for="area in areas.slice(1)" :key="area">{{ area }}</option></select></label><label>Seats<input v-model.number="draft.seats" type="number" min="1" max="20" /></label><label>Status<select class="form-select" v-model="draft.status"><option>Available</option><option>Occupied</option><option>Reserved</option></select></label><label>Assigned guest (optional)<input class="form-control" v-model="draft.guest" /></label></template><footer><button type="button" class="secondary-button btn btn-outline-secondary" @click="modal = false">Cancel</button><button class="primary-button btn btn-primary" :disabled="menuSaving">{{ modalKind === 'menu' ? (menuSaving ? 'Saving…' : editingId ? 'Save changes' : 'Add to menu') : editingId ? 'Save changes' : 'Add record' }}</button></footer></form></div>
     <div v-if="selectedOrder" class="workspace-overlay drawer-overlay" @click.self="selectedOrder = null"><aside class="order-details-drawer"><header><div><small>ORDER DETAILS</small><h2>{{ selectedOrder.id }}</h2><span class="drawer-order-time">Placed today at {{ selectedOrder.time }}</span></div><button aria-label="Close order details" @click="selectedOrder = null">×</button></header><div class="drawer-order-state"><span>Current status</span><b :class="'status-' + selectedOrder.status.toLowerCase().replaceAll(' ', '-')">{{ selectedOrder.status }}</b></div><section><h3>Guest & table</h3><div class="drawer-guest"><span class="drawer-guest-avatar">{{ selectedOrder.customer.split(' ').map(name => name[0]).slice(0, 2).join('') }}</span><div><b>{{ selectedOrder.customer }}</b><small>Guest order</small></div></div><p class="drawer-table-info"><span>Service location</span><b>{{ selectedOrder.table }}</b></p></section><section><div class="drawer-section-heading"><h3>Order items</h3><span>{{ selectedOrder.items.reduce((sum, item) => sum + item.qty, 0) }} items</span></div><div class="drawer-line-item" v-for="item in selectedOrder.items" :key="item.name"><span class="drawer-line-qty">{{ item.qty }}×</span><span>{{ item.name }}</span><b>{{ money(item.qty * item.price) }}</b></div></section><div class="drawer-total"><span>Order total</span><b>{{ money(selectedOrder.total) }}</b></div><label class="drawer-status-label">Update order status<select v-model="selectedOrder.status"><option v-for="status in orderStatuses" :key="status">{{ status }}</option></select></label><div class="drawer-actions"><button class="secondary-button btn btn-outline-secondary" @click="printReceipt(selectedOrder)">▣ Print receipt</button><button class="primary-button btn btn-primary" @click="saveOrderStatus">Save status</button></div></aside></div>
     <div v-if="confirmRestore" class="workspace-overlay"><section class="confirm-modal"><h2>Restore this backup?</h2><p>This replaces current local demo data with the selected snapshot.</p><footer><button class="secondary-button btn btn-outline-secondary" @click="confirmRestore = null">Cancel</button><button class="primary-button btn btn-primary" @click="confirmRestoreNow">Restore backup</button></footer></section></div>
     <div v-if="toast" class="workspace-toast" role="status">✓ {{ toast }}</div>
+    <AdminProfileModal :open="profileModalOpen" @close="profileModalOpen = false" @saved="notify(t('admin.editProfile'))" />
   </div>
 </template>
 
 <style>
-.workspace-shell,.workspace-shell *{box-sizing:border-box}.workspace-shell{--blue:#0d8aff;--ink:#1e2c40;height:100vh;display:flex;overflow:hidden;background:#e9edf3;color:#263448;font:14px/1.45 'DM Sans',Inter,Arial,sans-serif}.workspace-sidebar{width:260px;flex:0 0 260px;height:100vh;display:flex;flex-direction:column;background:#fff;border-right:1px solid #e3e8ef;box-shadow:8px 0 24px #0f172a1c;z-index:2}.workspace-brand{height:78px;padding:0 25px;display:flex;align-items:center;gap:14px;color:#172439;text-decoration:none;font-size:21px;font-weight:800}.workspace-brand span{width:42px;height:42px;display:grid;place-items:center;border-radius:12px;background:#edf4ff;color:var(--blue);font-size:23px}.workspace-sidebar nav{padding:12px 16px;display:grid;gap:9px}.workspace-sidebar nav a{min-height:52px;padding:0 15px;display:flex;align-items:center;gap:14px;border:1px solid #e7ebf1;border-radius:12px;background:#fff;box-shadow:0 8px 18px #0f172a26;color:#354155;text-decoration:none;font-size:15px;transition:.15s}.workspace-sidebar nav a:hover{transform:translateY(-1px);box-shadow:0 10px 22px #0f172a30}.workspace-sidebar nav a.active{border-color:var(--blue);background:var(--blue);box-shadow:0 8px 20px #0d8aff70;color:#fff;font-weight:700}.workspace-sidebar nav i{width:22px;text-align:center;font-size:20px;font-style:normal}.workspace-logout{margin:auto 16px 20px;padding:14px 15px;border:1px solid #f2dddd;border-radius:12px;background:#fff;box-shadow:0 8px 18px #0f172a20;color:#e24141;text-align:left;font:inherit;cursor:pointer}.workspace-main{flex:1;min-width:0;height:100vh;display:flex;flex-direction:column;overflow:hidden}.workspace-header{height:82px;flex:0 0 82px;padding:0 34px;display:flex;align-items:center;gap:20px;background:#fff;border-bottom:1px solid #e7ebf1;box-shadow:0 5px 18px #0f172a17}.workspace-search{width:min(520px,45vw);height:54px;padding:0 18px;display:flex;align-items:center;gap:12px;border:1px solid #e2e7ee;border-radius:13px;background:#f7f9fc;box-shadow:0 7px 16px #0f172a18;color:#8792a1;font-size:23px}.workspace-search input{width:100%;border:0;outline:0;background:transparent;color:#263448;font:inherit;font-size:15px}.workspace-search kbd{padding:3px 7px;border:1px solid #d9e0e9;border-radius:7px;background:#fff;font:inherit;font-size:12px;white-space:nowrap}.workspace-role,.date-label{padding:9px 14px;border-radius:99px;background:#e9efff;color:#3457a6;font-weight:700;white-space:nowrap}.workspace-user{margin-left:auto;display:flex;align-items:center;gap:12px}.workspace-user .avatar{width:46px;height:46px;display:grid;place-items:center;border-radius:50%;background:#ead7c9;color:#78513c;font-weight:700}.workspace-user>span:last-child{display:grid;gap:2px}.workspace-user small{color:#8490a0}.workspace-content{width:100%;max-width:1700px;margin:0 auto;padding:30px 34px 48px;overflow-y:auto;overscroll-behavior:contain;scroll-behavior:smooth}.workspace-eyebrow{margin:0 0 9px;color:#708097;font-size:12px;font-weight:700;letter-spacing:.1em}.workspace-eyebrow i{width:8px;height:8px;margin-right:8px;display:inline-block;border-radius:50%;background:#20b879}.workspace-title{margin-bottom:25px;display:flex;align-items:center;justify-content:space-between;gap:20px}.workspace-title h1{margin:0;color:var(--ink);font-size:34px;letter-spacing:-.04em}.workspace-title p{margin:7px 0 0;color:#79869a;font-size:15px}.workspace-card,.workspace-kpis article,.menu-item-card,.floor-table{border:1px solid #0f172a12;border-radius:16px;background:#fff;box-shadow:0 18px 36px -5px #0f172a3d,0 7px 16px -3px #0f172a29}.workspace-card{margin-bottom:23px;padding:24px}.card-heading{margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;gap:16px}.card-heading h2,.workspace-card>h2{margin:0;color:#253348;font-size:19px}.card-heading p,.workspace-card>p{margin:5px 0 0;color:#8792a1}.card-tools{display:flex;align-items:center;gap:10px}.card-tools select,.report-toolbar select,.export-settings select{height:42px;padding:0 13px;border:1px solid #d8e1ec;border-radius:10px;background:#fff;color:#344155;font:inherit}.primary-button,.secondary-button{min-height:43px;padding:0 17px;border:1px solid transparent;border-radius:10px;background:var(--blue);box-shadow:0 7px 16px #0d8aff4a;color:#fff;font:inherit;font-size:14px;font-weight:700;cursor:pointer}.primary-button:hover{background:#0879df}.secondary-button{border-color:#dbe3ed;background:#fff;box-shadow:0 5px 12px #0f172a1c;color:#43536a}.workspace-kpis{margin-bottom:23px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}.workspace-kpis article{min-height:145px;padding:22px}.workspace-kpis small{display:block;color:#7e8b9d;font-size:12px;font-weight:700;letter-spacing:.08em}.workspace-kpis strong{display:block;margin:10px 0 4px;color:#1e2c40;font-size:30px}.workspace-kpis span{color:#8290a1}.table-scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap}th{padding:13px 14px;border-bottom:1px solid #e9edf2;color:#7e8a9a;font-size:11px;letter-spacing:.07em}td{padding:15px 14px;border-bottom:1px solid #eff2f6;color:#475468}td b{color:#2a374a}td small{display:block;margin-top:3px;color:#8a96a6}tbody tr:last-child td{border-bottom:0}.status-toggle,.table-status{padding:6px 11px;border:0;border-radius:99px;font-size:12px;font-weight:700}.status-toggle{cursor:pointer}.status-toggle.good,.table-status.available{background:#e2f7eb;color:#168350}.status-toggle.muted{background:#edf0f4;color:#6f7b8b}.text-action,.order-link{margin-right:9px;padding:4px 6px;border:0;background:transparent;color:#087ce8;font:inherit;font-size:13px;font-weight:600;cursor:pointer}.text-action.danger{color:#d84444}.filter-card{display:flex;align-items:center;justify-content:space-between;gap:18px}.tabs{display:flex;gap:7px;flex-wrap:wrap}.tabs button{min-height:38px;padding:0 15px;border:1px solid transparent;border-radius:99px;background:#f1f4f8;color:#637186;font:inherit;font-size:13px;font-weight:600;cursor:pointer}.tabs button.selected{border-color:#0d8aff;background:#0d8aff;box-shadow:0 6px 15px #0d8aff48;color:#fff}.menu-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}.menu-item-card{overflow:hidden}.menu-art{height:150px;display:grid;place-items:center;background:linear-gradient(135deg,#fff4e8,#f4e4d3);font-size:64px}.menu-item-body{padding:18px}.menu-meta,.menu-bottom,.menu-actions{display:flex;align-items:center;justify-content:space-between;gap:10px}.menu-meta{color:#8290a1;font-size:12px}.menu-item-body h2{min-height:48px;margin:10px 0;color:#263448;font-size:18px}.menu-bottom strong{font-size:20px}.menu-actions{margin-top:15px;padding-top:12px;border-top:1px solid #edf0f4}.table-card-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}.floor-table{padding:20px}.floor-table-top{display:flex;align-items:center;justify-content:space-between}.floor-table-top>b{font-size:22px}.table-status.occupied{background:#e3efff;color:#1474d2}.table-status.reserved{background:#fff2d8;color:#a76a06}.floor-table p{color:#8190a1}.floor-table>strong{font-size:16px}.table-guest{min-height:37px;margin:12px 0;padding:9px;border-radius:8px;background:#f5f7fa;color:#68768a;font-size:12px}.floor-table label{display:grid;gap:5px;color:#7d8999;font-size:12px}.floor-table select,.inline-status{height:35px;padding:0 8px;border:1px solid #dbe3ed;border-radius:8px;background:white;color:#43536a;font:inherit}.floor-table>.text-action{margin-top:12px}.order-tabs{margin-bottom:20px}.count-pill{padding:3px 8px;border-radius:99px;background:#edf3ff;color:#2678cd;font-size:12px}.clickable-row{cursor:pointer}.clickable-row:hover{background:#f5f9ff}.order-link{font-weight:700}.report-toolbar{display:flex;align-items:center;justify-content:space-between}.report-toolbar h2{margin:0}.report-toolbar p{margin:5px 0 0;color:#8290a1}.analytics-cards{display:grid;grid-template-columns:1.2fr 1fr;gap:22px}.analytics-cards .workspace-card{min-height:350px}.bar-chart{height:240px;padding:25px 10px 0;display:flex;align-items:flex-end;justify-content:space-around;border-bottom:1px solid #edf0f4}.bar-chart>div{height:100%;width:6%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:9px}.bar-chart span{width:100%;min-height:8px;border-radius:7px 7px 0 0;background:linear-gradient(180deg,#32a0ff,#0d8aff);box-shadow:0 5px 12px #0d8aff33}.bar-chart small{color:#8491a1;font-size:11px}.category-metrics{display:grid;gap:21px;margin-top:35px}.category-metrics>div{display:grid;grid-template-columns:1fr auto;gap:9px}.category-metrics span{color:#57657a}.category-metrics span i{width:9px;height:9px;margin-right:8px;display:inline-block;border-radius:50%}.category-metrics b{color:#263448}.category-metrics>div>div{grid-column:1/-1;height:9px;border-radius:99px;background:#eff2f6;overflow:hidden}.category-metrics>div>div i{height:100%;display:block;border-radius:inherit}.export-options>.card-heading{margin-bottom:23px}.export-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}.export-choice{min-height:135px;padding:18px;display:grid;grid-template-columns:42px 1fr auto;align-items:center;gap:5px 13px;border:1px solid #e0e7f0;border-radius:14px;background:#fff;box-shadow:0 7px 16px #0f172a15;text-align:left;cursor:pointer}.export-choice.chosen{border-color:#0d8aff;box-shadow:0 8px 22px #0d8aff30}.export-choice>span{grid-row:span 3;width:42px;height:42px;display:grid;place-items:center;border-radius:12px;background:#edf5ff;color:#0d8aff;font-size:23px}.export-choice b{font-size:15px}.export-choice small{color:#8793a3}.export-choice>i{grid-column:2/-1;color:#0d80eb;font-size:12px;font-style:normal}.export-settings{margin-top:24px;padding-top:20px;display:flex;align-items:flex-end;gap:15px;border-top:1px solid #edf0f4}.export-settings label,.settings-grid label,.workspace-modal>label{display:grid;flex:1;gap:7px;color:#516075;font-size:13px;font-weight:600}.export-settings select{display:block;width:100%;margin-top:4px}.settings-stack{display:grid;gap:3px}.settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.settings-grid input,.settings-grid select,.workspace-modal input,.workspace-modal select{height:45px;padding:0 12px;border:1px solid #d9e2ec;border-radius:10px;background:#fff;color:#344155;font:inherit;font-size:14px}.wide-field{grid-column:span 2}.switch-field{display:flex;align-items:center;justify-content:space-between;gap:20px;color:#516075;font-size:13px}.switch-field input{width:19px;height:19px;accent-color:#0d8aff}.settings-save{display:flex;justify-content:flex-end;margin:0 0 25px}.backup-hero{display:flex;align-items:center;justify-content:space-between;gap:25px;padding:30px}.backup-hero>div{max-width:620px}.backup-icon{width:50px;height:50px;display:grid;place-items:center;border-radius:14px;background:#eaf4ff;color:#0d8aff;font-size:26px}.backup-hero h2{margin:15px 0 6px;font-size:22px}.backup-hero p{color:#7e8b9b}.backup-settings{display:flex;justify-content:space-between;align-items:center}.backup-settings h2{margin:0;font-size:17px}.backup-settings p{margin:5px 0 0;color:#8793a3}.workspace-overlay{position:fixed;z-index:40;inset:0;padding:20px;display:grid;place-items:center;background:#13243c75;backdrop-filter:blur(3px)}.workspace-modal,.confirm-modal{width:min(530px,100%);max-height:90vh;overflow-y:auto;padding:25px;border:1px solid #e5eaf1;border-radius:18px;background:#fff;box-shadow:0 24px 65px #0f172a52}.workspace-modal header,.order-details-drawer header{margin-bottom:22px;display:flex;justify-content:space-between;align-items:flex-start}.workspace-modal header small,.order-details-drawer header small{color:#71839a;font-size:11px;font-weight:700;letter-spacing:.1em}.workspace-modal h2,.order-details-drawer h2,.confirm-modal h2{margin:5px 0 0;color:#253348}.workspace-modal header button,.order-details-drawer header button{width:37px;height:37px;border:1px solid #e0e6ee;border-radius:10px;background:white;color:#66758a;font-size:24px;cursor:pointer}.workspace-modal>label{margin-bottom:15px}.workspace-modal footer,.confirm-modal footer{margin-top:23px;display:flex;justify-content:flex-end;gap:10px}.order-details-drawer{justify-self:end;width:min(520px,100%);height:calc(100vh + 40px);margin:-20px -20px -20px 0;padding:30px;overflow:auto;background:#fff;box-shadow:-18px 0 48px #0f172a42}.drawer-overlay{display:flex;justify-content:flex-end}.order-details-drawer section{padding:21px 0;border-bottom:1px solid #edf0f4}.order-details-drawer h3{margin:0 0 12px}.order-details-drawer p{color:#647287}.order-details-drawer section p b{float:right}.drawer-total{padding:22px 0;display:flex;justify-content:space-between;font-size:17px}.order-details-drawer>label{display:grid;gap:8px;font-weight:700}.order-details-drawer select{height:44px;padding:0 10px;border:1px solid #d9e1eb;border-radius:9px}.drawer-actions{margin-top:18px;display:grid;grid-template-columns:1fr 1fr;gap:10px}.confirm-modal p{color:#738197}.workspace-toast{position:fixed;z-index:60;right:28px;bottom:28px;padding:14px 20px;border:1px solid #bfe8d0;border-radius:12px;background:#f0fff6;box-shadow:0 12px 30px #0f172a26;color:#167549;font-weight:700}
+.workspace-shell,.workspace-shell *{box-sizing:border-box}.workspace-shell{--blue:#c2410c;--ink:#1f1612;height:100vh;display:flex;overflow:hidden;background:#faf8f5;color:#231915;font:14px/1.5 'Inter',system-ui,-apple-system,sans-serif}.workspace-sidebar{width:204px;flex:0 0 204px;height:100vh;display:flex;flex-direction:column;background:#fffcfa;border-right:1px solid #e8dfd6;z-index:2}.workspace-brand{height:58px;padding:0 14px;display:flex;align-items:center;gap:10px;border-bottom:1px solid #f0e8e0;color:#1f1612;text-decoration:none}.workspace-brand-badge{width:32px;height:32px;display:grid;place-items:center;border-radius:9px;background:#c2410c;color:#fff;box-shadow:0 3px 8px rgba(194,65,12,0.22)}.workspace-brand-text{display:grid;line-height:1.1}.workspace-brand-text b{font-size:14.5px;font-weight:700;letter-spacing:-0.02em;color:#1f1612}.workspace-brand-text em{font-style:normal;color:#c2410c}.workspace-brand-text small{margin-top:2px;font-size:9px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#8a7669}.workspace-sidebar nav{padding:10px;display:grid;gap:3px;overflow-y:auto}.workspace-sidebar nav a{min-height:35px;height:35px;padding:0 10px;display:flex;align-items:center;gap:9px;border:1px solid transparent;border-radius:9px;background:transparent;color:#5a483d;text-decoration:none;font-size:12.5px;font-weight:500;transition:background .15s,color .15s}.workspace-sidebar nav a:hover{background:#fff5ee;color:#9a3412}.workspace-sidebar nav a.active{border-color:#c2410c;background:#c2410c;box-shadow:0 3px 10px rgba(194,65,12,0.22);color:#fff;font-weight:600}.workspace-sidebar nav .nav-icon{flex:none;width:15px;height:15px}.workspace-logout{margin:auto 10px 12px;min-height:36px;padding:8px 10px;display:flex;align-items:center;gap:9px;border:1px solid #f0ded4;border-radius:9px;background:#fffcfa;color:#c2410c;text-align:left;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;transition:background .15s}.workspace-logout:hover{background:#fff3eb}.workspace-main{flex:1;min-width:0;height:100vh;display:flex;flex-direction:column;overflow:hidden}.workspace-header{height:58px;flex:0 0 58px;padding:0 24px;display:flex;align-items:center;gap:12px;background:#fffcfa;border-bottom:1px solid #e8dfd6}.workspace-search{width:min(340px,34vw);height:36px;padding:0 12px;display:flex;align-items:center;gap:9px;border:1px solid #e6ddd4;border-radius:10px;background:#faf7f4;color:#8a7669}.workspace-search .search-icon{flex:none;color:#9a8679}.workspace-search input{width:100%;border:0;outline:0;background:transparent;color:#231915;font:inherit;font-size:13px}.workspace-search kbd{padding:2px 6px;border:1px solid #e2d7cc;border-radius:6px;background:#fff;color:#8a7669;font:inherit;font-size:11px;white-space:nowrap}.workspace-role,.date-label{padding:5px 11px;border-radius:99px;background:#ffedd5;color:#9a3412;font-size:11px;font-weight:700;white-space:nowrap}.workspace-header-right{margin-left:auto;display:flex;align-items:center;gap:12px;flex-shrink:0}.workspace-user{display:flex;align-items:center;gap:9px;white-space:nowrap}.workspace-user-btn{border:1px solid transparent;border-radius:10px;background:transparent;padding:4px 8px;text-align:left;cursor:pointer;transition:background .15s,border-color .15s}.workspace-user-btn:hover{background:#fff5ee;border-color:#fed7aa}.user-edit-cog{color:#9a8679;margin-left:2px}.workspace-user .avatar{width:32px;height:32px;overflow:hidden;display:grid;place-items:center;border-radius:50%;background:#ffedd5;color:#9a3412;font-size:11px;font-weight:700}.avatar-img{width:100%;height:100%;object-fit:cover;display:block}.workspace-user>span:nth-child(2){display:grid;gap:1px;line-height:1.15}.workspace-user b{font-size:12.5px;color:#1f1612}.workspace-user small{font-size:10.5px;color:#8a7669}.workspace-content{width:100%;max-width:1700px;margin:0 auto;padding:24px 28px 44px;overflow-y:auto;overscroll-behavior:contain;scroll-behavior:smooth}.workspace-eyebrow{margin:0 0 9px;color:#708097;font-size:12px;font-weight:700;letter-spacing:.1em}.workspace-eyebrow i{width:8px;height:8px;margin-right:8px;display:inline-block;border-radius:50%;background:#20b879}.workspace-title{margin-bottom:25px;display:flex;align-items:center;justify-content:space-between;gap:20px}.workspace-title h1{margin:0;color:var(--ink);font-size:34px;letter-spacing:-.04em}.workspace-title p{margin:7px 0 0;color:#79869a;font-size:15px}.workspace-card,.workspace-kpis article,.menu-item-card,.floor-table{border:1px solid #e8dfd6;border-radius:16px;background:#fff;box-shadow:0 2px 12px rgba(35,25,21,0.04)}.workspace-card{margin-bottom:23px;padding:24px}.card-heading{margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;gap:16px}.card-heading h2,.workspace-card>h2{margin:0;color:#231915;font-size:19px}.card-heading p,.workspace-card>p{margin:5px 0 0;color:#8792a1}.card-tools{display:flex;align-items:center;gap:10px}.card-tools select,.report-toolbar select,.export-settings select{height:42px;padding:0 13px;border:1px solid #d8e1ec;border-radius:10px;background:#fff;color:#344155;font:inherit}.primary-button,.secondary-button{min-height:43px;padding:0 17px;border:1px solid transparent;border-radius:10px;background:var(--blue);box-shadow:0 7px 16px #c2410c4a;color:#fff;font:inherit;font-size:14px;font-weight:700;cursor:pointer}.primary-button:hover{background:#9a3412}.secondary-button{border-color:#e2d7cc;background:#fff;box-shadow:0 1px 3px rgba(35,25,21,0.04);color:#43536a}.workspace-kpis{margin-bottom:23px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}.workspace-kpis article{min-height:145px;padding:22px}.workspace-kpis small{display:block;color:#7e8b9d;font-size:12px;font-weight:700;letter-spacing:.08em}.workspace-kpis strong{display:block;margin:10px 0 4px;color:#231915;font-size:30px}.workspace-kpis span{color:#8290a1}.table-scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap}th{padding:13px 14px;border-bottom:1px solid #e9edf2;color:#7e8a9a;font-size:11px;letter-spacing:.07em}td{padding:15px 14px;border-bottom:1px solid #eff2f6;color:#475468}td b{color:#2a374a}td small{display:block;margin-top:3px;color:#8a96a6}tbody tr:last-child td{border-bottom:0}.status-toggle,.table-status{padding:6px 11px;border:0;border-radius:99px;font-size:12px;font-weight:700}.status-toggle{cursor:pointer}.status-toggle.good,.table-status.available{background:#e2f7eb;color:#168350}.status-toggle.muted{background:#edf0f4;color:#6f7b8b}.text-action,.order-link{margin-right:9px;padding:4px 6px;border:0;background:transparent;color:#9a3412;font:inherit;font-size:13px;font-weight:600;cursor:pointer}.text-action.danger{color:#d84444}.filter-card{display:flex;align-items:center;justify-content:space-between;gap:18px}.tabs{display:flex;gap:7px;flex-wrap:wrap}.tabs button{min-height:38px;padding:0 15px;border:1px solid transparent;border-radius:99px;background:#f6efe8;color:#637186;font:inherit;font-size:13px;font-weight:600;cursor:pointer}.tabs button.selected{border-color:#c2410c;background:#c2410c;box-shadow:0 6px 15px #c2410c48;color:#fff}.menu-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}.menu-item-card{overflow:hidden}.menu-art{height:150px;display:grid;place-items:center;background:linear-gradient(135deg,#fff4e8,#f4e4d3);font-size:64px}.menu-item-body{padding:18px}.menu-meta,.menu-bottom,.menu-actions{display:flex;align-items:center;justify-content:space-between;gap:10px}.menu-meta{color:#8290a1;font-size:12px}.menu-item-body h2{min-height:48px;margin:10px 0;color:#231915;font-size:18px}.menu-bottom strong{font-size:20px}.menu-actions{margin-top:15px;padding-top:12px;border-top:1px solid #edf0f4}.table-card-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}.floor-table{padding:20px}.floor-table-top{display:flex;align-items:center;justify-content:space-between}.floor-table-top>b{font-size:22px}.table-status.occupied{background:#fff3eb;color:#9a3412}.table-status.reserved{background:#fff2d8;color:#a76a06}.floor-table p{color:#8190a1}.floor-table>strong{font-size:16px}.table-guest{min-height:37px;margin:12px 0;padding:9px;border-radius:8px;background:#f5f7fa;color:#68768a;font-size:12px}.floor-table label{display:grid;gap:5px;color:#7d8999;font-size:12px}.floor-table select,.inline-status{height:35px;padding:0 8px;border:1px solid #e2d7cc;border-radius:8px;background:white;color:#43536a;font:inherit}.floor-table>.text-action{margin-top:12px}.order-tabs{margin-bottom:20px}.count-pill{padding:3px 8px;border-radius:99px;background:#fff3eb;color:#9a3412;font-size:12px}.clickable-row{cursor:pointer}.clickable-row:hover{background:#fff7f2}.order-link{font-weight:700}.report-toolbar{display:flex;align-items:center;justify-content:space-between}.report-toolbar h2{margin:0}.report-toolbar p{margin:5px 0 0;color:#8290a1}.analytics-cards{display:grid;grid-template-columns:1.2fr 1fr;gap:22px}.analytics-cards .workspace-card{min-height:350px}.bar-chart{height:240px;padding:25px 10px 0;display:flex;align-items:flex-end;justify-content:space-around;border-bottom:1px solid #edf0f4}.bar-chart>div{height:100%;width:6%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:9px}.bar-chart span{width:100%;min-height:8px;border-radius:7px 7px 0 0;background:linear-gradient(180deg,#ea580c,#c2410c);box-shadow:0 5px 12px #c2410c33}.bar-chart small{color:#8491a1;font-size:11px}.category-metrics{display:grid;gap:21px;margin-top:35px}.category-metrics>div{display:grid;grid-template-columns:1fr auto;gap:9px}.category-metrics span{color:#57657a}.category-metrics span i{width:9px;height:9px;margin-right:8px;display:inline-block;border-radius:50%}.category-metrics b{color:#231915}.category-metrics>div>div{grid-column:1/-1;height:9px;border-radius:99px;background:#eff2f6;overflow:hidden}.category-metrics>div>div i{height:100%;display:block;border-radius:inherit}.export-options>.card-heading{margin-bottom:23px}.export-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}.export-choice{min-height:135px;padding:18px;display:grid;grid-template-columns:42px 1fr auto;align-items:center;gap:5px 13px;border:1px solid #e0e7f0;border-radius:14px;background:#fff;box-shadow:0 1px 4px rgba(35,25,21,0.04);text-align:left;cursor:pointer}.export-choice.chosen{border-color:#c2410c;box-shadow:0 4px 14px rgba(194,65,12,0.18)}.export-choice>span{grid-row:span 3;width:42px;height:42px;display:grid;place-items:center;border-radius:12px;background:#fff3eb;color:#c2410c;font-size:23px}.export-choice b{font-size:15px}.export-choice small{color:#8793a3}.export-choice>i{grid-column:2/-1;color:#c2410c;font-size:12px;font-style:normal}.export-settings{margin-top:24px;padding-top:20px;display:flex;align-items:flex-end;gap:15px;border-top:1px solid #edf0f4}.export-settings label,.settings-grid label,.workspace-modal>label{display:grid;flex:1;gap:7px;color:#516075;font-size:13px;font-weight:600}.export-settings select{display:block;width:100%;margin-top:4px}.settings-stack{display:grid;gap:3px}.settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.settings-grid input,.settings-grid select,.workspace-modal input,.workspace-modal select{height:45px;padding:0 12px;border:1px solid #d9e2ec;border-radius:10px;background:#fff;color:#344155;font:inherit;font-size:14px}.wide-field{grid-column:span 2}.switch-field{display:flex;align-items:center;justify-content:space-between;gap:20px;color:#516075;font-size:13px}.switch-field input{width:19px;height:19px;accent-color:#c2410c}.settings-save{display:flex;justify-content:flex-end;margin:0 0 25px}.backup-hero{display:flex;align-items:center;justify-content:space-between;gap:25px;padding:30px}.backup-hero>div{max-width:620px}.backup-icon{width:50px;height:50px;display:grid;place-items:center;border-radius:14px;background:#fff3eb;color:#c2410c;font-size:26px}.backup-hero h2{margin:15px 0 6px;font-size:22px}.backup-hero p{color:#7e8b9b}.backup-settings{display:flex;justify-content:space-between;align-items:center}.backup-settings h2{margin:0;font-size:17px}.backup-settings p{margin:5px 0 0;color:#8793a3}.workspace-overlay{position:fixed;z-index:40;inset:0;padding:20px;display:grid;place-items:center;background:#13243c75;backdrop-filter:blur(3px)}.workspace-modal,.confirm-modal{width:min(530px,100%);max-height:90vh;overflow-y:auto;padding:25px;border:1px solid #e5eaf1;border-radius:18px;background:#fff;box-shadow:0 20px 50px rgba(35,25,21,0.2)}.workspace-modal header,.order-details-drawer header{margin-bottom:22px;display:flex;justify-content:space-between;align-items:flex-start}.workspace-modal header small,.order-details-drawer header small{color:#71839a;font-size:11px;font-weight:700;letter-spacing:.1em}.workspace-modal h2,.order-details-drawer h2,.confirm-modal h2{margin:5px 0 0;color:#231915}.workspace-modal header button,.order-details-drawer header button{width:37px;height:37px;border:1px solid #e0e6ee;border-radius:10px;background:white;color:#66758a;font-size:24px;cursor:pointer}.workspace-modal>label{margin-bottom:15px}.workspace-modal footer,.confirm-modal footer{margin-top:23px;display:flex;justify-content:flex-end;gap:10px}.order-details-drawer{justify-self:end;width:min(520px,100%);height:calc(100vh + 40px);margin:-20px -20px -20px 0;padding:30px;overflow:auto;background:#fff;box-shadow:-12px 0 36px rgba(35,25,21,0.14)}.drawer-overlay{display:flex;justify-content:flex-end}.order-details-drawer section{padding:21px 0;border-bottom:1px solid #edf0f4}.order-details-drawer h3{margin:0 0 12px}.order-details-drawer p{color:#647287}.order-details-drawer section p b{float:right}.drawer-total{padding:22px 0;display:flex;justify-content:space-between;font-size:17px}.order-details-drawer>label{display:grid;gap:8px;font-weight:700}.order-details-drawer select{height:44px;padding:0 10px;border:1px solid #d9e1eb;border-radius:9px}.drawer-actions{margin-top:18px;display:grid;grid-template-columns:1fr 1fr;gap:10px}.confirm-modal p{color:#738197}.workspace-toast{position:fixed;z-index:60;right:28px;bottom:28px;padding:14px 20px;border:1px solid #bfe8d0;border-radius:12px;background:#f0fff6;box-shadow:0 8px 24px rgba(35,25,21,0.12);color:#167549;font-weight:700}
 @media(max-width:1100px){.workspace-sidebar{width:220px;flex-basis:220px}.workspace-sidebar nav{padding-inline:12px}.workspace-content{padding:25px 22px}.table-card-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.menu-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.workspace-kpis{gap:12px}.workspace-kpis article{padding:17px}.workspace-header{padding-inline:22px}}
-@media(max-width:760px){.workspace-shell{height:100dvh;flex-direction:column}.workspace-sidebar{width:100%;height:auto;flex:0 0 auto}.workspace-brand{height:58px}.workspace-sidebar nav{padding:0 12px 10px;display:flex;overflow-x:auto}.workspace-sidebar nav a{min-width:max-content;min-height:42px;padding:0 12px;font-size:13px}.workspace-sidebar nav i{font-size:16px}.workspace-logout{display:none}.workspace-main{height:calc(100dvh - 120px)}.workspace-header{height:auto;min-height:64px;flex-basis:auto;padding:10px 14px;gap:10px;flex-wrap:wrap}.workspace-search{width:100%;height:43px;order:3}.workspace-role{display:none}.workspace-user{margin-left:auto}.workspace-content{padding:20px 14px 35px}.workspace-title{align-items:flex-start;flex-direction:column}.workspace-title h1{font-size:29px}.workspace-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.workspace-kpis article{min-height:120px}.table-card-grid,.analytics-cards,.menu-grid{grid-template-columns:1fr}.filter-card,.backup-hero{align-items:stretch;flex-direction:column}.export-grid{grid-template-columns:1fr}.export-settings{align-items:stretch;flex-direction:column}.export-settings label{width:100%}.card-tools{flex-wrap:wrap}.settings-grid{grid-template-columns:1fr}.wide-field{grid-column:auto}.workspace-card{padding:17px}.workspace-modal{padding:19px}.order-details-drawer{padding:23px}.date-label{display:none}}
+.category-card-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.category-admin-card { padding: 18px; display: flex; flex-direction: column; gap: 14px; transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease; }
+.category-admin-card:hover { border-color: #fdba74; transform: translateY(-2px); box-shadow: 0 8px 20px rgba(35, 25, 21, 0.06); }
+.category-card-head { display: flex; align-items: center; gap: 12px; }
+.category-icon-box { width: 48px; height: 48px; flex: 0 0 48px; display: grid; place-items: center; overflow: hidden; border-radius: 12px; border: 1px solid #fed7aa; background: #fff3eb; color: #c2410c; }
+.category-icon-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.category-card-meta { min-width: 0; flex: 1; display: grid; gap: 2px; }
+.category-card-meta b { font-size: 15.5px; color: #1f1612; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.category-dish-count { font-size: 12px; color: #7c695d; }
+.table-status.available { background: #e6f7ed; color: #16794c; border: 1px solid #bfe8cf; }
+.table-status.muted { background: #f3ede7; color: #6e5d52; border: 1px solid #e2d7cc; }
+.category-status-btn { padding: 5px 10px; border-radius: 99px; font-size: 11px; font-weight: 700; cursor: pointer; transition: filter .15s; flex: 0 0 auto; }
+.category-status-btn:hover { filter: brightness(0.95); }
+.category-card-actions { display: flex; align-items: center; gap: 8px; padding-top: 12px; border-top: 1px solid #efe7de; }
+.cat-action-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border: 1px solid #e6ddd4; border-radius: 8px; background: #fffcfa; color: #4a372c; font-size: 12px; font-weight: 600; cursor: pointer; transition: background .15s, border-color .15s, color .15s; }
+.cat-action-btn:hover { background: #fff3eb; border-color: #fdba74; color: #9a3412; }
+.cat-action-btn.danger { color: #b91c1c; }
+.cat-action-btn.danger:hover { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+@media (max-width: 1100px) { .category-card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .category-card-grid { grid-template-columns: 1fr; } }
+@media(max-width:760px){.workspace-shell{height:100dvh;flex-direction:column}.workspace-sidebar{width:100%;height:auto;flex:0 0 auto;border-right:0;border-bottom:1px solid #e8dfd6}.workspace-brand{height:52px;padding:0 14px}.workspace-sidebar nav{padding:0 10px 10px;display:flex;overflow-x:auto;gap:6px;scrollbar-width:none}.workspace-sidebar nav::-webkit-scrollbar{display:none}.workspace-sidebar nav a{min-width:max-content;min-height:34px;height:34px;padding:0 11px;font-size:12px}.workspace-logout{display:none}.workspace-main{height:auto;flex:1 1 auto}.workspace-header{height:auto;min-height:54px;flex-basis:auto;padding:8px 14px;gap:8px;flex-wrap:wrap}.workspace-search{width:100%;height:38px;order:3}.workspace-role{display:none}.workspace-header-right{margin-left:auto;gap:8px}.workspace-user>span:nth-child(2){display:none}.workspace-content{padding:16px 14px 32px}.workspace-title{align-items:flex-start;flex-direction:column}.workspace-title h1{font-size:24px}.workspace-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.workspace-kpis article{min-height:110px;padding:14px}.workspace-kpis strong{font-size:22px}.table-card-grid,.analytics-cards,.menu-grid{grid-template-columns:1fr}.filter-card,.backup-hero{align-items:stretch;flex-direction:column}.export-grid{grid-template-columns:1fr}.export-settings{align-items:stretch;flex-direction:column}.export-settings label{width:100%}.card-tools{flex-wrap:wrap}.settings-grid{grid-template-columns:1fr}.wide-field{grid-column:auto}.workspace-card{padding:15px}.workspace-modal{padding:18px}.order-details-drawer{padding:20px}.date-label{display:none}}
 </style>
 
 <style>
@@ -474,17 +829,17 @@ function saveSettings() { localStorage.setItem('restoadmin-settings', JSON.strin
 .menu-kpis article strong { font-size: 27px; }
 .menu-toolbar { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 22px; }
 .menu-toolbar-copy { display: flex; align-items: center; gap: 14px; }
-.menu-toolbar-copy h2 { margin: 0; color: #253348; font-size: 19px; }
+.menu-toolbar-copy h2 { margin: 0; color: #231915; font-size: 19px; }
 .menu-toolbar-copy p { margin: 4px 0 0; color: #8792a1; }
-.menu-toolbar-icon { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 13px; background: #edf5ff; color: #0d8aff; font-size: 24px; }
+.menu-toolbar-icon { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 13px; background: #fff3eb; color: #c2410c; font-size: 24px; }
 .menu-toolbar-bottom { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 18px; padding-top: 18px; border-top: 1px solid #edf0f4; }
 .menu-search { width: min(290px, 100%); height: 42px; padding: 0 12px; display: flex; align-items: center; gap: 8px; border: 1px solid #dfe6ee; border-radius: 10px; color: #8491a1; font-size: 20px; }
-.menu-search input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: #263448; font: inherit; font-size: 13px; }
+.menu-search input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: #231915; font: inherit; font-size: 13px; }
 .menu-toolbar .tabs button { display: flex; align-items: center; gap: 8px; }
 .menu-toolbar .tabs button span { min-width: 20px; padding: 1px 6px; border-radius: 99px; background: #fff; color: #65758a; font-size: 11px; }
-.menu-toolbar .tabs button.selected span { color: #0d8aff; }
+.menu-toolbar .tabs button.selected span { color: #c2410c; }
 .menu-results-heading { margin: 5px 0 16px; display: flex; align-items: center; justify-content: space-between; }
-.menu-results-heading h2 { margin: 0; color: #263448; font-size: 19px; }
+.menu-results-heading h2 { margin: 0; color: #231915; font-size: 19px; }
 .menu-results-heading p { margin: 3px 0 0; color: #8792a1; font-size: 13px; }
 .menu-live-label { display: flex; align-items: center; gap: 8px; color: #68778c; font-size: 12px; }
 .menu-live-label i { width: 8px; height: 8px; border-radius: 50%; background: #20b879; box-shadow: 0 0 0 4px #20b87920; }
@@ -501,7 +856,7 @@ function saveSettings() { localStorage.setItem('restoadmin-settings', JSON.strin
 .menu-edit-icon { position: absolute; top: 11px; right: 11px; width: 34px; height: 34px; border: 1px solid #ffffffc7; border-radius: 10px; background: #ffffffdf; color: #47576c; font-size: 16px; cursor: pointer; }
 .menu-item-body { padding: 17px 18px 14px; }
 .menu-category-label { color: #567398; font-weight: 700; }
-.menu-item-body h3 { min-height: 0; margin: 11px 0 6px; color: #263448; font-size: 17px; letter-spacing: -.02em; }
+.menu-item-body h3 { min-height: 0; margin: 11px 0 6px; color: #231915; font-size: 17px; letter-spacing: -.02em; }
 .menu-description { min-height: 40px; margin: 0; color: #8290a1; font-size: 12px; line-height: 1.6; }
 .menu-tags { min-height: 29px; margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
 .menu-tags span { padding: 4px 8px; border-radius: 99px; background: #f1f5f9; color: #64758a; font-size: 10px; font-weight: 700; }
@@ -514,11 +869,11 @@ function saveSettings() { localStorage.setItem('restoadmin-settings', JSON.strin
 .menu-actions { margin-top: 8px; padding-top: 9px; }
 .menu-actions .text-action { margin-right: 0; }
 .menu-empty { min-height: 260px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
-.menu-empty > span { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 14px; background: #edf5ff; color: #0d8aff; font-size: 28px; }
+.menu-empty > span { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 14px; background: #fff3eb; color: #c2410c; font-size: 28px; }
 .menu-empty h2 { margin: 14px 0 4px; }
 .menu-empty p { margin: 0 0 17px; color: #8792a1; }
 .menu-item-modal textarea { width: 100%; min-height: 88px; padding: 11px 12px; resize: vertical; border: 1px solid #d9e2ec; border-radius: 10px; color: #344155; font: inherit; }
-.menu-item-modal textarea:focus, .menu-item-modal input:focus, .menu-item-modal select:focus { outline: 3px solid #0d8aff20; border-color: #0d8aff; }
+.menu-item-modal textarea:focus, .menu-item-modal input:focus, .menu-item-modal select:focus { outline: 3px solid #c2410c20; border-color: #c2410c; }
 .menu-image-field { margin: 0 0 17px; display: grid; grid-template-columns: 76px 1fr; align-items: center; gap: 4px 13px; }
 .menu-image-preview { width: 76px; height: 68px; grid-row: span 2; display: grid; place-items: center; overflow: hidden; border: 1px dashed #ccd7e3; border-radius: 10px; background: #f5f8fb; color: #8ca0b4; font-size: 25px; }
 .menu-image-preview img { width: 100%; height: 100%; object-fit: contain; }
@@ -530,16 +885,16 @@ function saveSettings() { localStorage.setItem('restoadmin-settings', JSON.strin
 .orders-panel { padding: 0; overflow: hidden; }
 .orders-panel-heading { padding: 22px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .orders-panel-heading > div { display: flex; align-items: center; gap: 13px; }
-.orders-panel-heading h2 { margin: 0; color: #253348; font-size: 19px; }
+.orders-panel-heading h2 { margin: 0; color: #231915; font-size: 19px; }
 .orders-panel-heading p { margin: 4px 0 0; color: #8792a1; }
-.orders-heading-icon { width: 43px; height: 43px; display: grid; place-items: center; border-radius: 13px; background: #edf5ff; color: #0d8aff; font-size: 23px; }
+.orders-heading-icon { width: 43px; height: 43px; display: grid; place-items: center; border-radius: 13px; background: #fff3eb; color: #c2410c; font-size: 23px; }
 .export-orders-button { white-space: nowrap; }
 .order-tabs-wrap { padding: 0 24px; overflow-x: auto; border-bottom: 1px solid #edf0f4; }
 .order-tabs { min-width: max-content; gap: 5px; }
 .order-tabs button { padding: 0 13px; display: inline-flex; align-items: center; gap: 8px; border-radius: 9px 9px 0 0; background: transparent; }
-.order-tabs button.selected { border-color: transparent; border-bottom: 2px solid #0d8aff; background: #f4f9ff; box-shadow: none; color: #087ce8; }
+.order-tabs button.selected { border-color: transparent; border-bottom: 2px solid #c2410c; background: #fff7f2; box-shadow: none; color: #9a3412; }
 .order-tabs button span { min-width: 20px; padding: 1px 6px; border-radius: 99px; background: #eef2f6; color: #6e7c8f; font-size: 11px; }
-.order-tabs button.selected span { background: #dceeff; color: #087ce8; }
+.order-tabs button.selected span { background: #fed7aa; color: #9a3412; }
 .orders-table-heading { padding: 20px 24px 14px; display: flex; align-items: center; justify-content: space-between; gap: 15px; }
 .orders-table-heading h3 { margin: 0; color: #29384d; font-size: 16px; }
 .orders-table-heading p { margin: 4px 0 0; color: #8792a1; font-size: 12px; }
@@ -556,23 +911,23 @@ function saveSettings() { localStorage.setItem('restoadmin-settings', JSON.strin
 .order-item-count { color: #64758a; font-size: 12px; }
 .order-status { min-width: 122px; font-weight: 700; }
 .order-status.status-pending { background: #fff5df; color: #a86b08; }
-.order-status.status-in-kitchen, .order-status.status-preparing { background: #e8f2ff; color: #1877d2; }
+.order-status.status-in-kitchen, .order-status.status-preparing { background: #fff3eb; color: #9a3412; }
 .order-status.status-completed { background: #e4f7ec; color: #168350; }
 .order-status.status-cancelled { background: #fff0f0; color: #bf4545; }
 .order-open-button { width: 30px; height: 30px; border: 1px solid #e4eaf1; border-radius: 9px; background: #fff; color: #718197; font-size: 20px; cursor: pointer; }
 .orders-empty { min-height: 250px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
-.orders-empty > span { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 13px; background: #edf5ff; color: #0d8aff; font-size: 26px; }
+.orders-empty > span { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 13px; background: #fff3eb; color: #c2410c; font-size: 26px; }
 .orders-empty h3 { margin: 13px 0 3px; }
 .orders-empty p { margin: 0 0 15px; color: #8792a1; }
 .drawer-order-time { display: block; margin-top: 5px; color: #8792a1; font-size: 12px; }
 .drawer-order-state { margin: 8px 0; padding: 14px; display: flex; align-items: center; justify-content: space-between; border: 1px solid #e9edf2; border-radius: 12px; color: #758398; font-size: 12px; }
 .drawer-order-state b { padding: 6px 10px; border-radius: 99px; background: #eef3f8; color: #5f7188; }
 .drawer-order-state b.status-pending { background: #fff5df; color: #a86b08; }
-.drawer-order-state b.status-in-kitchen, .drawer-order-state b.status-preparing { background: #e8f2ff; color: #1877d2; }
+.drawer-order-state b.status-in-kitchen, .drawer-order-state b.status-preparing { background: #fff3eb; color: #9a3412; }
 .drawer-order-state b.status-completed { background: #e4f7ec; color: #168350; }
 .drawer-order-state b.status-cancelled { background: #fff0f0; color: #bf4545; }
 .drawer-guest { display: flex; align-items: center; gap: 11px; }
-.drawer-guest-avatar { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; background: #e9efff; color: #3457a6; font-size: 12px; font-weight: 700; }
+.drawer-guest-avatar { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; background: #ffedd5; color: #9a3412; font-size: 12px; font-weight: 700; }
 .drawer-guest div { display: grid; gap: 3px; }
 .drawer-guest small { color: #8792a1; }
 .drawer-table-info { display: flex; justify-content: space-between; }
@@ -590,28 +945,28 @@ function saveSettings() { localStorage.setItem('restoadmin-settings', JSON.strin
 .users-panel { padding: 0; overflow: hidden; }
 .users-panel-heading { padding: 22px 24px; display: flex; align-items: center; justify-content: space-between; gap: 18px; }
 .users-title-group, .users-actions { display: flex; align-items: center; gap: 13px; }
-.users-title-group h2 { margin: 0; color: #253348; font-size: 19px; }
+.users-title-group h2 { margin: 0; color: #231915; font-size: 19px; }
 .users-title-group p { margin: 4px 0 0; color: #8792a1; }
-.users-heading-icon { width: 43px; height: 43px; display: grid; place-items: center; border-radius: 13px; background: #edf5ff; color: #0d8aff; font-size: 23px; }
+.users-heading-icon { width: 43px; height: 43px; display: grid; place-items: center; border-radius: 13px; background: #fff3eb; color: #c2410c; font-size: 23px; }
 .users-actions .secondary-button { min-height: 43px; }
 .user-filter-row { min-height: 55px; padding: 0 24px; display: flex; align-items: center; justify-content: space-between; gap: 15px; border-top: 1px solid #edf0f4; border-bottom: 1px solid #edf0f4; }
 .user-role-tabs { height: 55px; flex-wrap: nowrap; gap: 4px; overflow-x: auto; }
 .user-role-tabs button { min-height: 55px; padding: 0 12px; display: inline-flex; flex: 0 0 auto; align-items: center; gap: 7px; border: 0; border-radius: 0; background: transparent; }
-.user-role-tabs button.selected { border-bottom: 2px solid #0d8aff; background: #f4f9ff; box-shadow: none; color: #087ce8; }
+.user-role-tabs button.selected { border-bottom: 2px solid #c2410c; background: #fff7f2; box-shadow: none; color: #9a3412; }
 .user-role-tabs button span { min-width: 19px; padding: 1px 5px; border-radius: 99px; background: #eef2f6; color: #6e7c8f; font-size: 10px; }
-.user-role-tabs button.selected span { background: #dceeff; color: #087ce8; }
+.user-role-tabs button.selected span { background: #fed7aa; color: #9a3412; }
 .staff-count { color: #8090a2; font-size: 12px; white-space: nowrap; }
 .users-table th { background: #f8fafc; }
 .users-table td { height: 76px; }
 .team-member-cell { display: flex; align-items: center; gap: 11px; }
 .team-member-cell > span:last-child { display: grid; gap: 3px; }
 .team-member-cell small { font-size: 12px; }
-.team-avatar { width: 39px; height: 39px; display: grid; flex: 0 0 39px; place-items: center; border-radius: 12px; background: #e9efff; color: #3457a6; font-size: 11px; font-weight: 800; }
+.team-avatar { width: 39px; height: 39px; display: grid; flex: 0 0 39px; place-items: center; border-radius: 12px; background: #ffedd5; color: #9a3412; font-size: 11px; font-weight: 800; }
 .team-avatar.avatar-manager { background: #f1eaff; color: #7852b5; }
 .team-avatar.avatar-cashier { background: #fff2dc; color: #a56a08; }
 .team-avatar.avatar-waiter { background: #e6f5ef; color: #258362; }
 .team-avatar.avatar-chef { background: #ffede8; color: #bd634d; }
-.user-role-badge { padding: 6px 10px; border-radius: 99px; background: #edf3ff; color: #3457a6; font-size: 11px; font-weight: 700; }
+.user-role-badge { padding: 6px 10px; border-radius: 99px; background: #fff3eb; color: #9a3412; font-size: 11px; font-weight: 700; }
 .user-role-badge.role-manager { background: #f2ebff; color: #7852b5; }
 .user-role-badge.role-cashier { background: #fff4df; color: #a56a08; }
 .user-role-badge.role-waiter { background: #e7f6ef; color: #258362; }
@@ -624,12 +979,12 @@ function saveSettings() { localStorage.setItem('restoadmin-settings', JSON.strin
 .account-inactive { background: #edf0f4; color: #6f7b8b; }
 .user-row-actions { display: flex; align-items: center; gap: 8px; }
 .user-edit-button { padding: 7px 10px; border: 1px solid #e0e7ef; border-radius: 8px; background: #fff; color: #43607d; font: inherit;font-size:11px;font-weight:600; cursor: pointer; }
-.user-edit-button:hover { border-color: #9dcfff; color: #087ce8; }
+.user-edit-button:hover { border-color: #9dcfff; color: #9a3412; }
 .user-delete-button { width: 31px; height: 31px; border: 1px solid #e0e7ef; border-radius: 8px; background: #fff; color: #7c8998; font-size: 18px; cursor: pointer; }
 .users-panel-footer { padding: 13px 24px; display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid #edf0f4; color: #8792a1; font-size: 11px; }
 .users-panel-footer b { color: #4b5c72; }
 .users-empty { min-height: 240px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
-.users-empty > span { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 13px; background: #edf5ff; color: #0d8aff; font-size: 24px; }
+.users-empty > span { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 13px; background: #fff3eb; color: #c2410c; font-size: 24px; }
 .users-empty h3 { margin: 12px 0 3px; }
 .users-empty p { margin: 0 0 15px; color: #8792a1; }
 .contacts-kpis article { min-height: 128px; }
@@ -637,22 +992,22 @@ function saveSettings() { localStorage.setItem('restoadmin-settings', JSON.strin
 .contact-inbox { padding: 0; overflow: hidden; }
 .contact-inbox-header { min-height: 77px; padding: 17px 22px; display: flex; align-items: center; justify-content: space-between; gap: 15px; }
 .contact-inbox-header > div { display: flex; align-items: center; gap: 12px; }
-.contact-inbox-icon { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 13px; background: #edf5ff; color: #0d8aff; font-size: 20px; }
-.contact-inbox-header h2 { margin: 0; color: #253348; font-size: 18px; }
+.contact-inbox-icon { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 13px; background: #fff3eb; color: #c2410c; font-size: 20px; }
+.contact-inbox-header h2 { margin: 0; color: #231915; font-size: 18px; }
 .contact-inbox-header small { display: block; margin-top: 4px; color: #8792a1; }
 .inbox-live { display: flex; align-items: center; gap: 8px; color: #718096; font-size: 11px; white-space: nowrap; }
 .inbox-live i { width: 7px; height: 7px; border-radius: 50%; background: #20b879; }
 .contact-filter-bar { padding: 0 20px; border-top: 1px solid #edf0f4; border-bottom: 1px solid #edf0f4; }
 .contact-filter-bar .tabs button { display: inline-flex; align-items: center; gap: 7px; }
 .contact-filter-bar .tabs button span { padding: 1px 6px; border-radius: 99px; background: #eef2f6; color: #6e7c8f; font-size: 10px; }
-.contact-filter-bar .tabs button.selected span { background: #fff; color: #087ce8; }
+.contact-filter-bar .tabs button.selected span { background: #fff; color: #9a3412; }
 .contact-inbox-body { min-height: 490px; display: grid; grid-template-columns: minmax(280px, .9fr) 1.1fr; }
 .contact-list { max-height: 590px; overflow: auto; border-right: 1px solid #edf0f4; }
 .contact-list-item { width: 100%; padding: 16px; display: flex; align-items: flex-start; gap: 11px; border: 0; border-bottom: 1px solid #edf0f4; background: #fff; color: inherit; text-align: left; cursor: pointer; }
 .contact-list-item:hover { background: #f8fbff; }
-.contact-list-item.selected { background: #f1f7ff; box-shadow: inset 3px 0 #0d8aff; }
+.contact-list-item.selected { background: #f1f7ff; box-shadow: inset 3px 0 #c2410c; }
 .contact-list-item.unread .contact-preview-top b,.contact-list-item.unread .contact-preview > strong { color: #24364c; font-weight: 800; }
-.contact-avatar { width: 39px; height: 39px; display: grid; flex: 0 0 39px; place-items: center; border-radius: 50%; background: #e9efff; color: #3457a6; font-size: 11px; font-weight: 800; }
+.contact-avatar { width: 39px; height: 39px; display: grid; flex: 0 0 39px; place-items: center; border-radius: 50%; background: #ffedd5; color: #9a3412; font-size: 11px; font-weight: 800; }
 .contact-preview { min-width: 0; flex: 1; display: grid; gap: 5px; }
 .contact-preview-top { display: flex; justify-content: space-between; gap: 8px; }
 .contact-preview-top b { overflow: hidden; color: #4c5c71; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
@@ -662,32 +1017,34 @@ function saveSettings() { localStorage.setItem('restoadmin-settings', JSON.strin
 .contact-status { width: max-content; padding: 4px 7px; display: inline-flex; align-items: center; gap: 5px; border-radius: 99px; background: #eef2f6; color: #6f7c8e; font-size: 9px; font-weight: 700; }
 .contact-status i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
 .contact-new { background: #fff5df; color: #a86b08; }
-.contact-in-progress { background: #e8f2ff; color: #1877d2; }
+.contact-in-progress { background: #fff3eb; color: #9a3412; }
 .contact-resolved { background: #e4f7ec; color: #168350; }
 .contact-detail { min-width: 0; padding: 25px 28px; }
 .contact-detail > header { display: flex; justify-content: space-between; gap: 15px; }
 .contact-detail > header small { color: #8290a1; font-size: 10px; font-weight: 700; letter-spacing: .1em; }
-.contact-detail > header h2 { margin: 6px 0; color: #263448; font-size: 21px; }
+.contact-detail > header h2 { margin: 6px 0; color: #231915; font-size: 21px; }
 .contact-detail > header span { color: #8995a4; font-size: 11px; }
 .contact-detail > header button { width: 34px; height: 34px; border: 1px solid #e0e6ee; border-radius: 9px; background: #fff; color: #66758a; font-size: 21px; cursor: pointer; }
 .contact-sender { margin-top: 24px; padding: 15px 0; display: flex; align-items: center; gap: 11px; border-top: 1px solid #edf0f4; border-bottom: 1px solid #edf0f4; }
 .contact-sender > span:last-child { display: grid; gap: 3px; }
 .contact-sender b { color: #34445a; font-size: 12px; }
-.contact-sender a { color: #0d80eb; font-size: 11px; text-decoration: none; }
+.contact-sender a { color: #c2410c; font-size: 11px; text-decoration: none; }
 .contact-message-body { min-height: 145px; margin: 22px 0; color: #526278; font-size: 13px; line-height: 1.8; white-space: pre-wrap; }
 .contact-detail-footer { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding-top: 17px; border-top: 1px solid #edf0f4; }
 .contact-detail-footer label { display: grid; gap: 6px; color: #718096; font-size: 10px; font-weight: 700; }
 .contact-detail-footer select { height: 40px; padding: 0 10px; border: 1px solid #d9e1eb; border-radius: 9px; background: white; color: #344155; font: inherit; }
 .contact-reply-button { display: inline-flex; align-items: center; gap: 9px; text-decoration: none; }
 .contact-detail-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
-.contact-detail-empty > span { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 14px; background: #edf5ff; color: #0d8aff; font-size: 22px; }
+.contact-detail-empty > span { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 14px; background: #fff3eb; color: #c2410c; font-size: 22px; }
 .contact-detail-empty h3 { margin: 13px 0 3px; color: #34445a; }
 .contact-detail-empty p { max-width: 260px; margin: 0; color: #8792a1; font-size: 12px; line-height: 1.6; }
 .contact-list-empty { padding: 25px 15px; color: #8792a1; font-size: 12px; text-align: center; }
-.workspace-kpis.row { display: flex; flex-wrap: wrap; gap: 0; }
+.workspace-kpis.row { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-inline: 0; }
+.workspace-kpis.row > * { width: auto; max-width: none; padding-inline: 0; }
+@media (max-width: 1100px) { .workspace-kpis.row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .menu-grid.row { display: flex; flex-wrap: wrap; gap: 0; }
 .workspace-shell .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
-.workspace-shell .btn-primary { --bs-btn-bg: #0d8aff; --bs-btn-border-color: #0d8aff; --bs-btn-hover-bg: #0879df; --bs-btn-hover-border-color: #0879df; }
+.workspace-shell .btn-primary { --bs-btn-bg: #c2410c; --bs-btn-border-color: #c2410c; --bs-btn-hover-bg: #9a3412; --bs-btn-hover-border-color: #9a3412; }
 .workspace-shell .btn-outline-secondary { --bs-btn-color: #43536a; --bs-btn-border-color: #dbe3ed; --bs-btn-hover-bg: #f1f5f9; --bs-btn-hover-color: #344155; --bs-btn-hover-border-color: #cbd5e1; }
 @media(max-width:760px) {
   .menu-toolbar { grid-template-columns: 1fr; }

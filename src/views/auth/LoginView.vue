@@ -1,10 +1,30 @@
 <script setup>
 import { onMounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
+import {
+  AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUpRight,
+  Check,
+  ChefHat,
+  Eye,
+  EyeOff,
+  Loader2,
+  Lock,
+  Mail,
+  Sparkles,
+  UtensilsCrossed,
+} from 'lucide-vue-next'
+import heroDishImg from '../../assets/hero-dish.jpg'
+import LanguageSwitcher from '../../components/common/LanguageSwitcher.vue'
 import { authApi } from '../../api/authApi'
+import { useI18n } from '../../stores/i18n'
 
 const route = useRoute()
 const router = useRouter()
+const { t, tr } = useI18n()
+
 const email = ref('')
 const password = ref('')
 const showPassword = ref(false)
@@ -16,8 +36,14 @@ const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID
 
 function normalizeRoles(value) {
   const values = Array.isArray(value) ? value : value ? [value] : []
-  return values.map(role => String(typeof role === 'object' ? role.name || role.authority || role.role : role)
-    .toUpperCase().replace(/^ROLE_/, '').trim()).filter(Boolean)
+  return values
+    .map((role) =>
+      String(typeof role === 'object' ? role.name || role.authority || role.role : role)
+        .toUpperCase()
+        .replace(/^ROLE_/, '')
+        .trim()
+    )
+    .filter(Boolean)
 }
 
 function saveLogin(data) {
@@ -30,15 +56,25 @@ function saveLogin(data) {
     try {
       const claims = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))
       roles = normalizeRoles(claims.role || claims.roles || claims.authorities)
-    } catch { /* Login still succeeds; route guard can use profile fallback. */ }
+    } catch {
+      /* Login still succeeds; route guard can use profile fallback. */
+    }
   }
-  if (user?.username || user?.email) localStorage.setItem('user', JSON.stringify({ ...user, username: user.username || user.email, roles }))
+  if (user?.username || user?.email) {
+    localStorage.setItem('user', JSON.stringify({ ...user, username: user.username || user.email, roles }))
+  }
   const roleNames = roles
-  const home = roleNames.includes('ADMIN') ? '/admin/dashboard' : roleNames.includes('KITCHEN_STAFF') ? '/kitchen' : '/'
+  const home = roleNames.includes('ADMIN')
+    ? '/admin/dashboard'
+    : roleNames.includes('KITCHEN_STAFF')
+      ? '/kitchen'
+      : '/'
   const requested = typeof route.query.redirect === 'string' ? route.query.redirect : ''
   const safeRequested = requested.startsWith('/') && !requested.startsWith('//')
-  const allowed = safeRequested && (!requested.startsWith('/admin') || roleNames.includes('ADMIN'))
-    && (!requested.startsWith('/kitchen') || roleNames.includes('KITCHEN_STAFF') || roleNames.includes('ADMIN'))
+  const allowed =
+    safeRequested &&
+    (!requested.startsWith('/admin') || roleNames.includes('ADMIN')) &&
+    (!requested.startsWith('/kitchen') || roleNames.includes('KITCHEN_STAFF') || roleNames.includes('ADMIN'))
   const destination = allowed && requested !== '/' ? requested : home
   router.replace(destination)
 }
@@ -62,8 +98,12 @@ onMounted(() => {
     if (!window.google?.accounts?.id || !googleButton.value) return
     window.google.accounts.id.initialize({ client_id: googleClientId, callback: handleGoogleCredential })
     window.google.accounts.id.renderButton(googleButton.value, {
-      type: 'standard', theme: 'outline', size: 'large', text: 'signin_with',
-      shape: 'rectangular', width: Math.min(360, googleButton.value.clientWidth || 360),
+      type: 'standard',
+      theme: 'outline',
+      size: 'large',
+      text: 'signin_with',
+      shape: 'rectangular',
+      width: Math.min(380, googleButton.value.clientWidth || 380),
     })
   }
   if (window.google?.accounts?.id) {
@@ -75,14 +115,15 @@ onMounted(() => {
   script.async = true
   script.defer = true
   script.onload = renderGoogleButton
-  script.onerror = () => { errorMessage.value = 'Google sign in could not load. Please try again.' }
+  script.onerror = () => {
+    errorMessage.value = 'Google sign in could not load. Please try again.'
+  }
   document.head.appendChild(script)
 })
 
 async function handleSubmit() {
   errorMessage.value = ''
   loading.value = true
-
   try {
     const identifier = email.value.trim()
     const credentials = identifier.includes('@')
@@ -91,7 +132,8 @@ async function handleSubmit() {
     const { data } = await authApi.login(credentials)
     saveLogin(data)
   } catch (error) {
-    errorMessage.value = error.response?.data?.message || 'We couldn’t sign you in. Check your details and try again.'
+    errorMessage.value =
+      error.response?.data?.message || 'We couldn’t sign you in. Check your details and try again.'
   } finally {
     loading.value = false
   }
@@ -99,167 +141,242 @@ async function handleSubmit() {
 </script>
 
 <template>
-  <main class="login-page">
-    <section class="welcome-panel" aria-label="Restaurant Ordering System">
-      <div class="welcome-grain"></div>
-      <a class="brand" href="/" aria-label="Restaurant Ordering System home">
-        <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 40 40" fill="none"><path d="M12 5v12m5-12v12m-2.5-12v30M25 5c-3 5-4 9-4 14h8c0-5-1-9-4-14Zm0 14v16" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <main translate="no" class="notranslate auth-app min-h-screen grid grid-cols-1 lg:grid-cols-12 bg-[#faf8f5] text-[#231915]">
+    <!-- ==================== LEFT DARK ORANGE / ESPRESSO SHOWCASE ==================== -->
+    <section
+      class="hidden lg:flex lg:col-span-6 relative overflow-hidden flex-col justify-between bg-gradient-to-br from-[#23140e] via-[#1b110c] to-[#2e160c] px-12 xl:px-16 py-10 text-[#fffaf5]"
+      aria-label="Restaurant Ordering System"
+    >
+      <!-- Ambient burnt orange glows -->
+      <div
+        class="pointer-events-none absolute -top-24 -right-24 h-96 w-96 rounded-full bg-[#c2410c]/25 blur-3xl"
+        aria-hidden="true"
+      />
+      <div
+        class="pointer-events-none absolute -bottom-28 -left-20 h-96 w-96 rounded-full bg-[#9a3412]/25 blur-3xl"
+        aria-hidden="true"
+      />
+
+      <!-- Brand -->
+      <div class="relative z-10 flex items-center justify-between">
+        <RouterLink to="/" class="group inline-flex items-center gap-3 !text-white">
+          <span class="grid h-10 w-10 place-items-center rounded-xl border border-[#ea580c]/40 bg-[#c2410c] text-white shadow-lg shadow-[#c2410c]/25 transition-transform duration-200 group-hover:-rotate-6">
+            <UtensilsCrossed class="h-5 w-5" />
+          </span>
+          <div class="flex flex-col">
+            <span class="font-display text-lg font-bold leading-none tracking-tight text-white">
+              Bistro<span class="text-[#fb923c]">.</span>Order
+            </span>
+            <span class="mt-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#fdba74]/80">
+              {{ t('brand.tagline') }}
+            </span>
+          </div>
+        </RouterLink>
+      </div>
+
+      <!-- Copy + Visual Showcase -->
+      <div class="relative z-10 my-auto py-8 space-y-7 max-w-lg">
+        <span class="inline-flex items-center gap-2 rounded-full border border-[#fb923c]/25 bg-[#c2410c]/20 px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-[#fdba74]">
+          <Sparkles class="h-3.5 w-3.5 text-[#fb923c]" />
+          Staff access
         </span>
-        <span>Restaurant <i>Ordering</i> System</span>
-      </a>
 
-      <div class="welcome-copy">
-        <span class="eyebrow"><span></span> GUEST ACCESS</span>
-        <h1>Your next meal<br />starts <em>right</em><br />here.</h1>
-        <p>Sign in to browse the menu, check table availability, and continue your visit.</p>
-      </div>
+        <h1 class="font-display text-4xl xl:text-[50px] font-bold leading-[1.12] tracking-[-0.025em] text-white">
+          {{ t('auth.loginHeroTitle1') }}<br />
+          {{ t('auth.loginHeroTitle2') }} <span class="text-[#fb923c]">{{ t('auth.loginHeroHighlight') }}</span>
+        </h1>
 
-      <div class="table-art" aria-hidden="true">
-        <div class="plate plate-outer"></div>
-        <div class="plate plate-inner"></div>
-        <div class="plate plate-center">
-          <span class="art-leaf leaf-one"></span><span class="art-leaf leaf-two"></span>
-          <span class="art-leaf leaf-three"></span><span class="art-leaf leaf-four"></span>
-          <span class="art-tomato tomato-one"></span><span class="art-tomato tomato-two"></span>
-          <span class="art-herb"></span>
+        <p class="text-[15px] leading-relaxed text-[#d6c5ba] max-w-md">
+          {{ t('auth.loginHeroDesc') }}
+        </p>
+
+        <!-- Dish Preview Card -->
+        <div class="flex items-center gap-4 rounded-2xl border border-white/10 bg-white/[0.06] p-3.5 backdrop-blur-md shadow-xl">
+          <img
+            :src="heroDishImg"
+            :alt="t('home.heroDishName')"
+            class="h-20 w-20 shrink-0 rounded-xl object-cover border border-white/15"
+          />
+          <div class="min-w-0 space-y-1.5">
+            <span class="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#fb923c]">
+              <ChefHat class="h-3.5 w-3.5" />
+              {{ t('home.chefsFeature') }}
+            </span>
+            <p class="text-sm font-bold text-white truncate">{{ t('home.heroDishName') }}</p>
+            <div class="flex flex-wrap gap-2 text-[11px] text-[#e7d6cb]">
+              <span class="rounded-md bg-white/10 px-2 py-0.5">{{ t('auth.heroFeature1') }}</span>
+              <span class="rounded-md bg-white/10 px-2 py-0.5">{{ t('auth.heroFeature2') }}</span>
+            </div>
+          </div>
         </div>
-        <span class="sparkle sparkle-one">✳</span><span class="sparkle sparkle-two">✳</span>
-        <span class="art-caption">MADE WITH CARE · SERVED WITH JOY</span>
       </div>
 
-      <div class="welcome-footer"><span>MENU</span><b>·</b><span>TABLES</span><b>·</b><span>YOUR RESTAURANT</span></div>
+      <!-- Footer Tag -->
+      <div class="relative z-10 flex items-center justify-between text-xs font-medium text-[#b5a093]">
+        <span>{{ t('auth.footerTag') }}</span>
+        <span class="h-1.5 w-1.5 rounded-full bg-[#ea580c]" />
+      </div>
     </section>
 
-    <section class="form-panel">
-      <a class="mobile-brand brand" href="/" aria-label="Restaurant Ordering System home">
-        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 40 40" fill="none"><path d="M12 5v12m5-12v12m-2.5-12v30M25 5c-3 5-4 9-4 14h8c0-5-1-9-4-14Zm0 14v16" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-        <span>Restaurant <i>Ordering</i> System</span>
-      </a>
-      <div class="form-content">
-        <div class="form-heading">
-          <span class="form-kicker">GUEST ACCOUNT</span>
-          <h2>Welcome back<span>.</span></h2>
-          <p>Sign in to continue to the restaurant.</p>
+    <!-- ==================== RIGHT FORM PANEL ==================== -->
+    <section class="lg:col-span-6 flex flex-col justify-between px-5 sm:px-10 lg:px-14 xl:px-20 py-7 sm:py-9">
+      <!-- Top Bar: Back Home + Language Switcher -->
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <RouterLink
+            to="/"
+            class="inline-flex items-center gap-2 rounded-xl border border-[#e5ddd4] bg-white px-3.5 py-2 text-xs font-semibold !text-[#4a372c] shadow-xs transition-all hover:border-[#c2410c]/40 hover:bg-[#fff7f2] hover:!text-[#9a3412]"
+          >
+            <ArrowLeft class="h-3.5 w-3.5" />
+            <span>{{ t('auth.backHome') }}</span>
+          </RouterLink>
         </div>
 
-        <form @submit.prevent="handleSubmit">
-          <label class="field-label" for="email">Username or email</label>
-          <div class="input-wrap">
-            <svg class="field-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="3" stroke="currentColor" stroke-width="1.6"/><path d="m5 7 7 5.5L19 7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <input class="form-control" id="email" v-model.trim="email" type="text" autocomplete="username" placeholder="your username or email" required />
+        <LanguageSwitcher />
+      </div>
+
+      <!-- Main Form Content -->
+      <div class="mx-auto w-full max-w-[410px] py-8">
+        <div class="mb-7 space-y-2">
+          <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-[#c2410c]">
+            <Sparkles class="h-3.5 w-3.5" />
+            Restaurant staff
+          </span>
+          <h2 class="font-display text-3xl sm:text-4xl font-bold text-[#1f1612]">
+            {{ t('auth.welcomeBack') }}<span class="text-[#c2410c]">.</span>
+          </h2>
+          <p class="text-sm text-[#786a61]">
+            {{ t('auth.signInSubtitle') }}
+          </p>
+        </div>
+
+        <form class="space-y-4" @submit.prevent="handleSubmit">
+          <!-- Username / Email -->
+          <div class="space-y-1.5">
+            <label for="email" class="block text-xs font-bold uppercase tracking-wider text-[#4a372c]">
+              {{ t('auth.usernameOrEmail') }}
+            </label>
+            <div class="relative flex items-center">
+              <Mail class="pointer-events-none absolute left-3.5 h-4 w-4 text-[#9a8679]" />
+              <input
+                id="email"
+                v-model.trim="email"
+                type="text"
+                autocomplete="username"
+                :placeholder="t('auth.usernamePlaceholder')"
+                required
+                class="w-full rounded-xl border border-[#e3dad0] bg-white py-3 pl-10 pr-4 text-sm text-[#231915] placeholder:text-[#b2a297] transition-all focus:border-[#c2410c] focus:outline-none focus:ring-4 focus:ring-[#c2410c]/15"
+              />
+            </div>
           </div>
 
-          <div class="password-label-row">
-            <label class="field-label" for="password">Password</label>
-            <RouterLink class="forgot-link" to="/forgot-password">Forgot password?</RouterLink>
-          </div>
-          <div class="input-wrap">
-            <svg class="field-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4.5" y="10" width="15" height="10" rx="2.5" stroke="currentColor" stroke-width="1.6"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 4v2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-            <input class="form-control" id="password" v-model="password" :type="showPassword ? 'text' : 'password'" autocomplete="current-password" placeholder="Enter your password" required />
-            <button class="visibility-button" type="button" :aria-label="showPassword ? 'Hide password' : 'Show password'" @click="showPassword = !showPassword">
-              <svg v-if="!showPassword" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2.8 12s3.2-6 9.2-6 9.2 6 9.2 6-3.2 6-9.2 6-9.2-6-9.2-6Z" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="2.5" stroke="currentColor" stroke-width="1.6"/></svg>
-              <svg v-else viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m3 3 18 18M10.6 6.2A9.5 9.5 0 0 1 12 6c6 0 9.2 6 9.2 6a15 15 0 0 1-2.8 3.4M6.2 6.3C3.9 8 2.8 12 2.8 12s3.2 6 9.2 6c1.1 0 2.1-.2 3-.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-            </button>
+          <!-- Password -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <label for="password" class="block text-xs font-bold uppercase tracking-wider text-[#4a372c]">
+                {{ t('auth.password') }}
+              </label>
+              <RouterLink
+                to="/forgot-password"
+                class="text-xs font-semibold !text-[#c2410c] hover:!text-[#9a3412] hover:underline"
+              >
+                {{ t('auth.forgotPassword') }}
+              </RouterLink>
+            </div>
+            <div class="relative flex items-center">
+              <Lock class="pointer-events-none absolute left-3.5 h-4 w-4 text-[#9a8679]" />
+              <input
+                id="password"
+                v-model="password"
+                :type="showPassword ? 'text' : 'password'"
+                autocomplete="current-password"
+                :placeholder="t('auth.passwordPlaceholder')"
+                required
+                class="w-full rounded-xl border border-[#e3dad0] bg-white py-3 pl-10 pr-11 text-sm text-[#231915] placeholder:text-[#b2a297] transition-all focus:border-[#c2410c] focus:outline-none focus:ring-4 focus:ring-[#c2410c]/15"
+              />
+              <button
+                type="button"
+                class="absolute right-2.5 grid h-8 w-8 place-items-center rounded-lg text-[#8c796d] transition-colors hover:bg-[#fff3eb] hover:text-[#c2410c] cursor-pointer"
+                :aria-label="showPassword ? 'Hide password' : 'Show password'"
+                @click="showPassword = !showPassword"
+              >
+                <EyeOff v-if="showPassword" class="h-4 w-4" />
+                <Eye v-else class="h-4 w-4" />
+              </button>
+            </div>
           </div>
 
-          <label class="remember-row"><input v-model="rememberMe" type="checkbox" /><span class="custom-check"><svg viewBox="0 0 12 10" fill="none"><path d="m1.5 5 3 3 6-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Keep me signed in</span></label>
-          <p v-if="errorMessage" class="error-message" role="alert">{{ errorMessage }}</p>
-          <button class="submit-button btn btn-primary" type="submit" :disabled="loading">
-            <span>{{ loading ? 'Signing you in…' : 'Sign in' }}</span>
-            <svg v-if="!loading" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3.5 10h12m-5-5 5 5-5 5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <span v-else class="spinner" aria-hidden="true"></span>
+          <!-- Keep me signed in -->
+          <label class="inline-flex items-center gap-2.5 text-xs font-medium text-[#6e5d52] cursor-pointer select-none pt-0.5">
+            <span class="relative grid h-4.5 w-4.5 place-items-center">
+              <input v-model="rememberMe" type="checkbox" class="peer sr-only" />
+              <span class="h-4.5 w-4.5 rounded-md border border-[#d6c9bc] bg-white transition-all peer-checked:border-[#c2410c] peer-checked:bg-[#c2410c]" />
+              <Check class="pointer-events-none absolute h-3 w-3 text-white opacity-0 transition-opacity peer-checked:opacity-100" />
+            </span>
+            <span>{{ t('auth.keepSignedIn') }}</span>
+          </label>
+
+          <!-- Error -->
+          <div
+            v-if="errorMessage"
+            class="flex items-start gap-2.5 rounded-xl border border-[#f2c4b3] bg-[#fff3ee] px-3.5 py-3 text-xs font-medium text-[#9a3412]"
+            role="alert"
+          >
+            <AlertCircle class="h-4 w-4 mt-0.5 shrink-0 text-[#c2410c]" />
+            <span>{{ tr(errorMessage) }}</span>
+          </div>
+
+          <!-- Submit Button (Dark Orange) -->
+          <button
+            type="submit"
+            :disabled="loading"
+            class="mt-1 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#c2410c] px-5 py-3.5 text-sm font-semibold text-white shadow-md shadow-[#c2410c]/20 transition-all duration-200 hover:bg-[#9a3412] hover:-translate-y-0.5 disabled:opacity-65 disabled:cursor-wait cursor-pointer"
+          >
+            <Loader2 v-if="loading" class="h-4 w-4 animate-spin" />
+            <span>{{ loading ? t('auth.signingInBtn') : t('auth.signInBtn') }}</span>
+            <ArrowRight v-if="!loading" class="h-4 w-4" />
           </button>
         </form>
 
-        <div v-if="googleClientId" class="google-signin" ref="googleButton" aria-label="Sign in with Google"></div>
-        <p v-else class="google-config-note">Google sign in is not configured.</p>
+        <!-- Google Sign In -->
+        <div v-if="googleClientId" class="mt-5">
+          <div class="relative flex items-center justify-center my-4">
+            <span class="h-px w-full bg-[#e6ddd4]" />
+            <span class="bg-[#faf8f5] px-3 text-[11px] font-medium text-[#8a796e] whitespace-nowrap">
+              {{ t('auth.orContinueWith') }}
+            </span>
+            <span class="h-px w-full bg-[#e6ddd4]" />
+          </div>
+          <div ref="googleButton" class="flex justify-center min-h-[42px]" aria-label="Sign in with Google" />
+        </div>
+        <p v-else class="mt-4 text-center text-xs text-[#8e7d72]">
+          {{ t('auth.googleNotConfigured') }}
+        </p>
 
-        <div class="signup-prompt">New guest? <a href="/register">Create an account <span aria-hidden="true">↗</span></a></div>
-        <div class="form-note"><span></span> Your next meal is just a few steps away.</div>
+        <div class="mt-7 flex items-center justify-center gap-2 text-[11px] font-medium text-[#8e7d72]">
+          <span class="h-1.5 w-1.5 rounded-full bg-[#ea580c]" />
+          <span>{{ t('auth.nextMealNote') }}</span>
+        </div>
       </div>
-      <footer class="panel-footer"><span>Restaurant Ordering System</span><a href="#help">Need a hand?</a></footer>
+
+      <!-- Bottom Footer -->
+      <footer class="flex items-center justify-between border-t border-[#ece4db] pt-4 text-[11px] text-[#8d7c71]">
+        <span>Bistro.Order</span>
+        <RouterLink to="/contact" class="!text-[#746358] hover:!text-[#c2410c]">
+          {{ t('auth.needHand') }}
+        </RouterLink>
+      </footer>
     </section>
   </main>
 </template>
 
-<style>
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap');
-
-:root { font-family: 'DM Sans', sans-serif; color: #25271f; font-synthesis: none; }
-* { box-sizing: border-box; }
-body { margin: 0; min-width: 320px; }
-button, input { font: inherit; }
-.login-page { min-height: 100vh; display: grid; grid-template-columns: minmax(420px, 1fr) minmax(480px, 0.92fr); background: #fffefa; }
-.google-signin { display: flex; justify-content: center; min-height: 40px; margin-top: 18px; }
-.google-config-note { margin: 18px 0 0; color: #74776f; text-align: center; font-size: 12px; }
-.welcome-panel { position: relative; overflow: hidden; min-height: 100vh; padding: 38px clamp(36px, 6vw, 90px) 30px; color: #fffdf4; background: #273b2e; display: flex; flex-direction: column; }
-.welcome-grain { position: absolute; inset: 0; opacity: .12; pointer-events: none; background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.88' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.3'/%3E%3C/svg%3E"); }
-.brand { display: inline-flex; align-items: center; gap: 11px; width: fit-content; color: inherit; text-decoration: none; position: relative; z-index: 1; font-family: 'DM Sans', sans-serif; font-size: 18px; font-weight: 700; letter-spacing: -.5px; }
-.brand i { color: #3677bd; font-style: normal; font-weight: 700; }
-.brand-mark { display: grid; place-items: center; width: 38px; height: 38px; border: 1px solid #b8d2f0; border-radius: 10px; color: #1c5b9d; background: #fff; }
-.brand-mark svg { width: 24px; height: 24px; }
-.welcome-copy { position: relative; z-index: 1; margin-top: clamp(50px, 9vh, 100px); max-width: 460px; }
-.eyebrow, .form-kicker { font-size: 10px; font-weight: 700; letter-spacing: 2.3px; }
-.eyebrow { color: #3677bd; display: flex; align-items: center; gap: 10px; }
-.eyebrow span { width: 20px; height: 2px; background: #3677bd; }
-.welcome-copy h1 { margin: 24px 0 16px; font: 700 clamp(43px, 5.2vw, 70px)/1.08 'DM Sans', sans-serif; letter-spacing: -2.6px; }
-.welcome-copy h1 em { color: #3377bd; font-style: normal; font-weight: 700; }
-.welcome-copy p { margin: 0; color: #5d6e83; font-size: 14px; line-height: 1.8; max-width: 340px; }
-.table-art { position: absolute; left: 50%; bottom: 6%; width: min(58%, 360px); aspect-ratio: 1; transform: translateX(-50%); }
-.plate { position: absolute; border-radius: 50%; left: 50%; top: 50%; transform: translate(-50%,-50%); }
-.plate-outer { width: 100%; height: 100%; background: #e2d8c4; box-shadow: 0 18px 45px #0c1911a6, inset 0 0 0 13px #d8ceb9, inset 0 0 0 15px #c2b79f; }
-.plate-inner { width: 73%; height: 73%; background: #f6f0e3; box-shadow: inset 0 0 0 2px #e4dccd; }
-.plate-center { width: 62%; height: 62%; overflow: hidden; background: #e5dcc6; box-shadow: inset 0 0 0 8px #f3ecdc; }
-.art-leaf { position: absolute; width: 31%; height: 19%; background: #47684a; border-radius: 100% 5% 100% 5%; box-shadow: inset -5px -3px 0 #39583d; }
-.leaf-one { left: 20%; top: 32%; transform: rotate(-27deg); }.leaf-two { left: 47%; top: 26%; transform: rotate(28deg) scaleX(-1); background:#62805a; }.leaf-three { left: 28%; top: 54%; transform: rotate(16deg); background:#63805a; }.leaf-four { left: 52%; top: 52%; transform: rotate(-34deg) scaleX(-1); }
-.art-tomato { position: absolute; width: 19%; height: 19%; border-radius: 50%; background: #c76c48; box-shadow: inset -5px -4px 0 #ad5538, inset 3px 3px 0 #d77a54; }
-.tomato-one { left: 39%; top: 39%; }.tomato-two { left: 59%; top: 42%; width: 13%; height: 13%; background:#d18a59; }
-.art-herb { position: absolute; left: 43%; top: 57%; width: 16%; height: 4%; border-radius: 50%; background: #b88d51; transform: rotate(-28deg); }
-.sparkle { position: absolute; color: #d1a975; font-size: 20px; }.sparkle-one { top: 10%; right: 4%; }.sparkle-two { left: 2%; bottom: 22%; font-size: 14px; }
-.art-caption { position: absolute; bottom: -27px; width: 100%; text-align: center; color: #c1b9a3; font-size: 8px; letter-spacing: 2.6px; }
-.welcome-footer { position: relative; z-index: 1; margin-top: auto; display: flex; gap: 12px; align-items: center; color: #63768c; font-size: 8px; letter-spacing: 1.3px; white-space: nowrap; }
-.welcome-footer b { color: #3377bd; font-size: 12px; }
-.form-panel { position: relative; z-index: 1; display: flex; flex-direction: column; justify-content: center; padding: 64px clamp(40px, 8vw, 126px) 82px; background: #fffefa; }
-.form-content { position: relative; z-index: 1; width: 100%; max-width: 400px; margin: 0 auto; }
-.form-heading { margin-bottom: 38px; }
-.form-kicker { color: #3677bd; }
-.form-heading h2 { margin: 13px 0 8px; color: #1e3048; font: 700 clamp(32px, 3vw, 39px)/1.2 'DM Sans', sans-serif; letter-spacing: -.8px; }
-.form-heading h2 span { color: #3377bd; }
-.form-heading p { color: #898a82; margin: 0; font-size: 13px; }
-.field-label { display: block; margin: 0 0 9px; color: #40433b; font-size: 12px; font-weight: 600; }
-.input-wrap { height: 52px; margin-bottom: 23px; display: flex; align-items: center; gap: 12px; border: 1px solid #d6e0eb; border-radius: 8px; padding: 0 15px; background: #fff; transition: border-color .18s, box-shadow .18s; }
-.input-wrap:focus-within { border-color: #4386c5; box-shadow: 0 0 0 3px #4386c51a; }
-.field-icon { width: 18px; height: 18px; flex: 0 0 auto; color: #999a8f; }
-.input-wrap input { width: 100%; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; color: #30332c; background: transparent; font-size: 13px; }
-.input-wrap input::placeholder { color: #b5b5ad; }
-.role-wrap select { width: 100%; height: 100%; border: 0; outline: 0; color: #30332c; background: transparent; font-size: 13px; cursor: pointer; }
-.password-label-row { display: flex; justify-content: space-between; align-items: baseline; }
-.forgot-link, .signup-prompt a, .panel-footer a { color: #286cab; text-decoration: none; }
-.forgot-link { font-size: 11px; font-weight: 600; margin-bottom: 9px; }
-.forgot-link:hover, .signup-prompt a:hover, .panel-footer a:hover { color: #194f87; text-decoration: underline; }
-.visibility-button { border: 0; padding: 4px; display: grid; place-items: center; color: #999a8f; cursor: pointer; background: transparent; }
-.visibility-button svg { width: 18px; height: 18px; }
-.remember-row { width: fit-content; margin: -1px 0 28px; display: flex; align-items: center; gap: 9px; color: #77796f; font-size: 12px; cursor: pointer; }
-.remember-row input { position: absolute; opacity: 0; }
-.custom-check { width: 16px; height: 16px; display: grid; place-items: center; border: 1px solid #d8d8cf; border-radius: 4px; color: white; background: white; transition: .15s; }
-.custom-check svg { width: 10px; height: 9px; opacity: 0; }
-.remember-row input:checked + .custom-check { border-color: #3377bd; background: #3377bd; }
-.remember-row input:checked + .custom-check svg { opacity: 1; }
-.remember-row input:focus-visible + .custom-check { outline: 3px solid #76896a44; }
-.submit-button { width: 100%; min-height: 52px; padding: 0 19px; border: 0; border-radius: 8px; display: flex; justify-content: center; align-items: center; gap: 11px; color: #fff; background: #2467a9; font-size: 13px; font-weight: 600; cursor: pointer; transition: background .18s, transform .18s; }
-.submit-button svg { width: 17px; height: 17px; transition: transform .18s; }
-.submit-button:hover:not(:disabled) { background: #194f87; transform: translateY(-1px); }.submit-button:hover:not(:disabled) svg { transform: translateX(3px); }.submit-button:disabled { opacity: .72; cursor: wait; }
-.spinner { width: 16px; height: 16px; border: 2px solid #ffffff66; border-top-color: white; border-radius: 50%; animation: spin .7s linear infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
-.error-message { margin: -15px 0 15px; color: #a14032; font-size: 12px; line-height: 1.5; }
-.signup-prompt { margin-top: 27px; text-align: center; color: #898a82; font-size: 12px; }.signup-prompt a { margin-left: 3px; font-weight: 600; }
-.form-note { margin-top: 48px; display: flex; align-items: center; justify-content: center; gap: 9px; color: #8593a2; font-family: 'DM Sans', sans-serif; font-size: 11px; }.form-note span { width: 6px; height: 6px; border-radius: 50%; background: #4b91d1; }
-.panel-footer { position: absolute; left: clamp(40px, 8vw, 126px); right: clamp(40px, 8vw, 126px); bottom: 27px; display: flex; justify-content: space-between; color: #a3a398; font-size: 10px; }.panel-footer a { color: #777b6e; }
-.mobile-brand { display: none; }
-@media (min-width: 1450px) { .table-art { bottom: 8%; } }
-@media (max-height: 780px) and (min-width: 901px) { .welcome-copy { margin-top: 6vh; }.table-art { width: min(52%, 300px); bottom: 5%; }.form-content { transform: translateY(-5px); }.form-note { margin-top: 32px; } }
-@media (max-width: 900px) { .login-page { grid-template-columns: minmax(300px, .85fr) minmax(390px, 1fr); }.welcome-panel { padding-inline: 35px; }.welcome-copy h1 { font-size: clamp(42px, 6vw, 58px); }.table-art { width: 64%; bottom: 7%; }.welcome-footer { gap: 8px; font-size: 7px; }.form-panel { padding-inline: 44px; }.panel-footer { left: 44px; right: 44px; } }
-@media (max-width: 760px) { .login-page { display: block; min-height: 100vh; }.welcome-panel { display: none; }.form-panel { min-height: 100vh; justify-content: flex-start; padding: 28px 25px 76px; }.mobile-brand { display: inline-flex; margin: 0 auto 72px; color: #203853; }.mobile-brand .brand-mark { border-color: #b8d2f0; }.form-content { max-width: 410px; }.form-heading { margin-bottom: 32px; }.form-heading h2 { font-size: 34px; }.panel-footer { left: 25px; right: 25px; bottom: 22px; }.form-note { margin-top: 43px; } }
-@media (max-width: 380px) { .form-panel { padding-inline: 20px; }.mobile-brand { margin-bottom: 56px; }.form-heading h2 { font-size: 31px; }.panel-footer { left: 20px; right: 20px; } }
+<style scoped>
+.auth-app a {
+  text-decoration: none;
+}
+.auth-app h1,
+.auth-app h2,
+.auth-app p {
+  margin: 0;
+}
 </style>
