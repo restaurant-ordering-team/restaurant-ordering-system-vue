@@ -97,6 +97,7 @@ async function loadOrders() {
 
   loading.value = true
   try {
+<<<<<<< HEAD
     const sessionIds = [...new Set(guestOrders().map((order) => Number(order.sessionId)).filter(Number.isInteger))]
     if (!sessionIds.length) {
       orders.value = guestOrders()
@@ -107,6 +108,12 @@ async function loadOrders() {
         .flatMap((result) => unwrapOrders(result.value.data))
       orders.value = remote.length ? remote : guestOrders()
     }
+=======
+    const { data } = await orderApi.getMine()
+    const remote = unwrapOrders(data)
+    const remoteIds = new Set(remote.map(order => String(order.id ?? order._id)))
+    orders.value = [...remote, ...guestOrders().filter(order => !remoteIds.has(String(order.id ?? order._id)))]
+>>>>>>> 581153cd1b521f2e4bcd1463ae063e00311ef6dd
   } catch (e) {
     if (e.response?.status === 401) {
       localStorage.removeItem('token')

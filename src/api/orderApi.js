@@ -12,7 +12,7 @@ export const orderApi = {
       .flatMap(r => (Array.isArray(r.value.data) ? r.value.data : []))
     return { ...sessionsResponse, data: orders }
   },
-  getMine(sessionId) { return this.getAll({ sessionId }) },
+  getMine() { return api.get('/orders/mine') },
   getById(id) { return api.get(`/orders/${id}`) },
   create(order) { return api.post('/orders', order) },
   updateStatus(id, status) { return api.patch(`/orders/${id}/status`, null, { params: { status } }) },

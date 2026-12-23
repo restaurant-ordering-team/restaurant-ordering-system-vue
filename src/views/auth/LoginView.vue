@@ -46,11 +46,19 @@ function normalizeRoles(value) {
     .filter(Boolean)
 }
 
-function saveLogin(data) {
+function clearStoredSession() {
+  localStorage.removeItem('token')
+  localStorage.removeItem('user')
+}
+
+async function saveLogin(data) {
   const response = data?.data || data
   const user = response?.user || response
   const token = response?.token || response?.accessToken || response?.access_token
-  if (token) localStorage.setItem('token', token)
+  if (!token) {
+    throw new Error('The sign-in service returned no login token. Check the deployed API URL and try again.')
+  }
+  localStorage.setItem('token', token)
   let roles = normalizeRoles(user?.roles || user?.authorities || user?.role || response?.roles || response?.role)
   if (!roles.length && token) {
     try {
@@ -63,6 +71,18 @@ function saveLogin(data) {
   if (user?.username || user?.email) {
     localStorage.setItem('user', JSON.stringify({ ...user, username: user.username || user.email, roles }))
   }
+<<<<<<< HEAD
+=======
+  let profile = null
+  try {
+    const { data: profileData } = await authApi.getProfile()
+    profile = profileData?.user || profileData
+    const profileRoles = normalizeRoles(profile?.roles || profile?.authorities || profile?.role)
+    roles = [...new Set([...roles, ...profileRoles])]
+  } catch { /* Keep the role data returned by login when profile lookup is unavailable. */ }
+  const username = user?.username || user?.email || profile?.username || profile?.email
+  if (username) localStorage.setItem('user', JSON.stringify({ ...user, ...profile, username, roles }))
+>>>>>>> 581153cd1b521f2e4bcd1463ae063e00311ef6dd
   const roleNames = roles
   const home = roleNames.includes('ADMIN')
     ? '/admin/dashboard'
@@ -81,10 +101,11 @@ function saveLogin(data) {
 
 async function handleGoogleCredential(response) {
   errorMessage.value = ''
+  clearStoredSession()
   loading.value = true
   try {
     const { data } = await authApi.googleLogin(response.credential)
-    saveLogin(data)
+    await saveLogin(data)
   } catch (error) {
     errorMessage.value = error.response?.data?.message || 'Google sign in failed. Please try again.'
   } finally {
@@ -123,6 +144,7 @@ onMounted(() => {
 
 async function handleSubmit() {
   errorMessage.value = ''
+  clearStoredSession()
   loading.value = true
   try {
     const identifier = email.value.trim()
@@ -130,10 +152,23 @@ async function handleSubmit() {
       ? { email: identifier, password: password.value }
       : { username: identifier, password: password.value }
     const { data } = await authApi.login(credentials)
-    saveLogin(data)
+    await saveLogin(data)
   } catch (error) {
+<<<<<<< HEAD
     errorMessage.value =
       error.response?.data?.message || 'We couldn’t sign you in. Check your details and try again.'
+=======
+    if (error.message?.includes('returned no login token')) {
+      errorMessage.value = error.message
+    } else if (!error.response) {
+      errorMessage.value = 'We couldn’t reach the sign-in service. Check that the server is running and try again.'
+    } else if (error.response.status === 502 || error.response.status === 503 || error.response.status === 504) {
+      errorMessage.value = 'The sign-in service is unavailable. Start or restore the API server, then try again.'
+    } else {
+      errorMessage.value = error.response.data?.message
+        || `Sign in failed (request failed: ${error.response.status}). Check your details and try again.`
+    }
+>>>>>>> 581153cd1b521f2e4bcd1463ae063e00311ef6dd
   } finally {
     loading.value = false
   }
