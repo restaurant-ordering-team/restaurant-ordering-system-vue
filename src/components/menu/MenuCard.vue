@@ -1,29 +1,157 @@
-<script setup>
+﻿<script setup>
+import { computed, onUnmounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
+import {
+  CakeSlice,
+  Check,
+  Clock,
+  Coffee,
+  CupSoda,
+  Flame,
+  Pizza,
+  Plus,
+  Salad,
+  Soup,
+  Sparkles,
+  Utensils,
+} from 'lucide-vue-next'
 import { useCartStore } from '../../stores/cart'
-const props = defineProps({ item: { type: Object, required: true }, featured: Boolean })
+import { useI18n } from '../../stores/i18n'
+
+const props = defineProps({
+  item: { type: Object, required: true },
+  featured: Boolean,
+})
+
 const cart = useCartStore()
-function add() { cart.add(props.item) }
-function money(value) { return new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' }).format(Number(value || 0)) }
-const image = props.item.imageUrl || props.item.image || props.item.imagePath
+const { t, tr } = useI18n()
+const added = ref(false)
+let feedbackTimer
+
+const itemId = computed(() => props.item?.id ?? props.item?._id)
+const unavailable = computed(() => props.item?.available === false || props.item?.isAvailable === false)
+const image = computed(() => props.item?.imageUrl || props.item?.image || props.item?.imagePath || '')
+const categoryLabel = computed(() => props.item?.category?.name || props.item?.categoryName || t('detail.kitchenSpecial'))
+
+const categoryIcon = computed(() => {
+  const n = String(categoryLabel.value || '').toLowerCase()
+  if (n.includes('appet') || n.includes('start') || n.includes('salad')) return Salad
+  if (n.includes('soup') || n.includes('ramen') || n.includes('bowl')) return Soup
+  if (n.includes('drink') || n.includes('bever') || n.includes('juice') || n.includes('bar')) return CupSoda
+  if (n.includes('coffee') || n.includes('tea') || n.includes('cafe')) return Coffee
+  if (n.includes('dessert') || n.includes('sweet') || n.includes('cake') || n.includes('pastry')) return CakeSlice
+  if (n.includes('pizza') || n.includes('pasta') || n.includes('italian')) return Pizza
+  if (n.includes('grill') || n.includes('steak') || n.includes('main') || n.includes('entree') || n.includes('bbq')) return Flame
+  return Utensils
+})
+
+function money(value) {
+  return new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' }).format(Number(value || 0))
+}
+
+function add() {
+  if (unavailable.value || !cart.add(props.item)) return
+  added.value = true
+  clearTimeout(feedbackTimer)
+  feedbackTimer = setTimeout(() => {
+    added.value = false
+  }, 1500)
+}
+
+onUnmounted(() => clearTimeout(feedbackTimer))
 </script>
 
 <template>
-  <article class="menu-card">
-    <RouterLink :to="`/menu/${item.id ?? item._id}`" class="menu-card-image" :aria-label="`View ${item.name}`">
-      <img v-if="image" :src="image" :alt="item.name" loading="lazy" />
-      <span v-else class="food-placeholder" aria-hidden="true">✳</span>
-      <span v-if="featured" class="featured-pill">HOUSE FAVORITE</span>
+  <article
+    class="group flex h-full flex-col overflow-hidden rounded-2xl border border-[#e8ddd2] bg-[#fffcfa] transition-all duration-300 hover:-translate-y-1 hover:border-[#fdba74] hover:shadow-xl hover:shadow-[#231915]/10"
+  >
+    <RouterLink
+      :to="`/menu/${itemId}`"
+      class="relative block aspect-4/3 overflow-hidden bg-gradient-to-br from-[#f7ede3] to-[#eedcc9]"
+      :aria-label="item.name"
+    >
+      <img
+        v-if="image"
+        :src="image"
+        :alt="item.name"
+        loading="lazy"
+        class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+      />
+      <div
+        v-else
+        class="flex h-full w-full flex-col items-center justify-center gap-2 text-[#9a7e6e]"
+      >
+        <div class="grid h-14 w-14 place-items-center rounded-2xl border border-[#dce3d4] bg-white/75 shadow-xs">
+          <component :is="categoryIcon" class="h-7 w-7 text-[#c2410c]" />
+        </div>
+        <span class="text-[11px] font-semibold uppercase tracking-wide text-[#8a7265]">
+          {{ tr(categoryLabel) }}
+        </span>
+      </div>
+
+      <span
+        v-if="featured"
+        class="absolute top-3 left-3 inline-flex items-center gap-1 rounded-full border border-[#e2e5da] bg-[#fffcfa]/95 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#9a3412] shadow-xs backdrop-blur-xs"
+      >
+        <Sparkles class="h-3 w-3 text-[#ea580c]" />
+        {{ t('home.popular') }}
+      </span>
+
+      <span
+        v-if="unavailable"
+        class="absolute top-3 right-3 rounded-full bg-[#3f2c26]/85 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white backdrop-blur-xs"
+      >
+        {{ t('home.soldOut') }}
+      </span>
+      <span
+        v-else-if="item.preparationTime || item.prepTime"
+        class="absolute bottom-3 right-3 inline-flex items-center gap-1 rounded-full bg-[#1f1612]/80 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-xs"
+      >
+        <Clock class="h-3 w-3 text-[#d5e0cb]" />
+        {{ item.preparationTime || item.prepTime }}m
+      </span>
     </RouterLink>
-    <div class="menu-card-content">
-      <span class="menu-category">{{ item.category?.name || item.categoryName || 'FROM OUR KITCHEN' }}</span>
-      <RouterLink :to="`/menu/${item.id ?? item._id}`" class="menu-card-title">{{ item.name }}</RouterLink>
-      <p>{{ item.description || 'Thoughtfully prepared with fresh, seasonal ingredients.' }}</p>
-      <div class="menu-card-bottom"><strong>{{ money(item.price) }}</strong><button type="button" :aria-label="`Add ${item.name} to cart`" @click="add">＋ <span>Add</span></button></div>
+
+    <div class="flex flex-1 flex-col p-5">
+      <span class="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8a7265]">
+        {{ tr(categoryLabel) }}
+      </span>
+
+      <RouterLink
+        :to="`/menu/${itemId}`"
+        class="font-display mt-1.5 text-lg font-semibold leading-snug !text-[#231915] transition-colors group-hover:!text-[#c2410c] line-clamp-1"
+      >
+        {{ tr(item.name) }}
+      </RouterLink>
+
+      <p class="mt-2 flex-1 text-xs sm:text-[13px] leading-relaxed text-[#71776c] line-clamp-2">
+        {{ item.description ? tr(item.description) : t('home.defaultDishDesc') }}
+      </p>
+
+      <div class="mt-4 flex items-center justify-between gap-2 border-t border-[#efefe7] pt-3.5">
+        <strong class="text-lg font-bold text-[#231915] tabular-nums">
+          {{ money(item.price) }}
+        </strong>
+
+        <button
+          type="button"
+          class="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-all duration-200 cursor-pointer disabled:cursor-not-allowed disabled:opacity-55"
+          :class="
+            unavailable
+              ? 'border border-[#e4e4dc] bg-[#f4f4ef] text-[#888b80]'
+              : added
+                ? 'border border-[#c2410c] bg-[#c2410c] text-white'
+                : 'border border-[#fed7aa] bg-[#fff3eb] text-[#9a3412] hover:border-[#c2410c] hover:bg-[#c2410c] hover:text-white'
+          "
+          :disabled="unavailable"
+          :aria-label="unavailable ? `${item.name} ${t('home.unavailable')}` : `${t('home.add')} ${item.name}`"
+          @click="add"
+        >
+          <Check v-if="added" class="h-3.5 w-3.5" />
+          <Plus v-else-if="!unavailable" class="h-3.5 w-3.5" />
+          <span>{{ unavailable ? t('home.unavailable') : added ? t('home.added') : t('home.add') }}</span>
+        </button>
+      </div>
     </div>
   </article>
 </template>
-
-<style scoped>
-.menu-card{overflow:hidden;border:1px solid #eeece4;border-radius:9px;background:#fffefa;transition:transform .2s,box-shadow .2s}.menu-card:hover{transform:translateY(-3px);box-shadow:0 12px 30px #30352112}.menu-card-image{height:205px;background:#e9eadd;display:grid;place-items:center;position:relative;overflow:hidden}.menu-card-image img{width:100%;height:100%;object-fit:cover;transition:transform .35s}.menu-card:hover img{transform:scale(1.04)}.food-placeholder{font-size:64px;color:#99a48a}.featured-pill{position:absolute;left:13px;top:13px;background:#fffefaeb;border-radius:3px;padding:7px 9px;color:#526947;font-size:8px;letter-spacing:1.1px;font-weight:700}.menu-card-content{padding:17px 18px 16px}.menu-category{display:block;color:#858d7a;font-size:8px;letter-spacing:1.2px;font-weight:700}.menu-card-title{display:block;margin:7px 0;color:#293c2e;text-decoration:none;font:600 20px 'Playfair Display',serif}.menu-card-content p{height:36px;margin:0;color:#85867e;font-size:11px;line-height:1.6;overflow:hidden}.menu-card-bottom{display:flex;justify-content:space-between;align-items:center;margin-top:15px}.menu-card-bottom strong{color:#364b36;font-size:15px}.menu-card-bottom button{border:1px solid #dbe1d5;background:#f3f5ef;border-radius:5px;padding:7px 10px;color:#46603f;font-size:14px;cursor:pointer}.menu-card-bottom button:hover{background:#e6eddf}.menu-card-bottom button span{font-size:10px;font-weight:700}
-</style>
