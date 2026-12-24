@@ -1,4 +1,8 @@
 <script setup>
+<<<<<<< HEAD
+import { ref } from 'vue'
+import { loginLocalUser } from '../../data/localData'
+=======
 import { onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import {
@@ -24,6 +28,7 @@ import { useI18n } from '../../stores/i18n'
 const route = useRoute()
 const router = useRouter()
 const { t, tr } = useI18n()
+>>>>>>> origin/main
 
 const email = ref('')
 const password = ref('')
@@ -141,12 +146,19 @@ async function handleSubmit() {
   clearStoredSession()
   loading.value = true
   try {
+<<<<<<< HEAD
+    const user = loginLocalUser({ email: email.value, password: password.value })
+    localStorage.setItem('token', `local-${user.role}-session`)
+    localStorage.setItem('user', JSON.stringify(user))
+    window.location.href = '/'
+=======
     const identifier = email.value.trim()
     const credentials = identifier.includes('@')
       ? { email: identifier, password: password.value }
       : { username: identifier, password: password.value }
     const { data } = await authApi.login(credentials)
     await saveLogin(data)
+>>>>>>> origin/main
   } catch (error) {
     if (error.message?.includes('returned no login token')) {
       errorMessage.value = error.message

@@ -1,6 +1,9 @@
 ﻿<script setup>
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
+<<<<<<< HEAD
+import { createRestaurantOrder } from '../../services/orderService'
+=======
 import {
   AlertCircle,
   ArrowLeft,
@@ -14,6 +17,7 @@ import {
 } from 'lucide-vue-next'
 import { orderApi } from '../../api/orderApi'
 import { tableApi } from '../../api/tableApi'
+>>>>>>> origin/main
 import { useCartStore } from '../../stores/cart'
 import { useI18n } from '../../stores/i18n'
 
@@ -79,6 +83,10 @@ async function submitOrder() {
   }
   loading.value = true
   try {
+<<<<<<< HEAD
+    const payload = { customerName: name.value.trim(), phone: phone.value.trim(), tableNumber: tableNumber.value.trim(), notes: notes.value.trim(), paymentMethod: paymentMethod.value, items: cart.items.map(item => ({ menuItemId: item.id, quantity: item.quantity })) }
+    const order = await createRestaurantOrder(payload)
+=======
     const payload = {
       sessionId: Number(sessionId.value),
       tableId: Number(tableId.value),
@@ -88,6 +96,7 @@ async function submitOrder() {
     }
     const { data } = await orderApi.create(payload)
     const order = data?.data || data
+>>>>>>> origin/main
     const id = order?.id ?? order?._id
     const guestOrder = {
       id: id ?? `local-${Date.now()}`,

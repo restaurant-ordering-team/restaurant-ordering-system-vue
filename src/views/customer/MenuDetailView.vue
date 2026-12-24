@@ -1,6 +1,8 @@
 ﻿<script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
+<<<<<<< HEAD
+=======
 import {
   AlertCircle,
   ArrowLeft,
@@ -15,6 +17,7 @@ import {
   UtensilsCrossed,
 } from 'lucide-vue-next'
 import { menuItemApi } from '../../api/menuItemApi'
+>>>>>>> origin/main
 import { menuItems } from '../../stores/menu'
 import { useCartStore } from '../../stores/cart'
 import { useI18n } from '../../stores/i18n'
@@ -50,6 +53,12 @@ function addToCart() {
 onUnmounted(() => clearTimeout(feedbackTimer))
 
 onMounted(async () => {
+<<<<<<< HEAD
+  item.value = menuItems.value.find(row => String(row.id ?? row._id) === String(route.params.id)) || null
+  try { if (!item.value) error.value = 'Dish not found.' }
+  catch (e) { if (!item.value) error.value = e.response?.data?.message || 'We couldn’t find this dish.' }
+  finally { loading.value = false }
+=======
   item.value = menuItems.value.find((row) => String(row.id ?? row._id) === String(route.params.id)) || null
   try {
     const { data } = await menuItemApi.getById(route.params.id)
@@ -59,6 +68,7 @@ onMounted(async () => {
   } finally {
     loading.value = false
   }
+>>>>>>> origin/main
 })
 </script>
 

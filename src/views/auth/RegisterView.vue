@@ -1,5 +1,8 @@
 <script setup>
 import { ref } from 'vue'
+<<<<<<< HEAD
+import { registerLocalUser } from '../../data/localData'
+=======
 import { RouterLink } from 'vue-router'
 import {
   AlertCircle,
@@ -23,6 +26,7 @@ import { authApi } from '../../api/authApi'
 import { useI18n } from '../../stores/i18n'
 
 const { t, tr } = useI18n()
+>>>>>>> origin/main
 
 const name = ref('')
 const email = ref('')
@@ -46,12 +50,19 @@ async function handleSubmit() {
 
   loading.value = true
   try {
+<<<<<<< HEAD
+    const user = registerLocalUser({ name: name.value.trim(), email: email.value, password: password.value })
+    localStorage.setItem('token', `local-${user.role}-session`)
+    localStorage.setItem('user', JSON.stringify(user))
+    window.location.href = '/'
+=======
     await authApi.getRegister({
       username: name.value.trim(),
       email: email.value.trim(),
       password: password.value,
     })
     window.location.href = '/login'
+>>>>>>> origin/main
   } catch (error) {
     if (!error.response) {
       errorMessage.value =

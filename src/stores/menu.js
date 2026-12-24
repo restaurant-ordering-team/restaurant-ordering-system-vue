@@ -1,7 +1,10 @@
 import { ref } from 'vue'
-import { menuItemApi } from '../api/menuItemApi'
-import { categoryApi } from '../api/categoryApi'
+import { getCategories, getMenuItems } from '../data/localData'
 
+<<<<<<< HEAD
+export const menuItems = ref(getMenuItems())
+export const categories = ref(getCategories())
+=======
 const STORAGE_KEY = 'restaurant-menu-catalog'
 const demoCategories = [
   { id: 'local-main', name: 'Main Course' },
@@ -39,6 +42,7 @@ function unwrap(value) {
 const initialCache = readCache()
 export const menuItems = ref(initialCache?.items ?? demoItems)
 export const categories = ref(initialCache?.categories ?? demoCategories)
+>>>>>>> origin/main
 export const menuLoading = ref(false)
 export const menuError = ref('')
 export const menuSource = ref(initialCache ? 'local' : 'demo')
@@ -52,6 +56,15 @@ export async function loadMenu() {
   menuLoading.value = true
   menuError.value = ''
   try {
+<<<<<<< HEAD
+    menuItems.value = getMenuItems()
+    categories.value = getCategories()
+  } catch {
+    menuError.value = 'We couldn’t load the menu. Please try again.'
+  } finally {
+    menuLoading.value = false
+  }
+=======
     const [menuResult, categoryResult] = await Promise.all([menuItemApi.getAll(), categoryApi.getAll()])
     const remoteItems = unwrap(menuResult.data)
     const remoteCategories = unwrap(categoryResult.data)
@@ -68,6 +81,7 @@ export async function loadMenu() {
   } catch (error) {
     menuError.value = error.response?.data?.message || 'We couldn’t load the menu. Please try again.'
   } finally { menuLoading.value = false }
+>>>>>>> origin/main
 }
 
 export function saveMenuItemLocally(item) {

@@ -105,6 +105,12 @@ watch(
             <span>{{ link.label }}</span>
           </RouterLink>
         </nav>
+<<<<<<< HEAD
+        <div class="header-actions">
+          <RouterLink to="/cart" class="cart-link" aria-label="View cart"><svg viewBox="0 0 24 24" fill="none"><path d="M3 4h2l2.1 11.2a2 2 0 0 0 2 1.6h8.6a2 2 0 0 0 1.9-1.4L21 9H6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="20" r="1" fill="currentColor"/><circle cx="18" cy="20" r="1" fill="currentColor"/></svg><span>Cart</span><b>{{ cart.count }}</b></RouterLink>
+          <RouterLink to="/admin/login" class="admin-account-link">Admin login</RouterLink>
+          <RouterLink to="/login" class="account-link">Sign in <span>↗</span></RouterLink>
+=======
 
         <!-- Actions -->
         <div class="flex items-center gap-2 sm:gap-2.5">
@@ -146,6 +152,7 @@ watch(
             <X v-if="mobileMenuOpen" class="h-5 w-5" />
             <Menu v-else class="h-5 w-5" />
           </button>
+>>>>>>> origin/main
         </div>
       </div>
 
@@ -336,6 +343,16 @@ watch(
   letter-spacing: -0.01em;
 }
 
+<<<<<<< HEAD
+<style>
+.site-brand{color:#273b2e;font-size:16px;letter-spacing:-.4px;white-space:nowrap}
+.site-brand i,.footer-brand i{color:#3377bd;font-style:normal}
+.brand-icon{width:39px;height:39px;border:1px solid #b8d2f0;border-radius:10px;background:#fff;color:#1c5b9d;font-size:initial}
+.brand-icon svg{width:25px;height:25px}
+.footer-brand{color:#fffefa;font:700 14px 'DM Sans',sans-serif;letter-spacing:-.3px;white-space:nowrap}
+.admin-account-link{color:#607b57;text-decoration:none;font-size:12px;font-weight:600;white-space:nowrap}.admin-account-link:hover{text-decoration:underline}
+@media(max-width:740px){.site-brand{font-size:14px}.brand-icon{width:34px;height:34px}.brand-icon svg{width:22px;height:22px}}
+=======
 .customer-app .font-display {
   font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
   letter-spacing: -0.025em;
@@ -370,4 +387,5 @@ watch(
   color: #9e4c38;
   font-size: 14px;
 }
+>>>>>>> origin/main
 </style>

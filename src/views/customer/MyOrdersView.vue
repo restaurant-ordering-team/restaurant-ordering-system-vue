@@ -1,5 +1,9 @@
 ﻿<script setup>
 import { onMounted, ref } from 'vue'
+<<<<<<< HEAD
+import { RouterLink, useRoute } from 'vue-router'
+import { getOrders } from '../../data/localData'
+=======
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import {
   AlertCircle,
@@ -17,6 +21,7 @@ import {
 } from 'lucide-vue-next'
 import { orderApi } from '../../api/orderApi'
 import { useI18n } from '../../stores/i18n'
+>>>>>>> origin/main
 
 const route = useRoute()
 const router = useRouter()
@@ -24,6 +29,23 @@ const { t, tr, tStatus } = useI18n()
 const orders = ref([])
 const loading = ref(true)
 const error = ref('')
+<<<<<<< HEAD
+function date(value) { if (!value) return 'Recently placed'; const parsed = new Date(value); return Number.isNaN(parsed.valueOf()) ? value : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(parsed) }
+function money(value) { return new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' }).format(Number(value || 0)) }
+function statusClass(value) { return String(value || 'pending').toLowerCase().replaceAll('_','-') }
+async function loadOrders() {
+  error.value = ''; loading.value = true
+  try { orders.value = await fetchOrders() }
+  catch (e) { error.value = e.response?.data?.message || 'We couldn’t load your orders. Please try again.' }
+  finally { loading.value = false }
+}
+let stopOrderUpdates = () => {}
+onMounted(() => {
+  void loadOrders()
+  stopOrderUpdates = subscribeToOrderUpdates(snapshot => { orders.value = snapshot; error.value = '' })
+})
+onUnmounted(() => stopOrderUpdates())
+=======
 
 function guestOrders() {
   try {
@@ -118,6 +140,7 @@ function dismissPlacedMessage() {
 }
 
 onMounted(loadOrders)
+>>>>>>> origin/main
 </script>
 
 <template>

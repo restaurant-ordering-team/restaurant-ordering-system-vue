@@ -1,0 +1,467 @@
+/* Shared UI surfaces. These rules are imported after the routed views so they win over earlier component styles. */
+:root {
+  --ui-page: #F3F6FA;
+  --ui-card: #FFFFFF;
+  --ui-border: #DCE3EB;
+  --ui-border-soft: #E7ECF2;
+  --ui-shadow: 0 6px 18px rgba(30, 50, 80, 0.14), 0 1px 4px rgba(30, 50, 80, 0.06);
+  --ui-shadow-hover: 0 12px 28px rgba(30, 50, 80, 0.20), 0 2px 6px rgba(30, 50, 80, 0.08);
+  --ui-control-shadow: 0 2px 5px rgba(30, 50, 80, 0.10);
+  --ui-radius: 16px;
+  --ui-motion: 180ms ease;
+}
+
+/* Page backdrops */
+.workspace-shell,
+.admin-dashboard,
+.cashier-shell { background: var(--ui-page); }
+.dashboard-content { background: var(--ui-page); }
+
+/* Customer pages: keep the warm green palette while separating each surface. */
+.site-header { box-shadow: 0 3px 16px rgba(40, 59, 45, .08); }
+.customer-app .customer-main .summary-card,
+.customer-app .customer-main .order-card,
+.customer-app .customer-main .payment-option,
+.customer-app .customer-main .detail-photo,
+.customer-app .customer-main .feature-empty,
+.customer-app .customer-main .cart-list {
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  background: #fff;
+  box-shadow: var(--ui-shadow);
+}
+.customer-app .customer-main .summary-card,
+.customer-app .customer-main .order-card,
+.customer-app .customer-main .payment-option,
+.customer-app .customer-main .cart-list {
+  transition: border-color var(--ui-motion), box-shadow var(--ui-motion), transform var(--ui-motion);
+}
+.customer-app .customer-main .summary-card:hover,
+.customer-app .customer-main .order-card:hover {
+  border-color: #cbd6e2;
+  box-shadow: var(--ui-shadow-hover);
+}
+.customer-app .customer-main .cart-list { padding: 0 20px; }
+.customer-app .customer-main .cart-list-heading { border-bottom: 1px solid var(--ui-border-soft); }
+.customer-app .customer-main .cart-row { border-color: var(--ui-border-soft); }
+.customer-app .customer-main .payment-option { background: #fff; }
+.customer-app .customer-main .payment-option:hover {
+  border-color: #b9cdb1;
+  box-shadow: 0 7px 18px rgba(48, 72, 55, .12);
+  transform: translateY(-1px);
+}
+.customer-app .customer-main .menu-grid,
+.customer-app .featured-grid { gap: 22px; }
+.customer-app .customer-main .menu-card {
+  overflow: hidden;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  background: var(--ui-card);
+  box-shadow: var(--ui-shadow);
+  transition: border-color var(--ui-motion), box-shadow var(--ui-motion), transform var(--ui-motion);
+}
+.customer-app .customer-main .menu-card:hover {
+  border-color: #cbd6e2;
+  box-shadow: var(--ui-shadow-hover);
+  transform: translateY(-3px);
+}
+.customer-app .customer-main .menu-card-image {
+  border-bottom: 1px solid var(--ui-border);
+}
+.customer-app .customer-main .menu-card-content { background: #fff; }
+.customer-app .customer-main .menu-card-bottom { padding-top: 13px; border-top: 1px solid var(--ui-border-soft); }
+.customer-app .customer-main .cart-thumb { border: 1px solid var(--ui-border); border-radius: 10px; }
+.customer-app .customer-main .quantity-stepper,
+.customer-app .customer-main .search-field,
+.customer-app .customer-main .form-field input,
+.customer-app .customer-main .form-field textarea,
+.customer-app .customer-main .form-field select {
+  border: 1px solid #D2DBE5;
+  border-radius: 9px;
+  box-shadow: var(--ui-control-shadow);
+}
+.customer-app .customer-main .form-field input:focus,
+.customer-app .customer-main .form-field textarea:focus,
+.customer-app .customer-main .form-field select:focus,
+.customer-app .customer-main .search-field:focus-within {
+  border-color: #7D9874;
+  box-shadow: 0 0 0 3px rgba(113, 141, 105, .14);
+}
+.customer-app .customer-main .primary-button,
+.customer-app .customer-main .secondary-button,
+.customer-app .customer-main .menu-card-bottom button,
+.customer-app .header-actions .account-link {
+  border: 1px solid rgba(45, 67, 40, .16);
+  box-shadow: var(--ui-control-shadow);
+  transition: background-color var(--ui-motion), border-color var(--ui-motion), box-shadow var(--ui-motion), transform var(--ui-motion);
+}
+.customer-app .customer-main .primary-button:hover,
+.customer-app .customer-main .secondary-button:hover,
+.customer-app .customer-main .menu-card-bottom button:hover,
+.customer-app .header-actions .account-link:hover {
+  box-shadow: 0 5px 14px rgba(45, 67, 40, .14);
+}
+.customer-app .visit-banner { border: 1px solid rgba(40, 59, 45, .16); box-shadow: var(--ui-shadow); }
+
+/* Admin workspace: rules use the actual workspace wrapper and component classes. */
+.workspace-shell { background: var(--ui-page); }
+.workspace-shell .workspace-sidebar,
+.workspace-shell .workspace-header {
+  border-color: var(--ui-border);
+  box-shadow: var(--ui-shadow);
+}
+.workspace-shell .workspace-card,
+.workspace-shell .workspace-kpis article,
+.workspace-shell .menu-item-card,
+.workspace-shell .floor-table {
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  background: var(--ui-card);
+  box-shadow: var(--ui-shadow);
+  transition: border-color var(--ui-motion), box-shadow var(--ui-motion), transform var(--ui-motion);
+}
+.workspace-shell .workspace-card:hover,
+.workspace-shell .workspace-kpis article:hover,
+.workspace-shell .menu-item-card:hover,
+.workspace-shell .floor-table:hover {
+  border-color: #cbd6e2;
+  box-shadow: var(--ui-shadow-hover);
+}
+.workspace-shell .menu-grid,
+.workspace-shell .table-card-grid,
+.workspace-shell .workspace-kpis,
+.workspace-shell .analytics-cards { gap: 20px; }
+.workspace-shell .menu-art { border-bottom: 1px solid var(--ui-border); }
+.workspace-shell .menu-item-body { background: #fff; }
+.workspace-shell .menu-actions { border-top-color: var(--ui-border); }
+.workspace-shell .workspace-sidebar nav a,
+.workspace-shell .workspace-logout,
+.workspace-shell .workspace-search,
+.workspace-shell .workspace-card select,
+.workspace-shell .settings-grid input,
+.workspace-shell .settings-grid select,
+.workspace-shell .export-settings select,
+.workspace-shell .floor-table select,
+.workspace-shell .inline-status,
+.workspace-shell .workspace-modal input,
+.workspace-shell .workspace-modal select,
+.workspace-shell .tabs button,
+.workspace-shell .export-choice {
+  border: 1px solid var(--ui-border);
+  box-shadow: var(--ui-control-shadow);
+  transition: border-color var(--ui-motion), box-shadow var(--ui-motion), background-color var(--ui-motion), transform var(--ui-motion);
+}
+.workspace-shell .workspace-card input:focus,
+.workspace-shell .workspace-card select:focus,
+.workspace-shell .workspace-search:focus-within,
+.workspace-shell .workspace-modal input:focus,
+.workspace-shell .workspace-modal select:focus {
+  outline: 0;
+  border-color: #8AB9E8;
+  box-shadow: 0 0 0 3px rgba(22, 139, 245, .14);
+}
+.workspace-shell .workspace-card table { border: 1px solid var(--ui-border-soft); border-radius: 10px; }
+.workspace-shell .workspace-card th,
+.workspace-shell .workspace-card td { border-color: var(--ui-border-soft); }
+.workspace-shell .workspace-card tbody tr:hover { background: #F5F9FE; }
+.workspace-shell .workspace-sidebar nav a:hover,
+.workspace-shell .workspace-logout:hover,
+.workspace-shell .export-choice:hover { box-shadow: var(--ui-shadow-hover); }
+
+/* Admin dashboard: the dashboard has repeated style blocks, so use its final wrapper selectors. */
+.admin-dashboard .stat-card,
+.admin-dashboard .panel {
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  background: #fff;
+  box-shadow: var(--ui-shadow);
+  transition: border-color var(--ui-motion), box-shadow var(--ui-motion), transform var(--ui-motion);
+}
+.admin-dashboard .stat-card:hover,
+.admin-dashboard .panel:hover {
+  border-color: #cbd6e2;
+  box-shadow: var(--ui-shadow-hover);
+}
+.admin-dashboard .stat-grid,
+.admin-dashboard .analytics-grid,
+.admin-dashboard .lower-grid { gap: 20px; }
+.admin-dashboard .orders-table-wrap { border: 1px solid var(--ui-border); border-radius: 12px; background: #fff; }
+.admin-dashboard .orders-table-wrap th,
+.admin-dashboard .orders-table-wrap td { border-bottom-color: var(--ui-border-soft); }
+.admin-dashboard .order-row:hover,
+.admin-dashboard .order-row:focus-visible { background: #F5F9FE; }
+.admin-dashboard .dashboard-search,
+.admin-dashboard .status-editor select {
+  border: 1px solid var(--ui-border);
+  border-radius: 10px;
+  box-shadow: var(--ui-control-shadow);
+}
+.admin-dashboard .dashboard-search:focus-within,
+.admin-dashboard .status-editor select:focus {
+  outline: 0;
+  border-color: #86B9EE;
+  box-shadow: 0 0 0 3px rgba(22, 139, 245, .14);
+}
+.admin-dashboard .period-switch,
+.admin-dashboard .export-button,
+.admin-dashboard .admin-nav a,
+.admin-dashboard .logout-link,
+.admin-dashboard .status-save {
+  border: 1px solid var(--ui-border);
+  box-shadow: var(--ui-control-shadow);
+  transition: border-color var(--ui-motion), box-shadow var(--ui-motion), background-color var(--ui-motion), transform var(--ui-motion);
+}
+.admin-dashboard .period-switch button.selected,
+.admin-dashboard .admin-nav a.active,
+.admin-dashboard .export-button,
+.admin-dashboard .status-save { box-shadow: 0 4px 12px rgba(30, 80, 140, .2); }
+
+/* Cashier dashboard, history, and settings use their own scoped page classes. */
+.cashier-shell { background: var(--ui-page); }
+.cashier-shell .cashier-topbar { border-bottom: 1px solid var(--ui-border); box-shadow: var(--ui-shadow); }
+.floor-dashboard { gap: 18px; padding: 18px; }
+.floor-dashboard .table-floor,
+.floor-dashboard .order-panel,
+.cashier-history-page .history-card,
+.cashier-settings-page .settings-card {
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  background: #fff;
+  box-shadow: var(--ui-shadow);
+}
+.floor-dashboard .table-grid { gap: 14px; }
+.floor-dashboard .floor-table {
+  border: 1px solid var(--ui-border);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 5px 14px rgba(30, 50, 80, .12), 0 1px 3px rgba(30, 50, 80, .06);
+  transition: border-color var(--ui-motion), box-shadow var(--ui-motion), transform var(--ui-motion);
+}
+.floor-dashboard .floor-table:hover { border-color: #c2cfdd; box-shadow: var(--ui-shadow-hover); transform: translateY(-2px); }
+.floor-dashboard .floor-table.selected { box-shadow: 0 0 0 2px rgba(36, 105, 232, .16), var(--ui-shadow); }
+.floor-dashboard .order-panel { overflow: hidden; }
+.floor-dashboard .order-line { border-bottom-color: var(--ui-border-soft); }
+.floor-dashboard .order-line:hover,
+.cashier-history-page .history-table tbody tr:hover { background: #F5F9FE; }
+.floor-dashboard .order-picker select,
+.floor-dashboard .payment-section select,
+.cashier-history-page .history-search,
+.cashier-history-page .history-filters select,
+.cashier-settings-page .settings-fields select {
+  border: 1px solid var(--ui-border);
+  border-radius: 9px;
+  box-shadow: var(--ui-control-shadow);
+}
+.floor-dashboard .process-payment,
+.cashier-settings-page .settings-save,
+.cashier-settings-page .settings-reset,
+.cashier-history-page .history-intro > button {
+  border: 1px solid rgba(30, 50, 80, .12);
+  box-shadow: var(--ui-control-shadow);
+  transition: border-color var(--ui-motion), box-shadow var(--ui-motion), transform var(--ui-motion);
+}
+.floor-dashboard .process-payment:hover,
+.cashier-settings-page .settings-save:hover,
+.cashier-history-page .history-intro > button:hover {
+  box-shadow: 0 6px 15px rgba(30, 50, 80, .15);
+  transform: translateY(-1px);
+}
+
+/* Sign-in and registration pages */
+.login-page .form-panel,
+.register-page .form-panel {
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  box-shadow: 0 10px 30px rgba(30, 50, 80, .11);
+}
+.login-page .input-wrap,
+.register-page .input-wrap {
+  border: 1px solid var(--ui-border);
+  box-shadow: var(--ui-control-shadow);
+  transition: border-color var(--ui-motion), box-shadow var(--ui-motion);
+}
+.login-page .input-wrap:focus-within,
+.register-page .input-wrap:focus-within {
+  border-color: #8AB9E8;
+  box-shadow: 0 0 0 3px rgba(22, 139, 245, .14);
+}
+.login-page .submit-button,
+.register-page .submit-button {
+  border: 1px solid rgba(30, 50, 80, .1);
+  box-shadow: 0 4px 12px rgba(30, 50, 80, .14);
+  transition: box-shadow var(--ui-motion), transform var(--ui-motion);
+}
+.login-page .submit-button:hover:not(:disabled),
+.register-page .submit-button:hover:not(:disabled) {
+  box-shadow: 0 8px 18px rgba(30, 50, 80, .2);
+  transform: translateY(-1px);
+}
+
+@media (max-width: 760px) {
+  .floor-dashboard { gap: 12px; padding: 10px; }
+  .workspace-shell .workspace-card,
+  .cashier-history-page .history-card,
+  .cashier-settings-page .settings-card { border-radius: 12px; }
+  .customer-app .customer-main .cart-list { padding: 0 12px; }
+}
+/* Admin typography scale: replace the dashboard's 12px base and scattered tiny labels. */
+.workspace-shell {
+  font-size: 15px;
+  line-height: 1.5;
+}
+.workspace-shell .workspace-sidebar nav a { font-size: 16px; }
+.workspace-shell .workspace-search { font-size: 16px; }
+.workspace-shell .workspace-search input { font: inherit; font-size: 15px; }
+.workspace-shell .workspace-role,
+.workspace-shell .date-label { font-size: 13px; }
+.workspace-shell .workspace-user small { font-size: 13px; }
+.workspace-shell .workspace-eyebrow { font-size: 13px; }
+.workspace-shell .workspace-title h1 { font-size: 36px; }
+.workspace-shell .workspace-title p { font-size: 16px; }
+.workspace-shell .card-heading h2,
+.workspace-shell .workspace-card > h2 { font-size: 21px; }
+.workspace-shell .card-heading p,
+.workspace-shell .workspace-card > p,
+.workspace-shell .workspace-kpis article > span { font-size: 14px; }
+.workspace-shell .workspace-kpis small { font-size: 13px; }
+.workspace-shell .workspace-kpis strong { font-size: 32px; }
+.workspace-shell .workspace-card th { font-size: 12px; }
+.workspace-shell .workspace-card td { font-size: 14px; }
+.workspace-shell .workspace-card td small { font-size: 12px; }
+.workspace-shell .status-toggle,
+.workspace-shell .table-status { font-size: 13px; }
+.workspace-shell .tabs button,
+.workspace-shell .primary-button,
+.workspace-shell .secondary-button,
+.workspace-shell .workspace-modal input,
+.workspace-shell .workspace-modal select,
+.workspace-shell .settings-grid input,
+.workspace-shell .settings-grid select,
+.workspace-shell .export-settings select,
+.workspace-shell .inline-status { font-size: 14px; }
+.workspace-shell .menu-meta { font-size: 13px; }
+.workspace-shell .menu-item-body h2 { font-size: 20px; }
+.workspace-shell .menu-bottom strong { font-size: 21px; }
+.workspace-shell .floor-table label,
+.workspace-shell .table-guest { font-size: 13px; }
+.workspace-shell .backup-hero p,
+.workspace-shell .backup-settings p { font-size: 14px; }
+
+.admin-dashboard {
+  font-size: 15px;
+  line-height: 1.5;
+}
+.admin-dashboard .admin-brand { font-size: 21px; }
+.admin-dashboard .admin-nav a { font-size: 16px; }
+.admin-dashboard .dashboard-search input { font-size: 15px; }
+.admin-dashboard .role-pill,
+.admin-dashboard .offline-pill,
+.admin-dashboard .offline-banner { font-size: 13px; }
+.admin-dashboard .dashboard-title-row h1 { font-size: 36px; }
+.admin-dashboard .period-switch button { font-size: 14px; }
+.admin-dashboard .export-button { font-size: 14px; }
+.admin-dashboard .stat-top { font-size: 13px; }
+.admin-dashboard .stat-value { font-size: clamp(28px, 2vw, 34px); }
+.admin-dashboard .stat-foot { font-size: 13px; }
+.admin-dashboard .stat-foot em { font-size: 12px; }
+.admin-dashboard .panel-heading h2 { font-size: 21px; }
+.admin-dashboard .panel-heading p { font-size: 14px; }
+.admin-dashboard .chart-legend span,
+.admin-dashboard .small-chip { font-size: 12px; }
+.admin-dashboard .chart-y-labels,
+.admin-dashboard .chart-x-labels { font-size: 12px; }
+.admin-dashboard .peak-tip { font-size: 11px; }
+.admin-dashboard .donut span { font-size: 11px; }
+.admin-dashboard .channel-list li,
+.admin-dashboard .channel-list li > span:first-child { font-size: 13px; }
+.admin-dashboard .channel-list li > span:last-child { font-size: 12px; }
+.admin-dashboard .live-chip,
+.admin-dashboard .panel-heading > a { font-size: 12px; }
+.admin-dashboard .orders-table-wrap th { font-size: 12px; }
+.admin-dashboard .orders-table-wrap td { font-size: 14px; }
+.admin-dashboard .table-tag,
+.admin-dashboard .status-tag { font-size: 11px; }
+.admin-dashboard .table-footer { font-size: 12px; }
+.admin-dashboard .table-footer button,
+.admin-dashboard .table-footer .pagination-controls button { font-size: 12px; }
+.admin-dashboard .pace-grid small,
+.admin-dashboard .item-copy small,
+.admin-dashboard .item-amount small { font-size: 12px; }
+.admin-dashboard .item-copy b,
+.admin-dashboard .item-amount b { font-size: 14px; }
+.admin-dashboard .inventory-link { font-size: 13px; }
+.admin-dashboard .drawer-eyebrow,
+.admin-dashboard .drawer-facts span,
+.admin-dashboard .drawer-total span,
+.admin-dashboard .drawer-lines small { font-size: 13px; }
+.admin-dashboard .drawer-section h3 { font-size: 17px; }
+.admin-dashboard .drawer-customer { font-size: 20px; }
+.admin-dashboard .drawer-facts strong,
+.admin-dashboard .drawer-lines b,
+.admin-dashboard .drawer-lines > li > strong { font-size: 15px; }
+.admin-dashboard .status-editor label { font-size: 15px; }
+.admin-dashboard .order-id-link { font-size: 13px; }
+
+@media (max-width: 760px) {
+  .workspace-shell .workspace-title h1 { font-size: 28px; }
+  .workspace-shell .workspace-title p { font-size: 15px; }
+  .workspace-shell .workspace-sidebar nav a { font-size: 14px; }
+  .workspace-shell .card-heading h2,
+  .workspace-shell .workspace-card > h2 { font-size: 19px; }
+  .workspace-shell .workspace-card td { font-size: 13px; }
+  .admin-dashboard .dashboard-title-row h1 { font-size: 28px; }
+  .admin-dashboard .panel-heading h2 { font-size: 19px; }
+}
+
+@media (max-width: 560px) {
+  .admin-dashboard .dashboard-title-row h1 { font-size: 24px; }
+  .admin-dashboard .stat-top { font-size: 12px; }
+  .admin-dashboard .stat-foot { font-size: 12px; }
+  .admin-dashboard .period-switch button { font-size: 12px; }
+  .admin-dashboard .chart-y-labels,
+  .admin-dashboard .chart-x-labels { font-size: 11px; }
+  .admin-dashboard .orders-table-wrap th { font-size: 11px; }
+  .admin-dashboard .orders-table-wrap td { font-size: 12px; }
+  .admin-dashboard .channel-list li,
+  .admin-dashboard .channel-list li > span:first-child { font-size: 12px; }
+}
+/* Keep both admin shells on the same typography scale. */
+.workspace-shell,
+.admin-dashboard {
+  font-family: 'DM Sans', Inter, Arial, sans-serif;
+  font-size: 16px;
+}
+.workspace-shell .workspace-brand,
+.admin-dashboard .admin-brand { font-size: 22px; }
+.workspace-shell .workspace-sidebar nav a,
+.admin-dashboard .admin-nav a { font-size: 16px; }
+.workspace-shell .workspace-search input,
+.admin-dashboard .dashboard-search input { font-family: inherit; font-size: 16px; }
+.workspace-shell .workspace-role,
+.workspace-shell .date-label,
+.admin-dashboard .role-pill,
+.admin-dashboard .offline-pill { font-size: 14px; }
+.workspace-shell .workspace-title h1,
+.admin-dashboard .dashboard-title-row h1 { font-size: 36px; }
+.workspace-shell .workspace-title p,
+.workspace-shell .card-heading p,
+.workspace-shell .workspace-card > p,
+.admin-dashboard .panel-heading p { font-size: 15px; }
+.workspace-shell .workspace-card td,
+.admin-dashboard .orders-table-wrap td { font-size: 14px; }
+.workspace-shell .primary-button,
+.workspace-shell .secondary-button,
+.workspace-shell .tabs button,
+.admin-dashboard .export-button,
+.admin-dashboard .period-switch button { font-size: 15px; }
+
+@media (max-width: 760px) {
+  .workspace-shell .workspace-title h1,
+  .admin-dashboard .dashboard-title-row h1 { font-size: 28px; }
+  .workspace-shell .workspace-sidebar nav a { font-size: 14px; }
+}
+@media (max-width: 560px) {
+  .admin-dashboard .dashboard-title-row h1 { font-size: 24px; }
+  .admin-dashboard .period-switch button,
+  .admin-dashboard .export-button { font-size: 12px; }
+}
