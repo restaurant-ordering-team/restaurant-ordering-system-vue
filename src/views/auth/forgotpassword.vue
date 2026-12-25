@@ -35,7 +35,7 @@ async function requestCode() {
   try {
     const response = await authApi.forgotPassword({ email: email.value.trim() })
     codeSent.value = true
-    successMessage.value = response.data?.message || t('auth.codeSentFallback')
+    successMessage.value = response.apiMessage || response.data?.message || t('auth.codeSentFallback')
   } catch (error) {
     errorMessage.value =
       error.response?.data?.message ||
@@ -59,7 +59,7 @@ async function resetPassword() {
       otp: otp.value.trim(),
       newPassword: newPassword.value,
     })
-    successMessage.value = response.data?.message || t('auth.resetSuccessFallback')
+    successMessage.value = response.apiMessage || response.data?.message || t('auth.resetSuccessFallback')
     otp.value = ''
     newPassword.value = ''
     confirmPassword.value = ''

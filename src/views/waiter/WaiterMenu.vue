@@ -1,63 +1,49 @@
 <script setup>
-import { ref, computed } from "vue";
+import { ref, computed, onMounted } from "vue";
 import { RouterLink } from "vue-router";
 import WaiterMenuCard from "../../components/waiter/WaiterMenuCard.vue";
+import { menuItemApi } from "../../api/menuItemApi";
 
 const search = ref("");
 const category = ref("All");
 
-const products = ref([
-  {
-    id: 1,
-    name: "Cheese Burger",
-    category: "Food",
-    price: 8.5,
-    available: true,
-    image: "https://i.pinimg.com/736x/12/19/2b/12192b9312b0e6f39b3c038638dff455.jpg",
-  },
-  {
-    id: 2,
-    name: "Margherita Pizza",
-    category: "Food",
-    price: 12,
-    available: true,
-    image: "https://i.pinimg.com/736x/cf/63/7d/cf637da6ea699845769cc6c26ac8935b.jpg",
-  },
-  {
-    id: 3,
-    name: "Fried Chicken",
-    category: "Food",
-    price: 9,
-    available: true,
-    image: "https://i.pinimg.com/1200x/77/a5/9f/77a59fbdefff59e775c80a5d961cc2e3.jpg",
-  },
-  {
-    id: 4,
-    name: "Orange Juice",
-    category: "Drinks",
-    price: 3.5,
-    available: true,
-    image: "https://i.pinimg.com/1200x/74/f3/26/74f3264af9804ca20f427d95b7e74305.jpg",
-  },
-  {
-    id: 5,
-    name: "Iced Coffee",
-    category: "Drinks",
-    price: 4,
-    available: true,
-    image: "https://i.pinimg.com/736x/9e/b4/26/9eb4266ffbf1a31e65852fc0d5408814.jpg",
-  },
-  {
-    id: 6,
-    name: "Chocolate Cake",
-    category: "Desserts",
-    price: 5,
-    available: true,
-    image: "https://i.pinimg.com/736x/69/eb/4b/69eb4b5e2526e27fb6ae7e84147de0b1.jpg",
-  },
-]);
+const products = ref([]);
+const loading = ref(true);
+const error = ref("");
+const notice = ref("");
 
-const categories = ["All", "Food", "Drinks", "Desserts"];
+function unwrapList(value) {
+  let current = value;
+  for (let depth = 0; depth < 5; depth += 1) {
+    if (Array.isArray(current)) return current;
+    if (!current || typeof current !== "object") return [];
+    current = current.content ?? current.menuItems ?? current.items ?? current.data ?? current.results;
+  }
+  return Array.isArray(current) ? current : [];
+}
+
+async function loadMenu() {
+  loading.value = true;
+  error.value = "";
+  try {
+    const { data } = await menuItemApi.getAll();
+    products.value = unwrapList(data).filter((item) => item.isAvailable !== false).map((item) => ({
+      id: item.id ?? item._id,
+      name: item.name || "Menu item",
+      category: item.categoryName || item.category?.name || "Menu",
+      price: Number(item.price || 0),
+      available: item.isAvailable !== false,
+      image: item.imageUrl || item.images?.find((image) => image.primary)?.url || "",
+    }));
+  } catch (requestError) {
+    error.value = requestError.response?.data?.message || "Could not load the live menu.";
+  } finally {
+    loading.value = false;
+  }
+}
+
+onMounted(loadMenu);
+const categories = computed(() => ["All", ...new Set(products.value.map((product) => product.category).filter(Boolean))]);
 
 const filteredProducts = computed(() =>
   products.value.filter(
@@ -68,8 +54,9 @@ const filteredProducts = computed(() =>
 );
 
 function addToCart(product) {
-  const cart = JSON.parse(localStorage.getItem("waiter_cart") || "[]");
-  const existing = cart.find((item) => item.id === product.id);
+  let cart = [];
+  try { const saved = JSON.parse(localStorage.getItem("waiter_cart") || "[]"); cart = Array.isArray(saved) ? saved : []; } catch { cart = []; }
+  const existing = cart.find((item) => String(item.id) === String(product.id));
 
   if (existing) {
     existing.quantity++;
@@ -78,12 +65,15 @@ function addToCart(product) {
   }
 
   localStorage.setItem("waiter_cart", JSON.stringify(cart));
-  alert(`${product.name} added to cart`);
+  notice.value = `${product.name} added to the order.`;
+  error.value = "";
 }
 </script>
 
 <template>
   <div>
+    <p v-if="error" role="alert" class="mb-5 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{{ error }}</p>
+    <p v-else-if="notice" role="status" class="mb-5 rounded-xl border border-green-200 bg-green-50 p-3 text-sm text-green-800">{{ notice }}</p>
     <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
       <div>
         <h1 class="text-2xl font-bold">Food & Drinks</h1>
@@ -120,7 +110,8 @@ function addToCart(product) {
       </button>
     </div>
 
-    <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+    <p v-if="loading" role="status" class="py-10 text-center text-gray-500">Loading menu…</p>
+    <div v-else class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
       <WaiterMenuCard
         v-for="product in filteredProducts"
         :key="product.id"

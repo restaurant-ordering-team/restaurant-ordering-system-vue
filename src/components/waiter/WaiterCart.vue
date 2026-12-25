@@ -76,7 +76,7 @@ defineEmits(["increase", "decrease", "remove", "checkout"]);
       </div>
 
       <div class="flex justify-between text-sm text-gray-500">
-        <span>Tax (10%)</span>
+        <span>Tax</span>
         <span>${{ tax.toFixed(2) }}</span>
       </div>
 

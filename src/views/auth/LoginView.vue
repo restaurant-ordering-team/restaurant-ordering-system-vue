@@ -19,6 +19,7 @@ import {
 import heroDishImg from '../../assets/hero-dish.jpg'
 import LanguageSwitcher from '../../components/common/LanguageSwitcher.vue'
 import { authApi } from '../../api/authApi'
+import { clearAuthToken, setAuthToken } from '../../api/tokenStorage'
 import { useI18n } from '../../stores/i18n'
 
 const route = useRoute()
@@ -47,7 +48,7 @@ function normalizeRoles(value) {
 }
 
 function clearStoredSession() {
-  localStorage.removeItem('token')
+  clearAuthToken()
   localStorage.removeItem('user')
 }
 
@@ -58,7 +59,7 @@ async function saveLogin(data) {
   if (!token) {
     throw new Error('The sign-in service returned no login token. Check the deployed API URL and try again.')
   }
-  localStorage.setItem('token', token)
+  setAuthToken(token, rememberMe.value)
   let roles = normalizeRoles(user?.roles || user?.authorities || user?.role || response?.roles || response?.role)
   if (!roles.length && token) {
     try {
@@ -74,7 +75,10 @@ async function saveLogin(data) {
     profile = profileData?.user || profileData
     const profileRoles = normalizeRoles(profile?.roles || profile?.authorities || profile?.role)
     roles = [...new Set([...roles, ...profileRoles])]
-  } catch { /* Keep the role data returned by login when profile lookup is unavailable. */ }
+  } catch (error) {
+    if (error.response?.status === 401) throw error
+    /* Keep the role data returned by login when profile lookup is unavailable. */
+  }
   const username = user?.username || user?.email || profile?.username || profile?.email
   if (username) localStorage.setItem('user', JSON.stringify({ ...user, ...profile, username, roles }))
   const roleNames = roles
@@ -82,7 +86,11 @@ async function saveLogin(data) {
     ? '/admin/dashboard'
     : roleNames.includes('KITCHEN_STAFF')
       ? '/kitchen'
-      : '/'
+      : roleNames.includes('CASHIER')
+        ? '/cashier'
+        : roleNames.includes('WAITER')
+          ? '/waiter/dashboard'
+          : '/'
   const requested = typeof route.query.redirect === 'string' ? route.query.redirect : ''
   const safeRequested = requested.startsWith('/') && !requested.startsWith('//')
   const allowed =
@@ -143,8 +151,8 @@ async function handleSubmit() {
   try {
     const identifier = email.value.trim()
     const credentials = identifier.includes('@')
-      ? { email: identifier, password: password.value }
-      : { username: identifier, password: password.value }
+      ? { email: identifier, password: password.value, rememberMe: rememberMe.value }
+      : { username: identifier, password: password.value, rememberMe: rememberMe.value }
     const { data } = await authApi.login(credentials)
     await saveLogin(data)
   } catch (error) {

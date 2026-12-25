@@ -1,4 +1,5 @@
 <script setup>
+import { clearAuthToken } from '../../api/tokenStorage'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import {
@@ -134,7 +135,7 @@ async function removeAddress(item) {
 }
 
 function logout() {
-  localStorage.removeItem('token')
+  clearAuthToken()
   localStorage.removeItem('user')
   window.location.href = '/login'
 }

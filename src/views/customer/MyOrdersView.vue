@@ -16,6 +16,7 @@ import {
   XCircle,
 } from 'lucide-vue-next'
 import { orderApi } from '../../api/orderApi'
+import { clearAuthToken, getAuthToken } from '../../api/tokenStorage'
 import { useI18n } from '../../stores/i18n'
 
 const route = useRoute()
@@ -88,7 +89,7 @@ function statusMeta(value) {
 
 async function loadOrders() {
   error.value = ''
-  const token = localStorage.getItem('token')
+  const token = getAuthToken()
   if (!token) {
     orders.value = guestOrders()
     loading.value = false
@@ -103,7 +104,7 @@ async function loadOrders() {
     orders.value = [...remote, ...guestOrders().filter(order => !remoteIds.has(String(order.id ?? order._id)))]
   } catch (e) {
     if (e.response?.status === 401) {
-      localStorage.removeItem('token')
+      clearAuthToken()
       orders.value = guestOrders()
     } else {
       error.value = e.response?.data?.message || 'We couldn’t load your orders. Please try again.'

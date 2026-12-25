@@ -27,14 +27,10 @@ export const categoryApi = {
   getManage() { return api.get('/categories/manage') },
   getById(id) { return api.get(`/categories/${id}`) },
   create(category) {
-    return api.post('/categories', toCategoryFormData(category), {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    })
+    return api.post('/categories', toCategoryFormData(category))
   },
   update(id, category) {
-    return api.put(`/categories/${id}`, toCategoryFormData(category), {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    })
+    return api.put(`/categories/${id}`, toCategoryFormData(category))
   },
   delete(id) { return api.delete(`/categories/${id}`) },
 }

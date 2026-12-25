@@ -1,8 +1,9 @@
 import api from "./axios";
+import { clearAuthToken, getAuthToken } from './tokenStorage'
 
 export const authApi = {
-     login(credantails){
-          return api.post('/auth/login', credantails)
+     login(credentials){
+          return api.post('/auth/login', credentials)
      },
      googleLogin(idToken) {
           return api.post('/auth/google/login', { idToken })
@@ -24,9 +25,9 @@ export const authApi = {
           return api.post('/contact', data)
      },
      logout() {
-          const request = localStorage.getItem('token') ? api.post('/auth/logout') : Promise.resolve()
+          const request = getAuthToken() ? api.post('/auth/logout') : Promise.resolve()
           return request.finally(() => {
-               localStorage.removeItem('token')
+               clearAuthToken()
                localStorage.removeItem('user')
           })
      },

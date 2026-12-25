@@ -1,4 +1,5 @@
 <script setup>
+import { clearAuthToken } from '../../api/tokenStorage'
 import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import {
@@ -86,7 +87,7 @@ function formatDate(val) {
 }
 
 function logout() {
-  localStorage.removeItem('token')
+  clearAuthToken()
   localStorage.removeItem('user')
   window.location.href = '/login'
 }

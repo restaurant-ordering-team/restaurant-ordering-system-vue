@@ -25,8 +25,8 @@ async function submitMessage() {
   success.value = ''
   loading.value = true
   try {
-    const { data } = await authApi.sendContactMessage(form.value)
-    success.value = data?.message || t('contact.sentFallback')
+    const response = await authApi.sendContactMessage(form.value)
+    success.value = response.apiMessage || response.data?.message || t('contact.sentFallback')
     form.value = { name: '', email: '', subject: '', message: '' }
   } catch (requestError) {
     error.value = requestError.response?.data?.message || 'We couldn’t send your message. Please try again.'

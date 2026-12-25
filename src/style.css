@@ -8,6 +8,14 @@
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  --brand-accent: #c2410c;
+  --brand-accent-hover: #9a3412;
+  --brand-espresso: #23140e;
+  --brand-ink: #231915;
+  --brand-muted: #786a61;
+  --surface-canvas: #faf8f5;
+  --surface-card: #fffcfa;
+  --border-soft: #e8dfd6;
   --font-en: 'Inter', system-ui, -apple-system, sans-serif;
   --font-en-display: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
   /* Put clean sans-serif Latin fonts before Battambang so numbers & English words never use serif glyphs */
@@ -26,6 +34,18 @@ body {
   min-width: 320px;
   overflow-x: clip;
   font-family: var(--font-en);
+  background: var(--surface-canvas);
+  color: var(--brand-ink);
+}
+
+:where(.customer-app, .auth-app, .admin-dashboard, .workspace-shell, .kitchen-app, .cashier-workspace, .waiter-app) {
+  --accent: var(--brand-accent);
+  --accent-hover: var(--brand-accent-hover);
+  --ink: var(--brand-ink);
+  --muted: var(--brand-muted);
+  --canvas: var(--surface-canvas);
+  --card: var(--surface-card);
+  --border: var(--border-soft);
 }
 
 /* Khmer language typography: clean Battambang for Khmer script + Inter/Plus Jakarta Sans for Latin/numbers */

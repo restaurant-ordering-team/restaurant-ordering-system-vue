@@ -161,7 +161,7 @@ const messages = {
     'cart.service': 'Service',
     'cart.atTable': 'At the table',
     'cart.total': 'Total',
-    'cart.checkoutBtn': 'Continue to checkout',
+    'cart.checkoutBtn': 'Buy now',
     'cart.taxNote': 'Final amount may include applicable taxes.',
 
     // Checkout Page
@@ -557,7 +557,7 @@ const messages = {
     'cart.service': 'សេវាកម្ម',
     'cart.atTable': 'បម្រើនៅតុ',
     'cart.total': 'សរុប',
-    'cart.checkoutBtn': 'បន្តទៅការទូទាត់',
+    'cart.checkoutBtn': 'ទិញឥឡូវនេះ',
     'cart.taxNote': 'ចំនួនទឹកប្រាក់ចុងក្រោយអាចរួមបញ្ចូលពន្ធដែលពាក់ព័ន្ធ។',
 
     // Checkout Page

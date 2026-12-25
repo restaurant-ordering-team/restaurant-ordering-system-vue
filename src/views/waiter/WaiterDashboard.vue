@@ -8,25 +8,58 @@ import {
   DollarSign,
   Utensils,
 } from "lucide-vue-next";
+import { orderApi } from "../../api/orderApi";
+import { tableApi } from "../../api/tableApi";
+import { useCurrentUser } from "../../composables/useCurrentUser";
 
+const { name: currentUserName } = useCurrentUser();
 const orders = ref([]);
 const tables = ref([]);
+const loading = ref(true);
+const error = ref("");
 
-function loadData() {
-  orders.value = JSON.parse(localStorage.getItem("waiter_orders") || "[]");
+function unwrapList(value, keys = ["content", "items", "data", "results"]) {
+  let current = value;
+  for (let depth = 0; depth < 5; depth += 1) {
+    if (Array.isArray(current)) return current;
+    if (!current || typeof current !== "object") return [];
+    const key = keys.find((candidate) => Object.hasOwn(current, candidate));
+    if (!key) return [];
+    current = current[key];
+  }
+  return Array.isArray(current) ? current : [];
+}
 
-  tables.value = JSON.parse(
-    localStorage.getItem("waiter_tables") || "null",
-  ) || [
-    { id: 1, name: "Table 01", capacity: 4, status: "Available" },
-    { id: 2, name: "Table 02", capacity: 2, status: "Available" },
-    { id: 3, name: "Table 03", capacity: 6, status: "Available" },
-    { id: 4, name: "Table 04", capacity: 4, status: "Available" },
-    { id: 5, name: "Table 05", capacity: 4, status: "Available" },
-    { id: 6, name: "Table 06", capacity: 8, status: "Available" },
-  ];
-
-  localStorage.setItem("waiter_tables", JSON.stringify(tables.value));
+async function loadData() {
+  loading.value = true;
+  error.value = "";
+  try {
+    const [orderResponse, tableResponse] = await Promise.all([orderApi.getAll(), tableApi.getAll()]);
+    const remoteTables = unwrapList(tableResponse.data, ["content", "tables", "items", "data", "results"]);
+    const tableById = new Map(remoteTables.map((table) => [String(table.id ?? table._id), table]));
+    tables.value = remoteTables.map((table) => ({
+      id: table.id ?? table._id,
+      name: `Table ${String(table.tableNumber ?? table.id).padStart(2, "0")}`,
+      capacity: Number(table.seats ?? 0),
+      status: String(table.status).toUpperCase() === "OCCUPIED" ? "Occupied" : "Available",
+    }));
+    orders.value = unwrapList(orderResponse.data, ["content", "orders", "items", "data", "results"]).map((order) => {
+      const session = order.session ?? order.diningSession ?? {};
+      const table = tableById.get(String(session.tableId ?? order.tableId));
+      return {
+        id: order.id ?? order._id,
+        table: table ? `Table ${String(table.tableNumber ?? table.id).padStart(2, "0")}` : "Table —",
+        customer: String(order.remarks || "Walk-in Customer").replace(/^Customer:\s*/, ""),
+        total: Number(order.totalAmount || 0),
+        status: String(order.status || "PENDING").replaceAll("_", " ").toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase()),
+        paymentStatus: String(session.status || "").toUpperCase() === "CLOSED" ? "Paid" : "Unpaid",
+      };
+    });
+  } catch (requestError) {
+    error.value = requestError.response?.data?.message || "Could not load waiter workspace data.";
+  } finally {
+    loading.value = false;
+  }
 }
 
 onMounted(loadData);
@@ -42,7 +75,7 @@ const pendingOrders = computed(
 const todaySales = computed(() =>
   orders.value
     .filter((o) => o.paymentStatus === "Paid")
-    .reduce((sum, o) => sum + o.total, 0),
+    .reduce((sum, o) => sum + Number(o.total || 0), 0),
 );
 
 const stats = computed(() => [
@@ -75,9 +108,11 @@ const stats = computed(() => [
 
 <template>
   <div>
+    <p v-if="error" role="alert" class="mb-5 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{{ error }}</p>
+    <p v-else-if="loading" role="status" class="mb-5 text-sm text-gray-500">Loading dashboard…</p>
     <div class="mb-8">
       <h1 class="text-2xl font-bold">Dashboard</h1>
-      <p class="mt-1 text-sm text-gray-500">Welcome back, John!</p>
+      <p class="mt-1 text-sm text-gray-500">Welcome back, {{ currentUserName }}.</p>
     </div>
 
     <div class="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
@@ -108,7 +143,7 @@ const stats = computed(() => [
           </RouterLink>
         </div>
 
-        <div v-if="!orders.length" class="py-10 text-center text-gray-400">
+        <div v-if="!orders.length && !loading" class="py-10 text-center text-gray-400">
           No orders yet.
         </div>
 

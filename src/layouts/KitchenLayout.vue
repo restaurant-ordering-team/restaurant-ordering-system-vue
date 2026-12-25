@@ -2,6 +2,8 @@
 import { ref, provide, computed, onMounted, onUnmounted, watch } from "vue";
 import KitchenSidebar from "../components/kitchen/KitchenSidebar.vue";
 import KitchenHeader from "../components/kitchen/KitchenHeader.vue";
+import { orderApi } from "../api/orderApi";
+import { tableApi } from "../api/tableApi";
 import { useI18n } from "../stores/i18n";
 
 const { locale, translateWithGoogle } = useI18n();
@@ -72,70 +74,77 @@ watch(locale, (value) => {
   else restoreEnglish(kitchenRoot.value);
 });
 
-onUnmounted(() => observer?.disconnect());
+onUnmounted(() => {
+  observer?.disconnect();
+  clearInterval(refreshTimer);
+});
 
-const orders = ref([
-  {
-    id: "ORD-001",
-    table: "T01",
-    customer: "Customer 01",
-    items: [
-      { name: "Pizza", quantity: 2, note: "No onions" },
-      { name: "Coca-Cola", quantity: 2, note: "" },
-    ],
-    status: "Pending",
-    time: "10:30 AM",
-    date: "2026-12-11",
-  },
-  {
-    id: "ORD-002",
-    table: "T02",
-    customer: "Customer 02",
-    items: [{ name: "Burger", quantity: 1, note: "Extra cheese" }],
-    status: "Preparing",
-    time: "10:35 AM",
-    date: "2026-12-11",
-  },
-  {
-    id: "ORD-003",
-    table: "T03",
-    customer: "Customer 03",
-    items: [
-      { name: "Pasta", quantity: 2, note: "" },
-      { name: "Orange Juice", quantity: 1, note: "" },
-    ],
-    status: "Ready",
-    time: "10:40 AM",
-    date: "2026-12-11",
-  },
-  {
-    id: "ORD-004",
-    table: "T04",
-    customer: "Customer 04",
-    items: [{ name: "Grilled Meat", quantity: 2, note: "Less spicy" }],
-    status: "Pending",
-    time: "10:45 AM",
-    date: "2026-12-11",
-  },
-  {
-    id: "ORD-005",
-    table: "T05",
-    customer: "Customer 05",
-    items: [{ name: "Salad", quantity: 1, note: "" }],
-    status: "Preparing",
-    time: "10:50 AM",
-    date: "2026-12-11",
-  },
-  {
-    id: "ORD-006",
-    table: "T06",
-    customer: "Customer 06",
-    items: [{ name: "Fried Chicken", quantity: 3, note: "" }],
-    status: "Pending",
-    time: "10:55 AM",
-    date: "2026-12-11",
-  },
-]);
+const orders = ref([]);
+const orderError = ref("");
+const orderLoading = ref(true);
+const updatingOrders = ref(new Set());
+let refreshTimer;
+
+function unwrapOrders(value) {
+  let current = value;
+  for (let depth = 0; depth < 5; depth += 1) {
+    if (Array.isArray(current)) return current;
+    if (!current || typeof current !== "object") return [];
+    current = current.content ?? current.items ?? current.orders ?? current.results ?? current.data;
+  }
+  return Array.isArray(current) ? current : [];
+}
+
+function displayStatus(value) {
+  const status = String(value || "Pending").toLowerCase().replaceAll("_", " ");
+  if (status.includes("prepar")) return "Preparing";
+  if (status.includes("ready")) return "Ready";
+  if (status.includes("complete") || status.includes("served") || status.includes("paid")) return "Completed";
+  if (status.includes("cancel")) return "Cancelled";
+  return "Pending";
+}
+
+function normalizeOrder(order, tableById) {
+  const lines = order.items ?? order.orderItems ?? order.lines ?? [];
+  const tableId = order.session?.tableId ?? order.diningSession?.tableId;
+  const tableValue = order.table?.name ?? order.table?.tableNumber ?? order.tableName ?? order.tableNumber ?? tableById.get(String(tableId))?.tableNumber;
+  const createdAt = order.createdAt ?? order.orderDate ?? order.date ?? order.created_at;
+  const timestamp = createdAt ? new Date(createdAt) : null;
+  return {
+    ...order,
+    apiId: order.id ?? order._id ?? order.orderNumber,
+    id: String(order.orderNumber ?? order.id ?? order._id ?? "—"),
+    table: tableValue == null ? "—" : String(tableValue).startsWith("T") ? String(tableValue) : `T${String(tableValue).padStart(2, "0")}`,
+    customer: order.customer?.name ?? order.customerName ?? order.guest?.name ?? order.user?.name ?? "Guest",
+    items: (Array.isArray(lines) ? lines : []).map((line) => {
+      const item = line.menuItem ?? line.item ?? line.product ?? line;
+      return {
+        name: item.name ?? item.title ?? line.menuItemName ?? line.name ?? "Menu item",
+        quantity: Number(line.quantity ?? line.count ?? 1),
+        note: line.note ?? line.remarks ?? line.specialInstructions ?? "",
+      };
+    }),
+    status: displayStatus(order.status),
+    time: timestamp && !Number.isNaN(timestamp.getTime())
+      ? timestamp.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+      : "—",
+  };
+}
+
+async function loadOrders() {
+  orderLoading.value = true;
+  try {
+    const [response, tablesResponse] = await Promise.all([orderApi.getAll(), tableApi.getAll()]);
+    const tableList = unwrapOrders(tablesResponse?.data);
+    const tableById = new Map(tableList.map(table => [String(table.id ?? table._id), table]));
+    orders.value = unwrapOrders(response?.data).map(order => normalizeOrder(order, tableById));
+    orderError.value = "";
+  } catch (error) {
+    orderError.value = error.response?.data?.message || "Orders could not be loaded. Check the API connection and retry.";
+  } finally {
+    orderLoading.value = false;
+  }
+}
 
 const counts = computed(() => ({
   all: orders.value.length,
@@ -145,11 +154,21 @@ const counts = computed(() => ({
   history: orders.value.filter((o) => o.status === "Completed").length,
 }));
 
-function updateOrderStatus(id, status) {
+async function updateOrderStatus(id, status) {
   const order = orders.value.find((item) => item.id === id);
-
-  if (order) {
+  if (!order || updatingOrders.value.has(id)) return;
+  updatingOrders.value = new Set(updatingOrders.value).add(id);
+  orderError.value = "";
+  try {
+    const apiStatus = status.toLowerCase().replaceAll(" ", "_");
+    await orderApi.updateStatus(order.apiId, apiStatus);
     order.status = status;
+  } catch (error) {
+    orderError.value = error.response?.data?.message || "Order status could not be updated. Please retry.";
+  } finally {
+    const next = new Set(updatingOrders.value);
+    next.delete(id);
+    updatingOrders.value = next;
   }
 }
 
@@ -166,6 +185,14 @@ provide("kitchenCounts", counts);
 provide("updateOrderStatus", updateOrderStatus);
 provide("completeOrder", completeOrder);
 provide("getOrderById", getOrderById);
+provide("kitchenOrderError", orderError);
+provide("kitchenOrderLoading", orderLoading);
+provide("reloadKitchenOrders", loadOrders);
+
+onMounted(() => {
+  loadOrders();
+  refreshTimer = setInterval(loadOrders, 30000);
+});
 </script>
 
 <template>
@@ -176,6 +203,11 @@ provide("getOrderById", getOrderById);
       <KitchenHeader />
 
       <main class="kitchen-content px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <div v-if="orderError" class="kitchen-feedback kitchen-feedback-error" role="alert">
+          <span>{{ orderError }}</span>
+          <button type="button" @click="loadOrders">Retry</button>
+        </div>
+        <div v-else-if="orderLoading && !orders.length" class="kitchen-feedback" role="status">Loading live orders…</div>
         <RouterView />
       </main>
     </div>
@@ -196,6 +228,9 @@ provide("getOrderById", getOrderById);
 .kitchen-app .form-control:focus,
 .kitchen-app .form-select:focus { border-color: #c2410c; box-shadow: 0 0 0 .25rem rgba(194,65,12,.12); }
 .kitchen-app .progress-bar { background-color: #c2410c !important; }
+.kitchen-feedback { margin: 0 0 1rem; padding: .85rem 1rem; border: 1px solid #e8dfd6; border-radius: .9rem; background: #fff; color: #786a61; font-size: .875rem; }
+.kitchen-feedback-error { display: flex; align-items: center; justify-content: space-between; gap: 1rem; border-color: #f1c9bf; background: #fff5f0; color: #8a452d; }
+.kitchen-feedback button { flex: none; padding: .4rem .7rem; border: 1px solid #e3c2b4; border-radius: .6rem; background: white; color: #8a452d; font-weight: 600; }
 .kitchen-main { min-height: 100vh; }
 .kitchen-content { max-width: 1680px; margin-inline: auto; }
 @media (min-width: 768px) { .kitchen-main { margin-left: 15.5rem; } }

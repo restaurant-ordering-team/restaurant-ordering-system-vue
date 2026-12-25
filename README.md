@@ -1,38 +1,52 @@
-# restaurant-ordering-system-vue
+# Bistro.Order
 
-This template should help get you started developing with Vue 3 in Vite.
+Bistro.Order is a Vue 3 restaurant ordering interface with customer ordering and separate admin, kitchen, waiter, and cashier workspaces.
 
-## Recommended IDE Setup
+## Requirements
 
-[VS Code](https://code.visualstudio.com/) + [Vue (Official)](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur).
+- Node.js 22.18 or newer (or 24.12 or newer)
+- npm
+- The restaurant API server for live menu, table, order, and payment data
 
-## Recommended Browser Setup
+The frontend expects the API server at `http://localhost:8082` during local development. Vite proxies `/api` and `/uploads` to that server.
 
-- Chromium-based browsers (Chrome, Edge, Brave, etc.):
-  - [Vue.js devtools](https://chromewebstore.google.com/detail/vuejs-devtools/nhdogjmejiglipccpnnnanhbledajbpd)
-  - [Turn on Custom Object Formatter in Chrome DevTools](http://bit.ly/object-formatters)
-- Firefox:
-  - [Vue.js devtools](https://addons.mozilla.org/en-US/firefox/addon/vue-js-devtools/)
-  - [Turn on Custom Object Formatter in Firefox DevTools](https://fxdx.dev/firefox-devtools-custom-object-formatters/)
-
-## Customize configuration
-
-See [Vite Configuration Reference](https://vite.dev/config/).
-
-## Project Setup
+## Run locally
 
 ```sh
 npm install
-```
-
-### Compile and Hot-Reload for Development
-
-```sh
+cp .env.example .env.local
 npm run dev
 ```
 
-### Compile and Minify for Production
+Open the URL printed by Vite. Start the API server separately before using features that need live restaurant data. If it runs elsewhere, set `VITE_API_BASE_URL` in `.env.local` to its API base URL. Vite proxy targets can be changed in `vite.config.js`.
+
+## Production build
 
 ```sh
 npm run build
+npm run preview
+```
+
+Set `VITE_API_BASE_URL` to the deployed API URL when building for a separately hosted API. The production host must also serve `index.html` for client-side routes such as `/menu`, `/kitchen`, and `/admin/dashboard`.
+
+## Available workspaces
+
+- Customer: browse the menu, manage a cart, place orders, view order history, and contact the restaurant.
+- Admin: manage menu items, categories, users, tables, addresses, orders, reports, settings, and backups.
+- Kitchen: review live orders and move them through pending, preparing, and ready states.
+- Waiter: manage tables and create and review orders.
+- Cashier: review orders and record payments.
+
+Staff pages require a signed-in account with the matching role. The API remains the source of truth for live orders, menu data, and payment records.
+
+## Optional sign-in integration
+
+Set `VITE_GOOGLE_CLIENT_ID` to enable the Google sign-in button. Email/password sign-in uses the configured restaurant API.
+
+## Project commands
+
+```sh
+npm run dev       # start the development server
+npm run build     # create the production bundle
+npm run preview   # serve the production bundle locally
 ```

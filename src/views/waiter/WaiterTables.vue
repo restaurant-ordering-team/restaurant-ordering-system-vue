@@ -2,29 +2,43 @@
 import { ref, computed, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import WaiterTableCard from "../../components/waiter/WaiterTableCard.vue";
+import { tableApi } from "../../api/tableApi";
 
 const router = useRouter();
 const filter = ref("All");
 const tables = ref([]);
+const loading = ref(false);
+const error = ref("");
 
-const defaultTables = [
-  { id: 1, name: "Table 01", capacity: 4, status: "Available" },
-  { id: 2, name: "Table 02", capacity: 2, status: "Available" },
-  { id: 3, name: "Table 03", capacity: 6, status: "Available" },
-  { id: 4, name: "Table 04", capacity: 4, status: "Available" },
-  { id: 5, name: "Table 05", capacity: 4, status: "Available" },
-  { id: 6, name: "Table 06", capacity: 8, status: "Available" },
-  { id: 7, name: "Table 07", capacity: 2, status: "Occupied" },
-  { id: 8, name: "Table 08", capacity: 6, status: "Reserved" },
-];
+function unwrapList(value) {
+  let current = value;
+  for (let depth = 0; depth < 5; depth += 1) {
+    if (Array.isArray(current)) return current;
+    if (!current || typeof current !== "object") return [];
+    current = current.content ?? current.tables ?? current.items ?? current.data ?? current.results;
+  }
+  return Array.isArray(current) ? current : [];
+}
 
-onMounted(() => {
-  tables.value =
-    JSON.parse(localStorage.getItem("waiter_tables") || "null") ||
-    defaultTables;
+async function loadTables() {
+  loading.value = true;
+  error.value = "";
+  try {
+    const { data } = await tableApi.getAll();
+    tables.value = unwrapList(data).map((table) => ({
+      id: table.id ?? table._id,
+      name: `Table ${String(table.tableNumber ?? table.id).padStart(2, "0")}`,
+      capacity: Number(table.seats ?? table.capacity ?? 0),
+      status: String(table.status || "AVAILABLE").toUpperCase() === "OCCUPIED" ? "Occupied" : "Available",
+    }));
+  } catch (requestError) {
+    error.value = requestError.response?.data?.message || "Could not load restaurant tables. Please try again.";
+  } finally {
+    loading.value = false;
+  }
+}
 
-  localStorage.setItem("waiter_tables", JSON.stringify(tables.value));
-});
+onMounted(loadTables);
 
 const filteredTables = computed(() =>
   filter.value === "All"
@@ -51,7 +65,7 @@ function chooseTable(table) {
 
     <div class="mb-6 flex flex-wrap gap-2">
       <button
-        v-for="status in ['All', 'Available', 'Occupied', 'Reserved']"
+        v-for="status in ['All', 'Available', 'Occupied']"
         :key="status"
         @click="filter = status"
         :class="[
@@ -65,6 +79,8 @@ function chooseTable(table) {
       </button>
     </div>
 
+    <p v-if="error" role="alert" class="mb-5 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{{ error }}</p>
+    <p v-else-if="loading" role="status" class="mb-5 text-sm text-gray-500">Loading tables…</p>
     <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
       <WaiterTableCard
         v-for="table in filteredTables"

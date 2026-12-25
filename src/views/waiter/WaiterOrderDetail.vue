@@ -1,50 +1,112 @@
 <script setup>
-import { ref, computed, onMounted } from "vue";
+import { ref, onMounted } from "vue";
 import { useRoute, useRouter, RouterLink } from "vue-router";
+import { orderApi } from "../../api/orderApi";
+import { tableApi } from "../../api/tableApi";
 
 const route = useRoute();
 const router = useRouter();
+const order = ref(null);
+const loading = ref(true);
+const saving = ref(false);
+const error = ref("");
+const notice = ref("");
 
-const orders = ref([]);
-const order = computed(() =>
-  orders.value.find((o) => o.id === route.params.id),
-);
-
-function loadOrders() {
-  orders.value = JSON.parse(localStorage.getItem("waiter_orders") || "[]");
+function unwrapList(value) {
+  let current = value;
+  for (let depth = 0; depth < 5; depth += 1) {
+    if (Array.isArray(current)) return current;
+    if (!current || typeof current !== "object") return [];
+    current = current.content ?? current.tables ?? current.items ?? current.data ?? current.results;
+  }
+  return Array.isArray(current) ? current : [];
 }
 
-onMounted(loadOrders);
-
-function updateStatus(status) {
-  if (!order.value) return;
-
-  order.value.status = status;
-
-  localStorage.setItem("waiter_orders", JSON.stringify(orders.value));
+async function loadOrder() {
+  loading.value = true;
+  error.value = "";
+  try {
+    const [{ data }, tablesResponse] = await Promise.all([
+      orderApi.getById(route.params.id),
+      tableApi.getAll(),
+    ]);
+    const apiOrder = data?.order || data;
+    const sessionId = apiOrder.sessionId ?? apiOrder.diningSessionId;
+    let table = null;
+    if (sessionId != null) {
+      const { data: sessionData } = await tableApi.getSession(sessionId);
+      const session = sessionData?.session || sessionData;
+      table = unwrapList(tablesResponse.data).find((entry) => String(entry.id ?? entry._id) === String(session.tableId));
+    }
+    const lines = Array.isArray(apiOrder.items) ? apiOrder.items : [];
+    const subtotal = lines.reduce((sum, item) => sum + Number(item.lineTotal ?? Number(item.priceAtPurchase || 0) * Number(item.quantity || 0)), 0);
+    order.value = {
+      id: apiOrder.id ?? apiOrder._id,
+      sessionId,
+      table: table ? `Table ${String(table.tableNumber ?? table.id).padStart(2, "0")}` : `Session ${sessionId ?? "—"}`,
+      customer: String(apiOrder.remarks || "Walk-in Customer").split(" · ")[0].replace(/^Customer:\s*/, ""),
+      notes: String(apiOrder.remarks || "").split(" · ").slice(1).join(" · "),
+      items: lines.map((item) => ({ id: item.id, name: item.menuItemName || item.name || "Menu item", quantity: item.quantity, price: item.priceAtPurchase ?? item.price ?? 0 })),
+      subtotal,
+      tax: 0,
+      total: Number(apiOrder.totalAmount ?? subtotal),
+      status: String(apiOrder.status || "PENDING").replaceAll("_", " ").toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase()),
+      paymentStatus: "Managed by cashier",
+      createdAt: apiOrder.createdAt || apiOrder.submittedAt,
+    };
+  } catch (requestError) {
+    error.value = requestError.response?.data?.message || "Could not load this order.";
+  } finally {
+    loading.value = false;
+  }
 }
 
-function cancelOrder() {
-  if (!order.value || order.value.paymentStatus === "Paid") return;
+onMounted(loadOrder);
 
-  if (!confirm("Are you sure you want to cancel this order?")) return;
+async function updateStatus(status) {
+  if (!order.value || saving.value) return;
+  saving.value = true;
+  error.value = "";
+  try {
+    await orderApi.updateStatus(order.value.id, status.toUpperCase());
+    order.value.status = status;
+  } catch (requestError) {
+    error.value = requestError.response?.data?.message || "Could not update the order status.";
+  } finally {
+    saving.value = false;
+  }
+}
 
-  order.value.status = "Cancelled";
+async function prepareBill() {
+  if (!order.value?.sessionId || saving.value) return;
+  saving.value = true;
+  error.value = "";
+  notice.value = "";
+  try {
+    const { data } = await tableApi.getSession(order.value.sessionId);
+    const session = data?.session || data;
+    if (String(session.status).toUpperCase() === "OPEN") {
+      await tableApi.billSession(order.value.sessionId, { discountAmount: 0, taxRate: 0 });
+    }
+    notice.value = "The bill is ready for the cashier to collect.";
+  } catch (requestError) {
+    error.value = requestError.response?.data?.message || "Could not prepare this session's bill.";
+  } finally {
+    saving.value = false;
+  }
+}
 
-  const tables = JSON.parse(localStorage.getItem("waiter_tables") || "[]");
-
-  const table = tables.find((t) => t.id === order.value.tableId);
-
-  if (table) table.status = "Available";
-
-  localStorage.setItem("waiter_tables", JSON.stringify(tables));
-  localStorage.setItem("waiter_orders", JSON.stringify(orders.value));
-
-  router.push("/waiter/orders");
+async function cancelOrder() {
+  if (!order.value || saving.value || !window.confirm("Cancel this order?")) return;
+  await updateStatus("Canceled");
+  if (!error.value) router.push("/waiter/orders");
 }
 </script>
 
 <template>
+  <p v-if="loading" role="status" class="rounded-2xl bg-white p-8 text-center text-gray-500">Loading order…</p>
+  <p v-if="error" role="alert" class="mb-5 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{{ error }}</p>
+  <p v-if="notice" role="status" class="mb-5 rounded-xl border border-green-200 bg-green-50 p-3 text-sm text-green-800">{{ notice }}</p>
   <div v-if="order">
     <div class="mb-6">
       <RouterLink to="/waiter/orders" class="text-sm text-blue-600">
@@ -113,7 +175,7 @@ function cancelOrder() {
           <p>
             Payment: <strong>{{ order.paymentStatus }}</strong>
           </p>
-          <p>Created: {{ new Date(order.createdAt).toLocaleString() }}</p>
+          <p>Created: {{ order.createdAt ? new Date(order.createdAt).toLocaleString() : '—' }}</p>
           <p>Notes: {{ order.notes || "No notes" }}</p>
         </div>
 
@@ -122,7 +184,7 @@ function cancelOrder() {
             v-for="status in ['Preparing', 'Ready', 'Served']"
             :key="status"
             :disabled="
-              order.paymentStatus === 'Paid' || order.status === 'Cancelled'
+              saving || order.status === 'Canceled' || order.status === 'Completed'
             "
             @click="updateStatus(status)"
             class="w-full rounded-xl border px-3 py-2 text-sm font-semibold hover:bg-gray-50 disabled:opacity-40"
@@ -131,19 +193,19 @@ function cancelOrder() {
           </button>
 
           <button
-            v-if="
-              order.paymentStatus !== 'Paid' && order.status !== 'Cancelled'
-            "
-            @click="router.push(`/waiter/billing/${order.id}`)"
-            class="w-full rounded-xl bg-blue-600 py-3 text-white"
+            v-if="order.status !== 'Canceled' && order.status !== 'Completed'"
+            :disabled="saving"
+            @click="prepareBill"
+            class="w-full rounded-xl bg-blue-600 py-3 text-white disabled:opacity-50"
           >
-            Proceed to Billing
+            {{ saving ? 'Preparing bill…' : 'Prepare bill for cashier' }}
           </button>
 
           <button
             v-if="
-              order.paymentStatus !== 'Paid' && order.status !== 'Cancelled'
+              order.status !== 'Canceled' && order.status !== 'Completed'
             "
+            :disabled="saving"
             @click="cancelOrder"
             class="w-full rounded-xl bg-red-50 py-3 text-red-600"
           >

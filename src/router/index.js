@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from "vue-router";
+import { getAuthToken } from '../api/tokenStorage'
 import LoginView from "../views/auth/LoginView.vue";
 import RegisterView from "../views/auth/RegisterView.vue";
 import ForgotPasswordView from "../views/auth/forgotpassword.vue";
@@ -27,6 +28,7 @@ import WaiterCreateOrder from "../views/waiter/WaiterCreateOrder.vue";
 import WaiterOrders from "../views/waiter/WaiterOrders.vue";
 import WaiterOrderDetail from "../views/waiter/WaiterOrderDetail.vue";
 import WaiterBilling from "../views/waiter/WaiterBilling.vue";
+import CashierView from "../views/cashier/CashierView.vue";
 
 import AdminDashboardView from "../views/admin/DashboardView.vue";
 import AddressManageView from "../views/admin/AddressManageView.vue";
@@ -181,6 +183,11 @@ const router = createRouter({
       ],
     },
     {
+      path: "/cashier",
+      component: CashierView,
+      children: [],
+    },
+    {
       path: "/waiter",
       component: WaiterLayout,
       children: [
@@ -251,7 +258,7 @@ function storedRoles() {
     // Try the signed token claims if cached profile data is missing or invalid.
   }
   try {
-    const token = localStorage.getItem('token')
+    const token = getAuthToken()
     const claims = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))
     const values = claims.role || claims.roles || claims.authorities || []
     return (Array.isArray(values) ? values : [values])
@@ -265,25 +272,28 @@ function storedRoles() {
 function roleHome(roles) {
   if (roles.includes('ADMIN')) return '/admin/dashboard'
   if (roles.includes('KITCHEN_STAFF')) return '/kitchen'
+  if (roles.includes('CASHIER')) return '/cashier'
+  if (roles.includes('WAITER')) return '/waiter/dashboard'
   return '/'
 }
 
 router.beforeEach((to) => {
-  const token = localStorage.getItem('token')
+  const token = getAuthToken()
   const roles = storedRoles()
   const isAdminRoute = to.path === '/admin' || to.path.startsWith('/admin/')
   const isKitchenRoute = to.path === '/kitchen' || to.path.startsWith('/kitchen/')
+  const isCashierRoute = to.path === '/cashier' || to.path.startsWith('/cashier/')
+  const isWaiterRoute = to.path === '/waiter' || to.path.startsWith('/waiter/')
+  const requiresSignIn = to.name === 'checkout' || isAdminRoute || isKitchenRoute || isCashierRoute || isWaiterRoute
 
-  if ((isAdminRoute || isKitchenRoute) && !token) {
+  if (requiresSignIn && !token) {
     return { name: 'login', query: { redirect: to.fullPath } }
   }
   if (isAdminRoute && !roles.includes('ADMIN')) return roleHome(roles)
   if (isKitchenRoute && !roles.includes('KITCHEN_STAFF') && !roles.includes('ADMIN')) return roleHome(roles)
-  if (to.name === 'register') {
-    const staffRoles = roles.some(role => ['ADMIN', 'KITCHEN_STAFF', 'WAITER', 'STAFF', 'MANAGER'].includes(role))
-    if (!token) return { name: 'login', query: { redirect: '/register' } }
-    if (!staffRoles) return roleHome(roles)
-  }
+  if (isCashierRoute && !roles.includes('CASHIER') && !roles.includes('ADMIN')) return roleHome(roles)
+  if (isWaiterRoute && !roles.includes('WAITER') && !roles.includes('ADMIN')) return roleHome(roles)
+  if (to.name === 'register' && token) return roleHome(roles)
   if (to.name === 'login' && token) return roleHome(roles)
   return true
 });

@@ -1,4 +1,5 @@
 import { computed, ref } from 'vue'
+import { getAuthToken } from '../api/tokenStorage'
 import { authApi } from '../api/authApi'
 import { userApi } from '../api/userApi'
 
@@ -38,7 +39,7 @@ const initials = computed(
 const avatarUrl = computed(() => user.value?.profilePictureUrl || user.value?.avatarUrl || user.value?.avatar || '')
 
 async function loadCurrentUser() {
-  if (!localStorage.getItem('token')) return
+  if (!getAuthToken()) return
   try {
     const { data } = await authApi.getProfile()
     const profile = data?.user || data
@@ -68,7 +69,7 @@ async function updateProfile(updates) {
     avatarUrl: updates.avatarUrl !== undefined ? updates.avatarUrl : current.avatarUrl,
   }
 
-  if (userId && localStorage.getItem('token')) {
+  if (userId && getAuthToken()) {
     try {
       const { data: updatedProfile } = await userApi.updateProfile(userId, {
         username: nextUser.username,

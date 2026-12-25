@@ -16,9 +16,11 @@ import {
   Clock,
   Trash2,
 } from "lucide-vue-next";
+import { useCurrentUser } from "../composables/useCurrentUser";
 
 const route = useRoute();
 const router = useRouter();
+const { name: currentUserName, role: currentUserRole, initials: currentUserInitials, avatarUrl: currentUserAvatar, loadCurrentUser } = useCurrentUser();
 
 const sidebarOpen = ref(false);
 const notificationOpen = ref(false);
@@ -123,6 +125,7 @@ function logout() {
 
 onMounted(() => {
   document.addEventListener("click", handleClickOutside);
+  loadCurrentUser();
 });
 
 onUnmounted(() => {
@@ -131,7 +134,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="min-h-screen bg-gray-50">
+  <div class="waiter-app min-h-screen bg-gray-50">
     <div
       v-if="sidebarOpen"
       @click="sidebarOpen = false"
@@ -148,8 +151,8 @@ onUnmounted(() => {
         class="flex h-20 items-center justify-between border-b border-gray-800 px-6"
       >
         <div>
-          <h1 class="text-xl font-bold">Restaurant POS</h1>
-          <p class="text-xs text-gray-400">Waiter Management</p>
+          <h1 class="text-xl font-bold">Bistro<span class="text-orange-400">.</span>Order</h1>
+          <p class="text-xs text-gray-400">Waiter workspace</p>
         </div>
 
         <button
@@ -184,15 +187,12 @@ onUnmounted(() => {
 
       <div class="border-t border-gray-800 p-4">
         <div class="mb-4 flex items-center gap-3">
-          <div
-            class="flex h-10 w-10 items-center justify-center rounded-full bg-blue-600 font-bold"
-          >
-            W
-          </div>
+          <img v-if="currentUserAvatar" :src="currentUserAvatar" :alt="currentUserName" class="h-10 w-10 rounded-full object-cover" />
+          <div v-else class="flex h-10 w-10 items-center justify-center rounded-full bg-orange-700 font-bold">{{ currentUserInitials }}</div>
 
           <div>
-            <p class="text-sm font-semibold">John Waiter</p>
-            <p class="text-xs text-gray-400">Staff Account</p>
+            <p class="text-sm font-semibold">{{ currentUserName }}</p>
+            <p class="text-xs text-gray-400">{{ currentUserRole }}</p>
           </div>
         </div>
 
@@ -368,8 +368,8 @@ onUnmounted(() => {
           </div>
 
           <div class="hidden text-right sm:block">
-            <p class="text-sm font-semibold text-gray-800">John Waiter</p>
-            <p class="text-xs text-gray-400">Waiter</p>
+            <p class="text-sm font-semibold text-gray-800">{{ currentUserName }}</p>
+            <p class="text-xs text-gray-400">{{ currentUserRole }}</p>
           </div>
         </div>
       </header>
@@ -380,3 +380,46 @@ onUnmounted(() => {
     </div>
   </div>
 </template>
+
+<style>
+.waiter-app {
+  --waiter-accent: #c2410c;
+  --waiter-ink: #231915;
+  --waiter-muted: #786a61;
+  min-height: 100dvh;
+  background: #faf8f5;
+  color: var(--waiter-ink);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+.waiter-app [class~="bg-gray-900"] { background-color: #23140e !important; }
+.waiter-app [class~="bg-gray-800"]:hover { background-color: #3b261b !important; }
+.waiter-app [class~="bg-gray-50"] { background-color: #faf8f5 !important; }
+.waiter-app [class~="bg-gray-100"] { background-color: #f2ece6 !important; }
+.waiter-app [class~="border-gray-800"] { border-color: rgba(255,255,255,.1) !important; }
+.waiter-app [class~="border-gray-100"] { border-color: #e8dfd6 !important; }
+.waiter-app [class~="bg-blue-600"] { background-color: var(--waiter-accent) !important; }
+.waiter-app [class~="bg-blue-50"] { background-color: #fff4ed !important; }
+.waiter-app [class~="bg-blue-50/70"] { background-color: rgba(255,244,237,.78) !important; }
+.waiter-app [class~="bg-blue-100"] { background-color: #ffeadb !important; }
+.waiter-app [class~="text-blue-600"],
+.waiter-app [class~="text-blue-700"] { color: var(--waiter-accent) !important; }
+.waiter-app [class~="hover:text-blue-800"]:hover { color: #7c2d12 !important; }
+.waiter-app aside { box-shadow: 12px 0 32px rgba(35,25,21,.1); }
+.waiter-app header { box-shadow: 0 8px 24px rgba(53,35,23,.035); }
+.waiter-app main .rounded-2xl.bg-white {
+  border: 1px solid #e8dfd6;
+  box-shadow: 0 3px 14px rgba(35,25,21,.045);
+}
+.waiter-app button,
+.waiter-app a,
+.waiter-app input,
+.waiter-app select,
+.waiter-app textarea { -webkit-tap-highlight-color: transparent; }
+.waiter-app :where(button, a, input, select, textarea):focus-visible {
+  outline: 3px solid rgba(194,65,12,.28);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .waiter-app *, .waiter-app *::before, .waiter-app *::after { transition-duration: .01ms !important; }
+}
+</style>

@@ -1,204 +1,166 @@
 <script setup>
 import { ref, computed, onMounted } from "vue";
-import { useRouter, RouterLink } from "vue-router";
+import { useRouter } from "vue-router";
 import WaiterMenuCard from "../../components/waiter/WaiterMenuCard.vue";
 import WaiterCart from "../../components/waiter/WaiterCart.vue";
+import { menuItemApi } from "../../api/menuItemApi";
+import { orderApi } from "../../api/orderApi";
+import { tableApi } from "../../api/tableApi";
+import { useCurrentUser } from "../../composables/useCurrentUser";
 
 const router = useRouter();
-
+const { user, loadCurrentUser } = useCurrentUser();
 const selectedTable = ref(null);
 const cart = ref([]);
 const search = ref("");
 const category = ref("All");
 const customer = ref("Walk-in Customer");
 const notes = ref("");
-
 const tables = ref([]);
-const products = ref([
-  {
-    id: 1,
-    name: "Cheese Burger",
-    category: "Food",
-    price: 8.5,
-    available: true,
-    image: "https://i.pinimg.com/736x/12/19/2b/12192b9312b0e6f39b3c038638dff455.jpg",
-  },
-  {
-    id: 2,
-    name: "Margherita Pizza",
-    category: "Food",
-    price: 12,
-    available: true,
-    image: "https://i.pinimg.com/736x/cf/63/7d/cf637da6ea699845769cc6c26ac8935b.jpg",
-  },
-  {
-    id: 3,
-    name: "Fried Chicken",
-    category: "Food",
-    price: 9,
-    available: true,
-    image: "https://i.pinimg.com/1200x/77/a5/9f/77a59fbdefff59e775c80a5d961cc2e3.jpg",
-  },
-  {
-    id: 4,
-    name: "Orange Juice",
-    category: "Drinks",
-    price: 3.5,
-    available: true,
-    image: "https://i.pinimg.com/1200x/74/f3/26/74f3264af9804ca20f427d95b7e74305.jpg",
-  },
-  {
-    id: 5,
-    name: "Iced Coffee",
-    category: "Drinks",
-    price: 4,
-    available: true,
-    image: "https://i.pinimg.com/736x/9e/b4/26/9eb4266ffbf1a31e65852fc0d5408814.jpg",
-  },
-  {
-    id: 6,
-    name: "Chocolate Cake",
-    category: "Desserts",
-    price: 5,
-    available: true,
-    image: "https://i.pinimg.com/736x/69/eb/4b/69eb4b5e2526e27fb6ae7e84147de0b1.jpg",
-  },
-]);
+const products = ref([]);
+const loading = ref(false);
+const submitting = ref(false);
+const error = ref("");
 
-const categories = ["All", "Food", "Drinks", "Desserts"];
+function unwrapList(value, keys = ["content", "items", "data", "results"]) {
+  let current = value;
+  for (let depth = 0; depth < 5; depth += 1) {
+    if (Array.isArray(current)) return current;
+    if (!current || typeof current !== "object") return [];
+    const key = keys.find((candidate) => Object.hasOwn(current, candidate));
+    if (!key) return [];
+    current = current[key];
+  }
+  return Array.isArray(current) ? current : [];
+}
 
-onMounted(() => {
-  tables.value = JSON.parse(
-    localStorage.getItem("waiter_tables") || "null",
-  ) || [
-    { id: 1, name: "Table 01", capacity: 4, status: "Available" },
-    { id: 2, name: "Table 02", capacity: 2, status: "Available" },
-    { id: 3, name: "Table 03", capacity: 6, status: "Available" },
-    { id: 4, name: "Table 04", capacity: 4, status: "Available" },
-    { id: 5, name: "Table 05", capacity: 4, status: "Available" },
-    { id: 6, name: "Table 06", capacity: 8, status: "Available" },
-  ];
+function readCart() {
+  try {
+    const value = JSON.parse(localStorage.getItem("waiter_cart") || "[]");
+    return Array.isArray(value) ? value : [];
+  } catch {
+    return [];
+  }
+}
 
-  localStorage.setItem("waiter_tables", JSON.stringify(tables.value));
+async function loadWorkspace() {
+  loading.value = true;
+  error.value = "";
+  try {
+    await loadCurrentUser();
+    const [tableResponse, menuResponse] = await Promise.all([tableApi.getAll(), menuItemApi.getAll()]);
+    tables.value = unwrapList(tableResponse.data, ["content", "tables", "items", "data", "results"]).map((table) => ({
+      id: table.id ?? table._id,
+      name: `Table ${String(table.tableNumber ?? table.id).padStart(2, "0")}`,
+      capacity: Number(table.seats ?? table.capacity ?? 0),
+      status: String(table.status || "AVAILABLE").toUpperCase() === "OCCUPIED" ? "Occupied" : "Available",
+    }));
+    products.value = unwrapList(menuResponse.data, ["content", "menuItems", "items", "data", "results"])
+      .filter((item) => item.isAvailable !== false)
+      .map((item) => ({
+        id: item.id ?? item._id,
+        name: item.name || "Menu item",
+        category: item.categoryName || item.category?.name || "Menu",
+        price: Number(item.price || 0),
+        available: item.isAvailable !== false,
+        image: item.imageUrl || item.images?.find((image) => image.primary)?.url || "",
+      }));
+    const selectedId = localStorage.getItem("waiter_selected_table");
+    selectedTable.value = tables.value.find((table) => String(table.id) === String(selectedId)) || null;
+    cart.value = readCart();
+  } catch (requestError) {
+    error.value = requestError.response?.data?.message || "Could not load the live menu and tables. Please retry.";
+  } finally {
+    loading.value = false;
+  }
+}
 
-  const tableId = JSON.parse(
-    localStorage.getItem("waiter_selected_table") || "null",
-  );
+onMounted(loadWorkspace);
 
-  selectedTable.value = tables.value.find((t) => t.id === tableId) || null;
-
-  cart.value = JSON.parse(localStorage.getItem("waiter_cart") || "[]");
-});
-
-const filteredProducts = computed(() =>
-  products.value.filter(
-    (p) =>
-      (category.value === "All" || p.category === category.value) &&
-      p.name.toLowerCase().includes(search.value.toLowerCase()),
-  ),
-);
-
-const subtotal = computed(() =>
-  cart.value.reduce((sum, item) => sum + item.price * item.quantity, 0),
-);
-
-const tax = computed(() => subtotal.value * 0.1);
-const total = computed(() => subtotal.value + tax.value);
+const categories = computed(() => ["All", ...new Set(products.value.map((product) => product.category).filter(Boolean))]);
+const filteredProducts = computed(() => products.value.filter((product) =>
+  (category.value === "All" || product.category === category.value) &&
+  product.name.toLowerCase().includes(search.value.toLowerCase())
+));
+const subtotal = computed(() => cart.value.reduce((sum, item) => sum + item.price * item.quantity, 0));
+const tax = computed(() => 0);
+const total = computed(() => subtotal.value);
 
 function saveCart() {
   localStorage.setItem("waiter_cart", JSON.stringify(cart.value));
 }
 
 function addToCart(product) {
+  error.value = "";
   if (!selectedTable.value) {
-    alert("Please select a table first.");
+    error.value = "Select an available table before adding items.";
     return;
   }
-
-  const existing = cart.value.find((i) => i.id === product.id);
-
-  if (existing) {
-    existing.quantity++;
-  } else {
-    cart.value.push({ ...product, quantity: 1 });
-  }
-
+  const existing = cart.value.find((item) => String(item.id) === String(product.id));
+  if (existing) existing.quantity += 1;
+  else cart.value.push({ ...product, quantity: 1 });
   saveCart();
 }
 
 function increaseQuantity(id) {
-  const item = cart.value.find((i) => i.id === id);
-  if (item) item.quantity++;
+  const item = cart.value.find((entry) => String(entry.id) === String(id));
+  if (item) item.quantity += 1;
   saveCart();
 }
 
 function decreaseQuantity(id) {
-  const item = cart.value.find((i) => i.id === id);
+  const item = cart.value.find((entry) => String(entry.id) === String(id));
   if (!item) return;
-
-  if (item.quantity > 1) {
-    item.quantity--;
-  } else {
-    cart.value = cart.value.filter((i) => i.id !== id);
-  }
-
+  if (item.quantity > 1) item.quantity -= 1;
+  else cart.value = cart.value.filter((entry) => String(entry.id) !== String(id));
   saveCart();
 }
 
 function removeFromCart(id) {
-  cart.value = cart.value.filter((i) => i.id !== id);
+  cart.value = cart.value.filter((entry) => String(entry.id) !== String(id));
   saveCart();
 }
 
-function placeOrder() {
-  if (!selectedTable.value) {
-    alert("Please select a table.");
+async function placeOrder() {
+  error.value = "";
+  if (!selectedTable.value || !cart.value.length) {
+    error.value = !selectedTable.value ? "Select an available table first." : "Add at least one item to this order.";
     return;
   }
-
-  if (!cart.value.length) {
-    alert("Please add products to your cart.");
+  if (!user.value?.id) {
+    error.value = "Your staff profile could not be loaded. Sign out and sign in again.";
     return;
   }
-  const currentTables = JSON.parse(
-    localStorage.getItem("waiter_tables") || "[]",
-  );
-
-  const table = currentTables.find((t) => t.id === selectedTable.value.id);
-
-  if (!table || table.status !== "Available") {
-    alert("This table is no longer available.");
-    return;
+  submitting.value = true;
+  try {
+    const { data: sessionsData } = await tableApi.getSessions({ tableId: Number(selectedTable.value.id) });
+    const sessions = unwrapList(sessionsData, ["content", "sessions", "items", "data", "results"]);
+    let session = sessions.find((entry) => String(entry.status).toUpperCase() === "OPEN");
+    if (!session) {
+      const { data } = await tableApi.openSession({
+        tableId: Number(selectedTable.value.id),
+        openedBy: Number(user.value.id),
+        guestCount: 1,
+      });
+      session = data?.session || data;
+    }
+    const remarks = [`Customer: ${customer.value.trim() || "Walk-in Customer"}`, notes.value.trim()].filter(Boolean).join(" · ").slice(0, 255);
+    const { data } = await orderApi.create({
+      sessionId: Number(session.id ?? session.sessionId),
+      remarks,
+      items: cart.value.map((item) => ({ menuItemId: Number(item.id), quantity: Number(item.quantity) })),
+    });
+    const order = data?.order || data;
+    const id = order?.id ?? order?._id;
+    if (id == null) throw new Error("The API created an order but did not return its ID.");
+    localStorage.removeItem("waiter_cart");
+    localStorage.removeItem("waiter_selected_table");
+    router.push(`/waiter/orders/${id}`);
+  } catch (requestError) {
+    error.value = requestError.response?.data?.message || requestError.message || "Could not place this order. Please retry.";
+  } finally {
+    submitting.value = false;
   }
-
-  const orders = JSON.parse(localStorage.getItem("waiter_orders") || "[]");
-
-  const order = {
-    id: "ORD" + Date.now(),
-    tableId: table.id,
-    table: table.name,
-    customer: customer.value.trim() || "Walk-in Customer",
-    items: cart.value.map((item) => ({ ...item })),
-    itemCount: cart.value.reduce((sum, item) => sum + item.quantity, 0),
-    subtotal: subtotal.value,
-    tax: tax.value,
-    total: total.value,
-    notes: notes.value,
-    status: "Pending",
-    paymentStatus: "Unpaid",
-    paymentMethod: null,
-    createdAt: new Date().toISOString(),
-  };
-
-  orders.unshift(order);
-  table.status = "Occupied";
-
-  localStorage.setItem("waiter_orders", JSON.stringify(orders));
-  localStorage.setItem("waiter_tables", JSON.stringify(currentTables));
-  localStorage.removeItem("waiter_cart");
-  localStorage.removeItem("waiter_selected_table");
-
-  router.push(`/waiter/orders/${order.id}`);
 }
 </script>
 
@@ -210,6 +172,9 @@ function placeOrder() {
         Select food and create a customer order.
       </p>
     </div>
+
+    <p v-if="error" role="alert" class="mb-5 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{{ error }}</p>
+    <p v-else-if="loading" role="status" class="mb-5 text-sm text-gray-500">Loading live menu and tables…</p>
 
     <div class="mb-6 rounded-2xl bg-white p-5 shadow-sm">
       <h2 class="mb-3 font-bold">Select Table</h2>

@@ -1,5 +1,5 @@
 ﻿<script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import {
   AlertCircle,
@@ -7,13 +7,11 @@ import {
   ArrowRight,
   ChefHat,
   Hash,
-  MapPin,
   MessageSquareText,
   ShoppingBag,
   Sparkles,
 } from 'lucide-vue-next'
 import { orderApi } from '../../api/orderApi'
-import { tableApi } from '../../api/tableApi'
 import { useCartStore } from '../../stores/cart'
 import { useI18n } from '../../stores/i18n'
 
@@ -21,10 +19,6 @@ const cart = useCartStore()
 const router = useRouter()
 const { t, tr } = useI18n()
 const sessionId = ref('')
-const address = ref('')
-const tableId = ref('')
-const tables = ref([])
-const tablesLoading = ref(false)
 const notes = ref('')
 const loading = ref(false)
 const error = ref('')
@@ -32,22 +26,6 @@ const error = ref('')
 const money = (value) =>
   new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' }).format(Number(value || 0))
 const total = computed(() => cart.subtotal)
-
-onMounted(async () => {
-  tablesLoading.value = true
-  try {
-    const { data } = await tableApi.getAll()
-    tables.value = Array.isArray(data) ? data : []
-  } catch {
-    tables.value = []
-  } finally {
-    tablesLoading.value = false
-  }
-})
-
-function tableLabel(table) {
-  return `T-${String(table.tableNumber ?? table.id).padStart(2, '0')}${table.address?.name ? ` · ${table.address.name}` : ''}`
-}
 
 function rememberOrder(order) {
   try {
@@ -69,20 +47,10 @@ async function submitOrder() {
     error.value = 'Enter the dining session ID provided by restaurant staff.'
     return
   }
-  if (!address.value.trim()) {
-    error.value = 'Enter the complete delivery address.'
-    return
-  }
-  if (!tableId.value) {
-    error.value = 'Select a table.'
-    return
-  }
   loading.value = true
   try {
     const payload = {
       sessionId: Number(sessionId.value),
-      tableId: Number(tableId.value),
-      address: address.value.trim(),
       remarks: notes.value.trim(),
       items: cart.items.map((item) => ({ menuItemId: Number(item.id), quantity: item.quantity })),
     }
@@ -97,8 +65,6 @@ async function submitOrder() {
       createdAt: order?.createdAt || new Date().toISOString(),
       remarks: notes.value.trim(),
       sessionId: Number(sessionId.value),
-      tableId: Number(tableId.value),
-      address: address.value.trim(),
     }
     rememberOrder(guestOrder)
     cart.clear()
@@ -171,39 +137,6 @@ async function submitOrder() {
             required
             class="w-full rounded-xl border border-[#dce0d5] bg-[#faf8f5] px-4 py-3 text-sm text-[#231915] placeholder:text-[#92988c] transition-all focus:border-[#c2410c] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#c2410c]/15"
           />
-        </div>
-
-        <div class="space-y-2">
-          <label for="delivery-address" class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#434f3d]">
-            <MapPin class="h-3.5 w-3.5 text-[#c2410c]" />
-            Complete address
-          </label>
-          <textarea
-            id="delivery-address"
-            v-model="address"
-            rows="3"
-            placeholder="Street, house/building, area, city..."
-            required
-            class="w-full rounded-xl border border-[#dce0d5] bg-[#faf8f5] px-4 py-3 text-sm text-[#231915] placeholder:text-[#92988c] transition-all focus:border-[#c2410c] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#c2410c]/15 resize-y"
-          />
-        </div>
-
-        <div class="space-y-2">
-          <label for="table-id" class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#434f3d]">
-            <Hash class="h-3.5 w-3.5 text-[#c2410c]" />
-            Table
-          </label>
-          <select
-            id="table-id"
-            v-model="tableId"
-            required
-            class="w-full rounded-xl border border-[#dce0d5] bg-[#faf8f5] px-4 py-3 text-sm text-[#231915] transition-all focus:border-[#c2410c] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#c2410c]/15"
-          >
-            <option value="" disabled>{{ tablesLoading ? 'Loading tables...' : 'Select a table' }}</option>
-            <option v-for="table in tables" :key="table.id" :value="table.id">
-              {{ tableLabel(table) }}
-            </option>
-          </select>
         </div>
 
         <div class="space-y-2">
