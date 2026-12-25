@@ -1,13 +1,16 @@
 ﻿<script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import {
   AlertCircle,
   ArrowRight,
   ArrowUpRight,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   ChefHat,
   Clock,
+  MapPin,
   ReceiptText,
   RefreshCw,
   Sparkles,
@@ -25,6 +28,9 @@ const { t, tr, tStatus } = useI18n()
 const orders = ref([])
 const loading = ref(true)
 const error = ref('')
+const orderFilter = ref('all')
+const expandedOrderIds = ref([])
+const orderFilters = ['all', 'active', 'completed', 'cancelled']
 
 function guestOrders() {
   try {
@@ -73,19 +79,72 @@ function money(value) {
   )
 }
 
+function orderKey(order, index = 0) {
+  return String(order?.id ?? order?._id ?? `local-${index}`)
+}
+
+function statusCode(value) {
+  return String(value || 'PENDING').trim().toUpperCase().replaceAll('-', '_').replaceAll(' ', '_')
+}
+
 function statusMeta(value) {
-  const key = String(value || 'Pending').toLowerCase().replaceAll('_', ' ')
-  if (['completed', 'delivered', 'ready', 'served'].some((s) => key.includes(s))) {
+  const key = statusCode(value)
+  if (['COMPLETED', 'DELIVERED', 'SERVED'].includes(key)) {
     return { icon: CheckCircle2, classes: 'border-[#c7dec0] bg-[#edf6ea] text-[#326130]' }
   }
-  if (['cancelled', 'rejected'].some((s) => key.includes(s))) {
+  if (['CANCELED', 'CANCELLED', 'REJECTED'].includes(key)) {
     return { icon: XCircle, classes: 'border-[#f0cbc0] bg-[#fdf0ec] text-[#9c4832]' }
   }
-  if (['preparing', 'in kitchen', 'cooking'].some((s) => key.includes(s))) {
+  if (['READY'].includes(key)) {
+    return { icon: CheckCircle2, classes: 'border-[#c7dec0] bg-[#edf6ea] text-[#326130]' }
+  }
+  if (['PREPARING', 'IN_KITCHEN', 'COOKING'].includes(key)) {
     return { icon: ChefHat, classes: 'border-[#c9d7ea] bg-[#eef3fa] text-[#3d5a80]' }
   }
   return { icon: Clock, classes: 'border-[#eadcb8] bg-[#faf4e4] text-[#84692c]' }
 }
+
+function isCancelled(order) {
+  return ['CANCELED', 'CANCELLED', 'REJECTED'].includes(statusCode(order.status))
+}
+
+function progressIndex(order) {
+  const key = statusCode(order.status)
+  if (['PREPARING', 'IN_KITCHEN', 'COOKING'].includes(key)) return 1
+  if (key === 'READY') return 2
+  if (['SERVED', 'COMPLETED', 'DELIVERED'].includes(key)) return 3
+  return 0
+}
+
+function isExpanded(order, index) {
+  return expandedOrderIds.value.includes(orderKey(order, index))
+}
+
+function toggleExpanded(order, index) {
+  const key = orderKey(order, index)
+  expandedOrderIds.value = isExpanded(order, index)
+    ? expandedOrderIds.value.filter((current) => current !== key)
+    : [...expandedOrderIds.value, key]
+}
+
+function itemPrice(line) {
+  const amount = Number(line?.unitPrice ?? line?.priceAtPurchase ?? line?.price ?? line?.unitPriceAtPurchase)
+  return Number.isFinite(amount) ? amount : null
+}
+
+function orderTotal(order) {
+  return order?.totalAmount ?? order?.total ?? order?.amount ?? order?.grandTotal ?? 0
+}
+
+const activeCount = computed(() => orders.value.filter((order) => !isCancelled(order) && !['COMPLETED', 'SERVED', 'DELIVERED'].includes(statusCode(order.status))).length)
+const completedCount = computed(() => orders.value.filter((order) => ['COMPLETED', 'SERVED', 'DELIVERED'].includes(statusCode(order.status))).length)
+const cancelledCount = computed(() => orders.value.filter(isCancelled).length)
+const filteredOrders = computed(() => orders.value.filter((order) => {
+  if (orderFilter.value === 'active') return !isCancelled(order) && !['COMPLETED', 'SERVED', 'DELIVERED'].includes(statusCode(order.status))
+  if (orderFilter.value === 'completed') return ['COMPLETED', 'SERVED', 'DELIVERED'].includes(statusCode(order.status))
+  if (orderFilter.value === 'cancelled') return isCancelled(order)
+  return true
+}))
 
 async function loadOrders() {
   error.value = ''
@@ -99,9 +158,7 @@ async function loadOrders() {
   loading.value = true
   try {
     const { data } = await orderApi.getMine()
-    const remote = unwrapOrders(data)
-    const remoteIds = new Set(remote.map(order => String(order.id ?? order._id)))
-    orders.value = [...remote, ...guestOrders().filter(order => !remoteIds.has(String(order.id ?? order._id)))]
+    orders.value = unwrapOrders(data)
   } catch (e) {
     if (e.response?.status === 401) {
       clearAuthToken()
@@ -179,6 +236,25 @@ onMounted(loadOrders)
       </button>
     </div>
 
+    <div v-if="!loading && orders.length" class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#eee5dc] bg-[#fffcfa] px-4 py-3.5 sm:px-5">
+      <div class="flex flex-wrap gap-2" role="tablist" :aria-label="tr('Filter orders')">
+        <button
+          v-for="filter in orderFilters"
+          :key="filter"
+          type="button"
+          role="tab"
+          :aria-selected="orderFilter === filter"
+          class="rounded-lg px-3 py-2 text-xs font-semibold transition"
+          :class="orderFilter === filter ? 'bg-[#c2410c] text-white shadow-sm' : 'text-[#6b7266] hover:bg-[#f6f3ee]'"
+          @click="orderFilter = filter"
+        >
+          {{ tr(filter === 'all' ? 'All orders' : filter === 'active' ? 'In progress' : filter === 'completed' ? 'Completed' : 'Cancelled') }}
+          <span class="ml-1 tabular-nums opacity-75">{{ filter === 'all' ? orders.length : filter === 'active' ? activeCount : filter === 'completed' ? completedCount : cancelledCount }}</span>
+        </button>
+      </div>
+      <span class="text-xs text-[#7b8375]">{{ orders.length }} {{ tr(orders.length === 1 ? 'order saved' : 'orders saved') }}</span>
+    </div>
+
     <div
       v-if="error"
       class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-[#ecd5ca] bg-[#fff5f0] px-5 py-3.5 text-sm text-[#8a452d]"
@@ -220,10 +296,13 @@ onMounted(loadOrders)
     </div>
 
     <div v-else-if="orders.length" class="space-y-4">
+      <div v-if="!filteredOrders.length" class="rounded-2xl border border-dashed border-[#e8ddd2] bg-[#fffcfa] px-6 py-12 text-center text-sm text-[#737a6e]">
+        {{ tr('There are no orders in this group yet.') }}
+      </div>
       <article
-        v-for="(order, index) in orders"
+        v-for="(order, index) in filteredOrders"
         :key="order.id ?? order._id ?? index"
-        class="rounded-2xl border border-[#e8ddd2] bg-[#fffcfa] p-5 sm:p-6 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[#fdba74] hover:shadow-md hover:shadow-[#231915]/8"
+        class="rounded-2xl border border-[#e8ddd2] bg-[#fffcfa] p-4 shadow-xs transition-all duration-200 hover:border-[#fdba74] hover:shadow-md hover:shadow-[#231915]/8 sm:p-6"
       >
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div class="flex items-center gap-3.5">
@@ -250,35 +329,67 @@ onMounted(loadOrders)
           </span>
         </div>
 
-        <div class="mt-5 pt-4 border-t border-[#efefe7] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div class="flex flex-wrap items-center gap-2 text-xs text-[#5e6659]">
+        <div v-if="!isCancelled(order)" class="mt-5 grid grid-cols-4 gap-2 border-t border-[#efefe7] pt-4">
+          <div v-for="(step, stepIndex) in ['Received', 'Preparing', 'Ready', 'Served']" :key="step" class="min-w-0 text-center">
+            <div class="mx-auto mb-2 flex items-center">
+              <span class="h-2.5 w-2.5 shrink-0 rounded-full" :class="stepIndex <= progressIndex(order) ? 'bg-[#c2410c]' : 'bg-[#e4dfd8]'" />
+              <span v-if="stepIndex < 3" class="h-0.5 flex-1" :class="stepIndex < progressIndex(order) ? 'bg-[#c2410c]' : 'bg-[#e4dfd8]'" />
+            </div>
+            <span class="block truncate text-[10px] font-semibold sm:text-xs" :class="stepIndex <= progressIndex(order) ? 'text-[#9a3412]' : 'text-[#9a9b94]'">{{ tr(step) }}</span>
+          </div>
+        </div>
+
+        <div class="mt-4 flex flex-col gap-3 border-t border-[#efefe7] pt-4 sm:flex-row sm:items-center sm:justify-between">
+          <div class="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-xs text-[#5e6659]">
             <span
-              v-for="(line, lineIndex) in orderItems(order).slice(0, 4)"
+              v-for="(line, lineIndex) in orderItems(order).slice(0, 3)"
               :key="line.id ?? line._id ?? lineIndex"
               class="inline-flex items-center gap-1 rounded-lg border border-[#e8ddd2] bg-[#f7f8f4] px-2.5 py-1 font-medium"
             >
               <b class="text-[#c2410c] tabular-nums">{{ line.quantity || 1 }}×</b>
               {{ tr(itemName(line)) }}
             </span>
-            <span v-if="orderItems(order).length > 4" class="text-xs font-medium text-[#7b8375]">
-              +{{ orderItems(order).length - 4 }} {{ t('orders.more') }}
+            <span v-if="orderItems(order).length > 3" class="text-xs font-medium text-[#7b8375]">
+              +{{ orderItems(order).length - 3 }} {{ t('orders.more') }}
             </span>
             <span v-if="!orderItems(order).length" class="text-xs text-[#8a9084]">
               {{ t('orders.detailsUnavailable') }}
             </span>
           </div>
 
-          <strong class="shrink-0 text-lg font-bold text-[#231915] tabular-nums">
-            {{ money(order.totalAmount ?? order.total ?? order.amount ?? order.grandTotal) }}
-          </strong>
+          <div class="flex items-center justify-between gap-4 sm:justify-end">
+            <div v-if="order.sessionId || order.session?.id || order.diningSession?.id" class="flex items-center gap-1 text-[11px] text-[#7b8375]">
+              <MapPin class="h-3.5 w-3.5 text-[#a46b51]" />
+              {{ tr('Table session') }} #{{ order.sessionId ?? order.session?.id ?? order.diningSession?.id }}
+            </div>
+            <strong class="shrink-0 text-lg font-bold text-[#231915] tabular-nums">{{ money(orderTotal(order)) }}</strong>
+          </div>
         </div>
 
-        <p
-          v-if="order.remarks || order.notes"
-          class="mt-3 rounded-xl bg-[#f7f8f4] px-3.5 py-2 text-xs text-[#697063]"
-        >
-          <strong class="text-[#434e3e]">{{ t('orders.note') }}</strong> {{ tr(order.remarks || order.notes) }}
-        </p>
+        <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
+          <p v-if="order.remarks || order.notes" class="min-w-0 flex-1 rounded-xl bg-[#f7f8f4] px-3.5 py-2 text-xs text-[#697063]">
+            <strong class="text-[#434e3e]">{{ t('orders.note') }}</strong> {{ tr(order.remarks || order.notes) }}
+          </p>
+          <button type="button" class="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold text-[#9a3412] transition hover:bg-[#fff3eb]" @click="toggleExpanded(order, index)">
+            {{ isExpanded(order, index) ? tr('Hide details') : tr('View details') }}
+            <ChevronUp v-if="isExpanded(order, index)" class="h-3.5 w-3.5" />
+            <ChevronDown v-else class="h-3.5 w-3.5" />
+          </button>
+        </div>
+
+        <div v-if="isExpanded(order, index)" class="mt-3 rounded-xl border border-[#eee5dc] bg-[#faf8f5] p-3.5 sm:p-4">
+          <div class="mb-3 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#7a8075]">
+            <span>{{ tr('Order items') }}</span>
+            <span>{{ orderItems(order).length }} {{ tr(orderItems(order).length === 1 ? 'item' : 'items') }}</span>
+          </div>
+          <div v-if="orderItems(order).length" class="space-y-2.5">
+            <div v-for="(line, lineIndex) in orderItems(order)" :key="line.id ?? line._id ?? lineIndex" class="flex items-start justify-between gap-4 text-xs">
+              <span class="min-w-0 text-[#555e52]"><b class="mr-1 text-[#9a3412]">{{ line.quantity || 1 }}×</b>{{ tr(itemName(line)) }}</span>
+              <span v-if="itemPrice(line) !== null" class="shrink-0 font-semibold tabular-nums text-[#231915]">{{ money(itemPrice(line) * (Number(line.quantity) || 1)) }}</span>
+            </div>
+          </div>
+          <p v-else class="text-xs text-[#858a7f]">{{ t('orders.detailsUnavailable') }}</p>
+        </div>
       </article>
     </div>
 

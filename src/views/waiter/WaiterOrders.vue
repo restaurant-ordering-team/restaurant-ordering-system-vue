@@ -31,9 +31,11 @@ async function loadOrders() {
       const session = order.session ?? order.diningSession ?? {};
       const table = tables.find((entry) => String(entry.id ?? entry._id) === String(session.tableId ?? order.tableId));
       const lines = Array.isArray(order.items) ? order.items : [];
+      const location = String(order.remarks || '').match(/(?:^| · )Location:\s*([^·]+)/i)?.[1]?.trim() || '';
       return {
         id: order.id ?? order._id,
         table: table ? `Table ${String(table.tableNumber ?? table.id).padStart(2, "0")}` : `Session ${order.sessionId ?? "—"}`,
+        location,
         items: lines.map((item) => ({
           id: item.id,
           name: item.menuItemName || item.name || "Menu item",

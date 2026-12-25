@@ -40,12 +40,16 @@ async function loadOrder() {
     }
     const lines = Array.isArray(apiOrder.items) ? apiOrder.items : [];
     const subtotal = lines.reduce((sum, item) => sum + Number(item.lineTotal ?? Number(item.priceAtPurchase || 0) * Number(item.quantity || 0)), 0);
+    const remarkParts = String(apiOrder.remarks || "").split(" · ").filter(Boolean);
+    const locationRemark = remarkParts.find((part) => /^Location:/i.test(part));
+    const customerRemark = remarkParts.find((part) => /^Customer:/i.test(part));
     order.value = {
       id: apiOrder.id ?? apiOrder._id,
       sessionId,
       table: table ? `Table ${String(table.tableNumber ?? table.id).padStart(2, "0")}` : `Session ${sessionId ?? "—"}`,
-      customer: String(apiOrder.remarks || "Walk-in Customer").split(" · ")[0].replace(/^Customer:\s*/, ""),
-      notes: String(apiOrder.remarks || "").split(" · ").slice(1).join(" · "),
+      customer: customerRemark ? customerRemark.replace(/^Customer:\s*/i, "") : "Guest",
+      location: locationRemark ? locationRemark.replace(/^Location:\s*/i, "") : "",
+      notes: remarkParts.filter((part) => !/^Location:/i.test(part) && !/^Customer:/i.test(part)).join(" · "),
       items: lines.map((item) => ({ id: item.id, name: item.menuItemName || item.name || "Menu item", quantity: item.quantity, price: item.priceAtPurchase ?? item.price ?? 0 })),
       subtotal,
       tax: 0,
@@ -177,6 +181,7 @@ async function cancelOrder() {
           </p>
           <p>Created: {{ order.createdAt ? new Date(order.createdAt).toLocaleString() : '—' }}</p>
           <p>Notes: {{ order.notes || "No notes" }}</p>
+      <p v-if="order.location" class="font-semibold text-orange-700">Customer location: {{ order.location }}</p>
         </div>
 
         <div class="mt-6 space-y-2">

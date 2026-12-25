@@ -21,9 +21,6 @@ export const authApi = {
      resetPassword(data) {
           return api.post('/auth/reset-password', data)
      },
-     sendContactMessage(data) {
-          return api.post('/contact', data)
-     },
      logout() {
           const request = getAuthToken() ? api.post('/auth/logout') : Promise.resolve()
           return request.finally(() => {

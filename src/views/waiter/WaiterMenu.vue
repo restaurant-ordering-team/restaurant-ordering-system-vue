@@ -3,6 +3,7 @@ import { ref, computed, onMounted } from "vue";
 import { RouterLink } from "vue-router";
 import WaiterMenuCard from "../../components/waiter/WaiterMenuCard.vue";
 import { menuItemApi } from "../../api/menuItemApi";
+import { menuItemImage } from "../../utils/menuItemImage";
 
 const search = ref("");
 const category = ref("All");
@@ -33,7 +34,7 @@ async function loadMenu() {
       category: item.categoryName || item.category?.name || "Menu",
       price: Number(item.price || 0),
       available: item.isAvailable !== false,
-      image: item.imageUrl || item.images?.find((image) => image.primary)?.url || "",
+      image: menuItemImage(item),
     }));
   } catch (requestError) {
     error.value = requestError.response?.data?.message || "Could not load the live menu.";

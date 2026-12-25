@@ -17,6 +17,7 @@ import {
 } from 'lucide-vue-next'
 import { useCartStore } from '../../stores/cart'
 import { useI18n } from '../../stores/i18n'
+import { menuItemImage } from '../../utils/menuItemImage'
 
 const props = defineProps({
   item: { type: Object, required: true },
@@ -30,7 +31,7 @@ let feedbackTimer
 
 const itemId = computed(() => props.item?.id ?? props.item?._id)
 const unavailable = computed(() => props.item?.available === false || props.item?.isAvailable === false)
-const image = computed(() => props.item?.imageUrl || props.item?.image || props.item?.imagePath || '')
+const image = computed(() => menuItemImage(props.item))
 const categoryLabel = computed(() => props.item?.category?.name || props.item?.categoryName || t('detail.kitchenSpecial'))
 
 const categoryIcon = computed(() => {

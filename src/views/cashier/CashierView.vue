@@ -140,7 +140,7 @@ onMounted(loadOrders)
     <header class="flex items-center justify-between border-b border-[#e8dfd6] bg-white px-5 py-4 md:px-10">
       <div class="flex items-center gap-3">
         <span class="grid h-10 w-10 place-items-center rounded-xl bg-orange-700 text-white"><WalletCards :size="21" /></span>
-        <div><h1 class="text-lg font-bold">Bistro.Order</h1><p class="text-xs text-stone-500">Cashier workspace</p></div>
+        <div><h1 class="text-lg font-bold">Grand Central Bistro</h1><p class="text-xs text-stone-500">Cashier workspace</p></div>
       </div>
       <button class="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-stone-600 hover:bg-stone-100" @click="logout"><LogOut :size="16" /> Sign out</button>
     </header>

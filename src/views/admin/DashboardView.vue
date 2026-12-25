@@ -25,6 +25,7 @@ import LanguageSwitcher from '../../components/common/LanguageSwitcher.vue'
 import { orderApi } from '../../api/orderApi'
 import { menuItemApi } from '../../api/menuItemApi'
 import { categoryApi } from '../../api/categoryApi'
+import { userApi } from '../../api/userApi'
 import { authApi } from '../../api/authApi'
 import { useCurrentUser } from '../../composables/useCurrentUser'
 import { useI18n } from '../../stores/i18n'
@@ -42,6 +43,9 @@ const rowsPerPage = 10
 const rawOrders = ref([])
 const menuItems = ref([])
 const categories = ref([])
+const staffUsers = ref([])
+const staffLoaded = ref(false)
+const staffLoadError = ref(false)
 const dashboardLoading = ref(true)
 const dashboardError = ref('')
 const isOffline = ref(false)
@@ -77,21 +81,6 @@ const navigation = [
   { labelKey: 'admin.nav.settings', to: '/admin/settings', icon: Settings },
   { labelKey: 'admin.nav.backup', to: '/admin/backup', icon: DatabaseBackup },
 ]
-function demoTime(hoursAgo) { return new Date(Date.now() - hoursAgo * 60 * 60 * 1000).toISOString() }
-const fallbackOrders = [
-  { id: 'ORD-9841', customerName: 'Julian Hernandez', tableName: 'T-12 (Main)', orderType: 'dine_in', status: 'completed', createdAt: demoTime(1), totalAmount: 148.5, items: [{ name: 'Truffle Mushroom Risotto', quantity: 2, price: 34.5 }, { name: 'Sparkling Water', quantity: 2, price: 6 }] },
-  { id: 'ORD-9840', customerName: 'Sophia Chen', tableName: 'Patio 04', orderType: 'takeout', status: 'preparing', createdAt: demoTime(2), totalAmount: 64, items: [{ name: 'Grilled Atlantic Salmon', quantity: 1, price: 42 }, { name: 'Seasonal Greens', quantity: 1, price: 22 }] },
-  { id: 'ORD-9839', customerName: 'Marcus Sterling', tableName: 'T-06 (Booth)', orderType: 'dine_in', status: 'preparing', createdAt: demoTime(3), totalAmount: 282, items: [{ name: 'Wagyu Beef Burger', quantity: 3, price: 44 }, { name: 'House Fries', quantity: 3, price: 18 }] },
-  { id: 'ORD-9838', customerName: 'Liam O\'Connor', tableName: 'Pickup #18', orderType: 'pickup', status: 'completed', createdAt: demoTime(4), totalAmount: 52.5, items: [{ name: 'Margherita Pizza', quantity: 1, price: 32.5 }, { name: 'Lemonade', quantity: 2, price: 10 }] },
-  { id: 'ORD-9837', customerName: 'Clara Beaumont', tableName: 'Bar Stool 02', orderType: 'delivery', status: 'pending', createdAt: demoTime(5), totalAmount: 22, items: [{ name: 'Chocolate Tart', quantity: 1, price: 22 }] },
-  { id: 'ORD-9836', customerName: 'David K. Miller', tableName: 'T-19 (Private)', orderType: 'dine_in', status: 'preparing', createdAt: demoTime(6), totalAmount: 118, items: [{ name: 'Roast Chicken', quantity: 2, price: 59 }] },
-  { id: 'ORD-9835', customerName: 'Nina Patel', tableName: 'T-03 (Window)', orderType: 'dine_in', status: 'completed', createdAt: demoTime(7), totalAmount: 86, items: [{ name: 'Truffle Mushroom Risotto', quantity: 1, price: 34 }, { name: 'House Salad', quantity: 2, price: 26 }] },
-  { id: 'ORD-9834', customerName: 'Oliver Brooks', tableName: 'Patio 02', orderType: 'takeout', status: 'ready', createdAt: demoTime(8), totalAmount: 73.5, items: [{ name: 'Grilled Atlantic Salmon', quantity: 1, price: 42 }, { name: 'Lemonade', quantity: 3, price: 10.5 }] },
-  { id: 'ORD-9833', customerName: 'Amara Wilson', tableName: 'T-08 (Main)', orderType: 'dine_in', status: 'preparing', createdAt: demoTime(9), totalAmount: 129, items: [{ name: 'Wagyu Beef Burger', quantity: 2, price: 44 }, { name: 'House Fries', quantity: 1, price: 18 }, { name: 'Cola', quantity: 1, price: 23 }] },
-  { id: 'ORD-9832', customerName: 'Ethan Park', tableName: 'Pickup #16', orderType: 'pickup', status: 'pending', createdAt: demoTime(10), totalAmount: 45, items: [{ name: 'Margherita Pizza', quantity: 1, price: 32 }, { name: 'Iced Tea', quantity: 1, price: 13 }] },
-]
-const fallbackMenuItems = fallbackOrders.flatMap((order) => order.items).map((item, index) => ({ id: 'demo-' + index, name: item.name, price: item.price }))
-const fallbackCategories = [{ id: 'demo-main', name: 'Mains' }, { id: 'demo-drink', name: 'Drinks' }, { id: 'demo-dessert', name: 'Desserts' }]
 function unwrap(payload) {
   let value = payload
   for (let i = 0; i < 4; i += 1) {
@@ -150,11 +139,15 @@ const normalizedOrders = computed(() => periodOrders.value.map((order) => {
 const stats = computed(() => {
   const grossSales = periodOrders.value.reduce((total, order) => total + orderAmount(order), 0)
   const guests = new Set(periodOrders.value.map((order) => order.customerId || order.guestId || order.customer?.id || order.user?.id || order.customer?.name || order.customerName).filter(Boolean))
+  const activeStaffCount = staffUsers.value.filter((user) => {
+    const role = String(user.role || user.roles?.[0] || '').toUpperCase().replace(/^ROLE_/, '')
+    return role && role !== 'PUBLIC_USER' && String(user.status || 'ACTIVE').toUpperCase() === 'ACTIVE'
+  }).length
   return [
     { label: t('admin.dashboard.grossSales'), value: dashboardLoading.value ? 'Loading...' : money(grossSales), delta: 'From orders', note: `${periodOrders.value.length} orders`, icon: '$', tone: 'blue' },
     { label: t('admin.dashboard.totalTickets'), value: dashboardLoading.value ? 'Loading...' : `${periodOrders.value.length} Orders`, delta: 'Selected period', note: periodLabel(period.value), icon: '#', tone: 'indigo' },
     { label: t('admin.dashboard.totalGuests'), value: dashboardLoading.value ? 'Loading...' : guests.size ? `${guests.size} Guests` : '—', delta: 'From orders', note: 'Unique customers', icon: 'G', tone: 'green' },
-    { label: t('admin.dashboard.staff'), value: '—', delta: 'Not connected', note: 'Staff API unavailable', icon: 'S', tone: 'gray' },
+    { label: t('admin.dashboard.staff'), value: staffLoaded.value ? (staffLoadError.value ? '—' : String(activeStaffCount)) : 'Loading...', delta: staffLoadError.value ? 'Unavailable' : 'Active accounts', note: staffLoadError.value ? 'Staff data could not be loaded' : 'Waiter, kitchen, cashier, and admin', icon: 'S', tone: 'gray' },
   ]
 })
 const orders = computed(() => normalizedOrders.value)
@@ -315,17 +308,25 @@ function messageFrom(error) { return error?.response?.data?.message || error?.me
 async function loadDashboard() {
   dashboardLoading.value = true
   dashboardError.value = ''
-  const results = await Promise.allSettled([orderApi.getAll(), menuItemApi.getAll(), categoryApi.getAll()])
+  const results = await Promise.allSettled([orderApi.getAll(), menuItemApi.getAll(), categoryApi.getAll(), userApi.getAll()])
   if (results[0].status === 'fulfilled') rawOrders.value = unwrap(results[0].value.data)
   else {
-    rawOrders.value = fallbackOrders
+    rawOrders.value = []
     dashboardError.value = messageFrom(results[0].reason)
   }
   if (results[1].status === 'fulfilled') menuItems.value = unwrap(results[1].value.data)
-  else menuItems.value = fallbackMenuItems
+  else menuItems.value = []
   if (results[2].status === 'fulfilled') categories.value = unwrap(results[2].value.data)
-  else categories.value = fallbackCategories
-  const failedRequest = results.find((result) => result.status === 'rejected')
+  else categories.value = []
+  if (results[3].status === 'fulfilled') {
+    staffUsers.value = unwrap(results[3].value.data)
+    staffLoadError.value = false
+  } else {
+    staffUsers.value = []
+    staffLoadError.value = true
+  }
+  staffLoaded.value = true
+  const failedRequest = results.slice(0, 3).find((result) => result.status === 'rejected')
   isOffline.value = Boolean(failedRequest)
   if (failedRequest && !dashboardError.value) dashboardError.value = messageFrom(failedRequest.reason)
   if (!failedRequest) dashboardError.value = ''
@@ -377,14 +378,14 @@ function handleLogout() {
 
     <section class="dashboard-main d-flex flex-column flex-grow-1">
       <header class="dashboard-topbar">
-        <div class="mobile-brand">Bistro.Order</div>
+        <div class="mobile-brand">Grand Central Bistro</div>
         <label class="dashboard-search">
           <Search :size="16" class="search-icon" />
           <input v-model="searchQuery" type="search" :placeholder="t('admin.searchPlaceholder')" />
           <kbd>⌘K</kbd>
         </label>
         <span class="role-pill">{{ currentUserRole }}</span>
-        <span v-if="isOffline" class="offline-pill" :title="dashboardError">Demo data</span>
+        <span v-if="isOffline" class="offline-pill" :title="dashboardError">Offline</span>
         <div class="header-popovers">
           <LanguageSwitcher />
           <div class="popover-anchor">
@@ -425,7 +426,7 @@ function handleLogout() {
 
       <div class="dashboard-content container-fluid">
         <div v-if="isOffline" class="offline-banner" role="status" :title="dashboardError">
-          <span>{{ tr('API unavailable. Showing sample dashboard data.') }}</span>
+          <span>{{ tr('Could not refresh dashboard data. Some sections may be unavailable.') }}</span>
           <button type="button" @click="loadDashboard">{{ t('menu.tryAgain') }}</button>
         </div>
         <div class="dashboard-title-row">

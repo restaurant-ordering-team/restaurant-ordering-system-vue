@@ -151,7 +151,7 @@ onUnmounted(() => {
         class="flex h-20 items-center justify-between border-b border-gray-800 px-6"
       >
         <div>
-          <h1 class="text-xl font-bold">Bistro<span class="text-orange-400">.</span>Order</h1>
+          <h1 class="text-xl font-bold">Grand Central Bistro</h1>
           <p class="text-xs text-gray-400">Waiter workspace</p>
         </div>
 

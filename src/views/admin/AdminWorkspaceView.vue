@@ -32,9 +32,12 @@ import { tableApi } from '../../api/tableApi'
 import { addressApi } from '../../api/addressApi'
 import { orderApi } from '../../api/orderApi'
 import { settingsApi } from '../../api/settingsApi'
+import { contactApi } from '../../api/contactApi'
 import { useCurrentUser } from '../../composables/useCurrentUser'
 import { useI18n } from '../../stores/i18n'
 import { menuItems, categories, menuLoading, menuError, menuSource, loadMenu } from '../../stores/menu'
+import { menuItemImage } from '../../utils/menuItemImage'
+import { unwrapApiCollection } from '../../api/axios'
 
 const props = defineProps({ page: { type: String, required: true } })
 const route = useRoute()
@@ -86,7 +89,7 @@ async function loadUsers() {
   usersError.value = ''
   try {
     const { data } = await userApi.getAll()
-    users.value = (Array.isArray(data) ? data : []).map(mapUser)
+    users.value = unwrapApiCollection(data, ['content', 'users', 'items', 'results', 'data']).map(mapUser)
   } catch (error) {
     usersError.value = saveErrorMessage(error, 'load users')
   } finally {
@@ -105,7 +108,7 @@ const adminMenuItems = computed(() => menuItems.value.map((item) => ({
   categoryId: item.categoryId ?? item.category?.id ?? item.category?._id ?? '',
   prep: item.preparationTime ?? item.prepTime ?? item.prep ?? 0,
   available: item.isAvailable ?? item.available ?? true,
-  image: item.imageUrl || item.image || item.imagePath || '',
+  image: menuItemImage(item),
 })))
 const menuCategories = computed(() => ['All', ...new Set(categories.value.map(categoryLabel).filter(Boolean))])
 const menuCategory = ref('All')
@@ -163,14 +166,20 @@ const filteredCategories = computed(() => {
 })
 onMounted(() => {
   loadCurrentUser()
-  if (props.page === 'menu' || props.page === 'categories') {
+  if (props.page === 'menu' || props.page === 'categories' || props.page === 'analytics') {
     loadMenu()
     loadManagedCategories()
   }
-  if (props.page === 'users') loadUsers()
+  if (props.page === 'users' || props.page === 'export') loadUsers()
   if (props.page === 'tables') loadTablesFromApi()
-  if (props.page === 'orders') loadOrdersFromApi()
+  if (['orders', 'reports', 'analytics', 'export'].includes(props.page)) loadOrdersFromApi()
+  if (props.page === 'export') {
+    loadMenu()
+    loadManagedCategories()
+    loadTablesFromApi()
+  }
   if (props.page === 'settings') loadSettingsFromApi()
+  if (props.page === 'contacts') loadContacts()
 })
 function startMenuItem() {
   if (!categories.value.length) {
@@ -314,7 +323,7 @@ async function loadTablesFromApi() {
   try {
     const [tablesRes, addrRes] = await Promise.allSettled([tableApi.getAll(), addressApi.getAll()])
     if (tablesRes.status === 'fulfilled') {
-      const list = Array.isArray(tablesRes.value.data) ? tablesRes.value.data : []
+      const list = unwrapApiCollection(tablesRes.value.data, ['content', 'tables', 'items', 'results', 'data'])
       tables.value = list.map((tItem) => {
         const rawStatus = String(tItem.status || 'AVAILABLE').toUpperCase()
         const status = rawStatus === 'OCCUPIED' ? 'Occupied' : rawStatus === 'RESERVED' ? 'Reserved' : 'Available'
@@ -330,9 +339,9 @@ async function loadTablesFromApi() {
       })
     }
     const addrNames = new Set()
-    if (addrRes.status === 'fulfilled' && Array.isArray(addrRes.value.data)) {
-      tableAddresses.value = addrRes.value.data
-      addrRes.value.data.forEach((a) => a?.name && addrNames.add(a.name))
+    if (addrRes.status === 'fulfilled') {
+      tableAddresses.value = unwrapApiCollection(addrRes.value.data, ['content', 'addresses', 'items', 'results', 'data'])
+      tableAddresses.value.forEach((a) => a?.name && addrNames.add(a.name))
     }
     tables.value.forEach((tItem) => tItem.area && addrNames.add(tItem.area))
     areas.value = ['All Areas', ...addrNames]
@@ -340,44 +349,61 @@ async function loadTablesFromApi() {
     // Keep empty state gracefully if backend is unreachable.
   }
 }
-const orderStatuses = ['PENDING', 'SUBMITTED', 'CANCELED']
+const orderStatuses = ['PENDING', 'PREPARING', 'READY', 'COMPLETED', 'CANCELED']
 const orders = ref([])
+const ordersError = ref('')
+const ordersLoading = ref(false)
 async function loadOrdersFromApi() {
+  ordersLoading.value = true
+  ordersError.value = ''
   try {
     const { data } = await orderApi.getAll()
-    const list = Array.isArray(data) ? data : []
-    orders.value = list.map((order) => ({
-      id: `#ORD-${order.id}`,
-      rawId: order.id,
-      customer: order.submittedBy ? `User #${order.submittedBy}` : 'Guest',
-      table: order.sessionId ? `Session #${order.sessionId}` : '—',
+    const list = unwrapApiCollection(data, ['content', 'orders', 'items', 'results', 'data'])
+    orders.value = list.map((order) => {
+      const rawId = order.id ?? order._id ?? order.orderNumber
+      const session = order.session ?? order.diningSession ?? {}
+      const remarks = String(order.remarks || '')
+      const customerRemark = remarks.match(/(?:^| · )Customer:\s*([^·]+)/i)?.[1]?.trim()
+      const sessionKey = order.sessionId ?? session.id ?? session.sessionId
+      const tableName = session.table?.tableNumber ?? session.table?.name ?? order.table?.tableNumber ?? order.tableName
+      return {
+      id: `#ORD-${rawId ?? '—'}`,
+      rawId,
+      customer: order.customer?.name || order.customerName || customerRemark || (order.submittedBy ? `User #${order.submittedBy}` : 'Guest'),
+      table: tableName ? `Table ${tableName}` : sessionKey ? `Session #${sessionKey}` : '—',
       items: Array.isArray(order.items)
         ? order.items.map((line) => ({
+            menuItemId: line.menuItemId ?? line.menuItem?.id ?? line.menuItem?._id,
             name: line.menuItemName || line.name || `Item #${line.menuItemId || ''}`,
             qty: Number(line.quantity) || 1,
-            price: Number(line.unitPrice ?? line.price) || 0,
+            price: Number(line.unitPrice ?? line.priceAtPurchase ?? line.price) || 0,
           }))
         : [],
       total: Number(order.totalAmount) || 0,
       status: String(order.status || 'PENDING').toUpperCase(),
-      time: order.createdAt
-        ? new Date(order.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      createdAt: order.createdAt ?? order.created_at ?? order.orderDate ?? null,
+      time: (order.createdAt ?? order.created_at ?? order.orderDate)
+        ? new Date(order.createdAt ?? order.created_at ?? order.orderDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
         : '—',
-    }))
-  } catch {
+      }
+    })
+  } catch (error) {
     orders.value = []
+    ordersError.value = saveErrorMessage(error, 'load orders')
+  } finally {
+    ordersLoading.value = false
   }
 }
 const orderFilter = ref('All')
-const orderFilters = ['All', 'PENDING', 'SUBMITTED', 'CANCELED']
+const orderFilters = ['All', ...orderStatuses]
 const selectedOrder = ref(null)
 const filteredOrders = computed(() => orders.value.filter((item) => (orderFilter.value === 'All' || item.status === orderFilter.value) && `${item.id} ${item.customer} ${item.table}`.toLowerCase().includes(search.value.toLowerCase())))
 const orderSummary = computed(() => ({
   total: orders.value.length,
   pending: orders.value.filter((order) => order.status === 'PENDING').length,
-  preparing: orders.value.filter((order) => order.status === 'SUBMITTED').length,
-  completed: orders.value.filter((order) => order.status === 'SUBMITTED').length,
-  revenue: orders.value.filter((order) => order.status === 'SUBMITTED').reduce((sum, order) => sum + Number(order.total || 0), 0),
+  preparing: orders.value.filter((order) => order.status === 'PREPARING').length,
+  completed: orders.value.filter((order) => ['COMPLETED', 'SERVED'].includes(order.status)).length,
+  revenue: orders.value.filter((order) => ['COMPLETED', 'SERVED'].includes(order.status)).reduce((sum, order) => sum + Number(order.total || 0), 0),
 }))
 function orderCount(status) {
   return status === 'All' ? orders.value.length : orders.value.filter((order) => order.status === status).length
@@ -398,10 +424,21 @@ async function saveOrderStatus() {
     notify(saveErrorMessage(error, 'update order status'))
   }
 }
+async function changeOrderStatus(order, status) {
+  const previousStatus = order.status
+  order.status = status
+  try {
+    await orderApi.updateStatus(order.rawId, status.toLowerCase())
+    notify(`Order ${order.id} updated to ${status}.`)
+  } catch (error) {
+    order.status = previousStatus
+    notify(saveErrorMessage(error, 'update order status'))
+  }
+}
 async function loadSettingsFromApi() {
   try {
     const { data } = await settingsApi.getAll()
-    const list = Array.isArray(data) ? data : []
+    const list = unwrapApiCollection(data, ['content', 'settings', 'items', 'results', 'data'])
     list.forEach((s) => {
       if (s?.key && s.key in settings.value) {
         const num = Number(s.value)
@@ -418,41 +455,146 @@ async function loadSettingsFromApi() {
 }
 const contactFilter = ref('All messages')
 const selectedContact = ref(null)
-const contacts = ref([
-  { id: 1, name: 'Olivia Bennett', email: 'olivia.bennett@example.com', subject: 'A wonderful anniversary dinner', message: 'We had a lovely evening at the restaurant last Saturday. The staff made our anniversary feel special, and the risotto was excellent. Please pass our thanks to the team!', date: 'Today, 10:42 AM', status: 'New' },
-  { id: 2, name: 'Noah Williams', email: 'noah.w@example.com', subject: 'Question about private dining', message: 'Hello, I’m planning a small family celebration next month. Could you let me know how many guests the private dining room can accommodate and whether you offer a set menu?', date: 'Today, 9:18 AM', status: 'In progress' },
-  { id: 3, name: 'Ava Thompson', email: 'ava.thompson@example.com', subject: 'Dietary requirements', message: 'Do you have gluten free options available? I’m hoping to visit this weekend and would like to check what I can order.', date: 'Yesterday, 4:36 PM', status: 'New' },
-  { id: 4, name: 'Ethan Carter', email: 'ethan.carter@example.com', subject: 'Feedback on order #ORD-9838', message: 'My pickup order was ready right on time. Everything was delicious. Thank you for a great experience!', date: 'Yesterday, 1:07 PM', status: 'Resolved' },
-  { id: 5, name: 'Mia Robinson', email: 'mia.robinson@example.com', subject: 'Reservation request for Friday', message: 'Could I reserve a table for four this Friday evening around 7pm? A booth would be lovely if one is available.', date: 'Jun 16, 11:24 AM', status: 'New' },
-])
+const contacts = ref([])
+const contactsLoading = ref(false)
+const contactsError = ref('')
 const contactFilters = ['All messages', 'New', 'In progress', 'Resolved']
 const filteredContacts = computed(() => contacts.value.filter((contact) => (contactFilter.value === 'All messages' || contact.status === contactFilter.value) && `${contact.name} ${contact.email} ${contact.subject} ${contact.message}`.toLowerCase().includes(search.value.toLowerCase())))
 const newContactCount = computed(() => contacts.value.filter((contact) => contact.status === 'New').length)
 function contactCount(filter) { return filter === 'All messages' ? contacts.value.length : contacts.value.filter((contact) => contact.status === filter).length }
 function openContact(contact) { selectedContact.value = contact }
-function updateContactStatus(status) {
-  if (!selectedContact.value) return
-  selectedContact.value.status = status
-  notify(`Message marked ${status.toLowerCase()}.`)
+function contactStatusLabel(status) {
+  return ({ NEW: 'New', IN_PROGRESS: 'In progress', RESOLVED: 'Resolved' })[status] || status || 'New'
+}
+function contactStatusValue(status) {
+  return ({ New: 'NEW', 'In progress': 'IN_PROGRESS', Resolved: 'RESOLVED' })[status] || 'NEW'
+}
+function contactInitials(name) {
+  return String(name || '').split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
+}
+function contactDate(value) {
+  const date = value ? new Date(value) : null
+  return date && Number.isFinite(date.getTime()) ? date.toLocaleString() : 'Just received'
+}
+function contactReplyHref(contact) {
+  return `mailto:${contact.email}?subject=${encodeURIComponent(`Re: ${contact.subject}`)}`
+}
+async function loadContacts() {
+  contactsLoading.value = true
+  contactsError.value = ''
+  try {
+    const { data } = await contactApi.getAll()
+    contacts.value = unwrapApiCollection(data, ['content', 'messages', 'items', 'results', 'data'])
+      .map((message) => ({ ...message, status: contactStatusLabel(message.status) }))
+    if (selectedContact.value) {
+      selectedContact.value = contacts.value.find((message) => message.id === selectedContact.value.id) || null
+    }
+  } catch (error) {
+    contactsError.value = saveErrorMessage(error, 'load contact messages')
+  } finally {
+    contactsLoading.value = false
+  }
+}
+async function updateContactStatus(status) {
+  const contact = selectedContact.value
+  if (!contact) return
+  const previousStatus = contact.status
+  contact.status = status
+  try {
+    await contactApi.updateStatus(contact.id, contactStatusValue(status))
+    notify(`Message marked ${status.toLowerCase()}.`)
+  } catch (error) {
+    contact.status = previousStatus
+    notify(saveErrorMessage(error, 'update message status'))
+  }
 }
 const reportRange = ref('Last 7 Days')
-const reportRows = computed(() => {
-  const days = reportRange.value === 'Today' ? ['Today'] : reportRange.value === 'This Month' ? ['Jun 1', 'Jun 2', 'Jun 3', 'Jun 4', 'Jun 5', 'Jun 6', 'Jun 7', 'Jun 8', 'Jun 9', 'Jun 10'] : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-  return days.map((day, index) => ({ day, orders: [38, 42, 35, 51, 58, 73, 64, 49, 67, 71][index % 10], revenue: [1820, 2140, 1675, 2630, 3180, 4260, 3890, 2480, 3540, 4110][index % 10] }))
-})
+function buildReportRows(range) {
+  const today = new Date()
+  if (range === 'All time') {
+    const dateKeys = [...new Set(orders.value.map((order) => {
+      const date = order.createdAt ? new Date(order.createdAt) : null
+      return date && Number.isFinite(date.getTime()) ? new Date(date.getFullYear(), date.getMonth(), date.getDate()).toISOString() : null
+    }).filter(Boolean))].sort()
+    return dateKeys.map((key) => {
+      const date = new Date(key)
+      const dayOrders = orders.value.filter((order) => order.createdAt && new Date(order.createdAt).toDateString() === date.toDateString())
+      const completed = dayOrders.filter((order) => ['COMPLETED', 'SERVED'].includes(order.status))
+      return { day: date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }), orders: dayOrders.length, completed: completed.length, revenue: completed.reduce((sum, order) => sum + Number(order.total || 0), 0) }
+    })
+  }
+  const start = new Date(today.getFullYear(), today.getMonth(), range === 'This Month' ? 1 : today.getDate() - (range === 'Today' ? 0 : 6))
+  const days = range === 'This Month' ? today.getDate() : range === 'Today' ? 1 : 7
+  return Array.from({ length: days }, (_, index) => {
+    const date = new Date(start.getFullYear(), start.getMonth(), start.getDate() + index)
+    const dayOrders = orders.value.filter((order) => {
+      const createdAt = order.createdAt ? new Date(order.createdAt) : null
+      return createdAt && Number.isFinite(createdAt.getTime()) && createdAt.toDateString() === date.toDateString()
+    })
+    const completed = dayOrders.filter((order) => ['COMPLETED', 'SERVED'].includes(order.status))
+    return {
+      day: date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+      orders: dayOrders.length,
+      completed: completed.length,
+      revenue: completed.reduce((sum, order) => sum + Number(order.total || 0), 0),
+    }
+  })
+}
+const reportRows = computed(() => buildReportRows(reportRange.value))
 const reportRevenue = computed(() => reportRows.value.reduce((sum, item) => sum + item.revenue, 0))
+const reportCompletedCount = computed(() => reportRows.value.reduce((sum, item) => sum + item.completed, 0))
+const analyticsHourLabels = Array.from({ length: 15 }, (_, index) => index + 8)
+const analyticsHours = computed(() => {
+  const counts = analyticsHourLabels.map((hour) => ({ hour, count: 0 }))
+  orders.value.forEach((order) => {
+    const date = order.createdAt ? new Date(order.createdAt) : null
+    const entry = date && counts.find((item) => item.hour === date.getHours())
+    if (entry) entry.count += 1
+  })
+  const max = Math.max(...counts.map((item) => item.count), 1)
+  return counts.map((item) => ({ ...item, height: Math.max(4, Math.round((item.count / max) * 100)), label: new Date(2000, 0, 1, item.hour).toLocaleTimeString([], { hour: 'numeric' }) }))
+})
+const analyticsPeakHour = computed(() => {
+  const peak = analyticsHours.value.reduce((best, item) => item.count > best.count ? item : best, { count: 0, label: '—' })
+  return peak.count ? peak.label : '—'
+})
+const analyticsCompletionRate = computed(() => orders.value.length
+  ? Math.round((orders.value.filter((order) => ['COMPLETED', 'SERVED'].includes(order.status)).length / orders.value.length) * 100)
+  : 0)
+const analyticsAverageCompletedOrder = computed(() => orderSummary.value.completed
+  ? orderSummary.value.revenue / orderSummary.value.completed
+  : 0)
+const analyticsCategories = computed(() => {
+  const totals = new Map()
+  orders.value.filter((order) => ['COMPLETED', 'SERVED'].includes(order.status)).forEach((order) => {
+    order.items.forEach((line) => {
+      const menuItem = adminMenuItems.value.find((item) => String(item.id) === String(line.menuItemId) || item.name === line.name)
+      const category = menuItem?.categoryLabel || 'Uncategorized'
+      totals.set(category, (totals.get(category) || 0) + Number(line.price || 0) * Number(line.qty || 0))
+    })
+  })
+  const total = [...totals.values()].reduce((sum, amount) => sum + amount, 0)
+  return [...totals.entries()].sort((a, b) => b[1] - a[1]).map(([name, amount], index) => ({ name, value: total ? Math.round((amount / total) * 100) : 0, color: ['#c2410c', '#43b581', '#f3ad42', '#a58bff'][index % 4] }))
+})
 const exportTypes = ['Orders History', 'Menu Catalog', 'Staff & Shift Logs', 'Financial Summary']
 const selectedExports = ref(['Orders History'])
 const exportFormat = ref('CSV')
 const exportRange = ref('Last 7 Days')
-const settings = ref({ name: 'Grand Central Bistro', address: '125 Market Street, San Francisco, CA', phone: '+1 (415) 555-0198', currency: 'USD', vat: 8.5, service: 5, receiptFooter: 'Thank you for dining with us!', printer: 'Front Counter Printer', autoPrint: true })
-const backupAutomatic = ref(true)
-const backups = ref([{ id: 1, name: 'Automatic backup', date: new Date(Date.now() - 86400000).toISOString(), size: '2.4 MB' }])
+function readLocalSettings() {
+  try {
+    const stored = JSON.parse(localStorage.getItem('restoadmin-settings') || 'null')
+    return stored && typeof stored === 'object' ? stored : {}
+  } catch {
+    return {}
+  }
+}
+const settings = ref({ name: 'Grand Central Bistro', address: '', phone: '', currency: 'USD', vat: 0, service: 0, receiptFooter: '', printer: '', autoPrint: false, ...readLocalSettings() })
+const backups = ref([])
+const backupLoading = ref(false)
 const modal = ref(false)
 const modalKind = ref('')
 const editingId = ref(null)
 const draft = ref({})
-const confirmRestore = ref(null)
 const filteredGeneric = computed(() => {
   if (props.page === 'users') return filteredUsers.value
   if (props.page === 'menu') return filteredMenu.value
@@ -538,7 +680,6 @@ async function saveDraft() {
     } catch (error) {
       menuActionError.value = saveErrorMessage(error, 'save the menu item')
       notify(menuActionError.value)
-      modal.value = false
       return
     } finally { menuSaving.value = false }
   } else {
@@ -610,6 +751,17 @@ async function toggleMenuAvailability(item) {
   }
 }
 function toggleExport(type) { selectedExports.value = selectedExports.value.includes(type) ? selectedExports.value.filter((item) => item !== type) : [...selectedExports.value, type] }
+function includedInExportRange(createdAt) {
+  if (exportRange.value === 'All time') return true
+  if (!createdAt) return false
+  const date = new Date(createdAt)
+  if (!Number.isFinite(date.getTime())) return false
+  const today = new Date()
+  if (exportRange.value === 'Today') return date.toDateString() === today.toDateString()
+  if (exportRange.value === 'This Month') return date.getFullYear() === today.getFullYear() && date.getMonth() === today.getMonth()
+  const earliest = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 6)
+  return date >= earliest && date <= today
+}
 function downloadFile(filename, content, type = 'text/csv;charset=utf-8') {
   const blob = new Blob([content], { type }); const url = URL.createObjectURL(blob); const link = document.createElement('a')
   link.href = url; link.download = filename; link.click(); window.setTimeout(() => URL.revokeObjectURL(url), 1000)
@@ -618,30 +770,73 @@ function downloadCsv(filename, headers, rows) { downloadFile(filename, [headers,
 function exportReport() { downloadCsv('restaurant-sales-report.csv', ['Day', 'Orders', 'Revenue'], reportRows.value.map((row) => [row.day, row.orders, row.revenue])) }
 function exportSelected() {
   if (!selectedExports.value.length) return notify('Select at least one data set.')
-  const data = Object.fromEntries(selectedExports.value.map((type) => [type, type === 'Orders History' ? orders.value : type === 'Menu Catalog' ? menuItems.value : type === 'Staff & Shift Logs' ? users.value : reportRows.value]))
+  const data = Object.fromEntries(selectedExports.value.map((type) => [type,
+    type === 'Orders History' ? orders.value.filter((order) => includedInExportRange(order.createdAt)) : type === 'Menu Catalog' ? adminMenuItems.value : type === 'Staff & Shift Logs' ? users.value : buildReportRows(exportRange.value),
+  ]))
   if (exportFormat.value === 'JSON') downloadFile('restoadmin-export.json', JSON.stringify(data, null, 2), 'application/json')
-  else if (exportFormat.value === 'Excel/XLSX') {
-    const html = `<html><head><meta charset="utf-8"></head><body><table><tr>${Object.keys(data).map((name) => `<th>${name}</th>`).join('')}</tr><tr><td colspan="${Object.keys(data).length}">${JSON.stringify(data)}</td></tr></table></body></html>`
-    downloadFile('restoadmin-export.xls', html, 'application/vnd.ms-excel')
-  } else downloadFile('restoadmin-export.csv', Object.entries(data).map(([name, rows]) => `${name}\n${rows.map((row) => Object.values(row).join(',')).join('\n')}`).join('\n\n'))
+  else {
+    const schemas = {
+      'Orders History': ['Order ID', 'Customer', 'Table / Session', 'Total', 'Status', 'Created at'],
+      'Menu Catalog': ['ID', 'Name', 'Category', 'Price', 'Available'],
+      'Staff & Shift Logs': ['ID', 'Name', 'Email', 'Role', 'Status'],
+      'Financial Summary': ['Day', 'Orders', 'Completed orders', 'Completed sales'],
+    }
+    const rowsFor = (type, rows) => rows.map((row) => type === 'Orders History'
+      ? [row.id, row.customer, row.table, row.total, row.status, row.createdAt]
+      : type === 'Menu Catalog'
+        ? [row.id, row.name, row.categoryLabel, row.price, row.available ? 'Available' : 'Sold out']
+        : type === 'Staff & Shift Logs'
+          ? [row.id, row.name, row.email, row.role, row.active ? 'Active' : 'Inactive']
+          : [row.day, row.orders, row.completed, row.revenue])
+    const csv = Object.entries(data).flatMap(([name, rows]) => [name, schemas[name], ...rowsFor(name, rows)])
+      .map((row) => Array.isArray(row) ? row.map((value) => `"${String(value ?? '').replaceAll('"', '""')}"`).join(',') : row)
+      .join('\n')
+    downloadFile('restaurant-export.csv', csv)
+  }
   notify('Your export download has started.')
 }
-function createBackup() {
-  const entry = { id: Date.now(), name: 'Manual backup', date: new Date().toISOString(), size: `${(1.2 + Math.random() * 2).toFixed(1)} MB`, payload: { users: users.value, menuItems: menuItems.value, tables: tables.value, orders: orders.value, settings: settings.value } }
-  backups.value.unshift(entry); notify('Backup created successfully.')
+async function createBackup() {
+  backupLoading.value = true
+  const requests = await Promise.allSettled([
+    userApi.getAll(), menuItemApi.getAll(), categoryApi.getAll(), tableApi.getAll(),
+    addressApi.getAll(), orderApi.getAll(), settingsApi.getAll(),
+  ])
+  const failed = requests.find((request) => request.status === 'rejected')
+  if (failed) {
+    backupLoading.value = false
+    notify(saveErrorMessage(failed.reason, 'create a complete backup'))
+    return
+  }
+  const payload = {
+    createdAt: new Date().toISOString(),
+    users: unwrapApiCollection(requests[0].value.data, ['content', 'users', 'items', 'results', 'data']),
+    menuItems: unwrapApiCollection(requests[1].value.data, ['content', 'menuItems', 'items', 'results', 'data']),
+    categories: unwrapApiCollection(requests[2].value.data, ['content', 'categories', 'items', 'results', 'data']),
+    tables: unwrapApiCollection(requests[3].value.data, ['content', 'tables', 'items', 'results', 'data']),
+    addresses: unwrapApiCollection(requests[4].value.data, ['content', 'addresses', 'items', 'results', 'data']),
+    orders: unwrapApiCollection(requests[5].value.data, ['content', 'orders', 'items', 'results', 'data']),
+    settings: requests[6].value.data,
+  }
+  const content = JSON.stringify(payload, null, 2)
+  const size = new Blob([content]).size
+  const sizeLabel = size >= 1024 * 1024 ? `${(size / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(size / 1024))} KB`
+  const entry = { id: Date.now(), name: 'Restaurant data snapshot', date: payload.createdAt, size: sizeLabel, content }
+  backups.value.unshift(entry)
+  downloadBackup(entry)
+  backupLoading.value = false
+  notify('Complete restaurant snapshot downloaded.')
 }
-function downloadBackup(backup) { const { payload = {}, ...metadata } = backup; downloadFile(`restoadmin-backup-${backup.id}.json`, JSON.stringify({ metadata, payload }, null, 2), 'application/json') }
-function restoreBackup(backup) { confirmRestore.value = backup }
-function confirmRestoreNow() {
-  const backup = confirmRestore.value
-  if (!backup?.payload) { notify('This backup is available for download only.'); confirmRestore.value = null; return }
-  users.value = backup.payload.users; menuItems.value = backup.payload.menuItems; tables.value = backup.payload.tables; orders.value = backup.payload.orders; settings.value = backup.payload.settings
-  confirmRestore.value = null; notify('Backup restored.')
-}
+function downloadBackup(backup) { downloadFile(`restaurant-backup-${backup.id}.json`, backup.content, 'application/json') }
 function printReceipt(order) { const content = [`${settings.value.name}`, `Receipt for ${order.id}`, `Customer: ${order.customer}`, `Table: ${order.table}`, ...order.items.map((item) => `${item.qty} × ${item.name} — ${money(item.qty * item.price)}`), `TOTAL ${money(order.total)}`].join('\n'); const popup = window.open('', '_blank', 'width=420,height=620'); if (popup) { popup.document.write(`<pre style="font:16px monospace;white-space:pre-wrap">${content}</pre>`); popup.document.close(); popup.print() } }
 function logout() { clearAuthToken(); localStorage.removeItem('user'); window.location.href = '/login' }
 async function saveSettings() {
-  localStorage.setItem('restoadmin-settings', JSON.stringify(settings.value))
+  let localSaved = false
+  try {
+    localStorage.setItem('restoadmin-settings', JSON.stringify(settings.value))
+    localSaved = true
+  } catch {
+    // The server save below can still succeed if browser storage is blocked.
+  }
   try {
     await Promise.all(
       Object.entries(settings.value).map(([key, val]) =>
@@ -649,8 +844,8 @@ async function saveSettings() {
       )
     )
     notify('Settings saved to server.')
-  } catch {
-    notify('Settings saved locally.')
+  } catch (error) {
+    notify(localSaved ? 'Server save failed. Settings were saved in this browser only.' : saveErrorMessage(error, 'save settings'))
   }
 }
 </script>
@@ -703,6 +898,7 @@ async function saveSettings() {
       </header>
       <main class="workspace-content container-fluid flex-grow-1 overflow-auto">
         <p class="workspace-eyebrow"><i></i> {{ t('admin.liveOperations') }}</p><div class="workspace-title"><div><h1>{{ title }}</h1><p>{{ description }}</p></div><span class="date-label">{{ t('admin.dashboard.subtitle') }}</span></div>
+        <p v-if="ordersError && ['orders', 'reports', 'analytics', 'export'].includes(page)" class="error-box" role="alert">{{ ordersError }} <button class="text-action" type="button" @click="loadOrdersFromApi">{{ t('menu.tryAgain') }}</button></p>
 
         <template v-if="page === 'users'">
           <p v-if="usersError" class="error-box" role="alert">{{ usersError }} <button class="text-action" type="button" @click="loadUsers">Try again</button></p>
@@ -790,19 +986,19 @@ async function saveSettings() {
 
         <template v-else-if="page === 'orders'">
           <section class="workspace-kpis row row-cols-2 row-cols-xl-4 g-3 order-kpis"><article><small>TOTAL ORDERS</small><strong>{{ orderSummary.total }}</strong><span>All service channels</span></article><article><small>NEEDS ATTENTION</small><strong>{{ orderSummary.pending }}</strong><span>Waiting to be accepted</span></article><article><small>IN THE KITCHEN</small><strong>{{ orderSummary.preparing }}</strong><span>Being prepared now</span></article><article><small>COMPLETED SALES</small><strong>{{ money(orderSummary.revenue) }}</strong><span>{{ orderSummary.completed }} completed orders</span></article></section>
-          <section class="workspace-card orders-panel"><div class="orders-panel-heading"><div><span class="orders-heading-icon">▣</span><div><h2>Order queue</h2><p>Track incoming orders and keep service moving.</p></div></div><button class="secondary-button btn btn-outline-secondary export-orders-button" @click="exportOrders">⇩ Export orders</button></div><div class="order-tabs-wrap"><div class="tabs order-tabs"><button v-for="status in orderFilters" :key="status" :class="{ selected: orderFilter === status }" @click="orderFilter = status">{{ status === 'Preparing' ? 'In progress' : status }}<span>{{ orderCount(status) }}</span></button></div></div><div class="orders-table-heading"><div><h3>{{ orderFilter === 'All' ? 'All orders' : orderFilter === 'Preparing' ? 'In progress' : orderFilter }} <span class="count-pill">{{ filteredOrders.length }}</span></h3><p>{{ search ? `Results matching “${search}”` : 'Select an order to view its details' }}</p></div><span class="orders-live"><i></i> Live queue</span></div><div v-if="filteredOrders.length" class="table-scroll"><table class="table table-hover align-middle mb-0 orders-table"><thead><tr><th>ORDER</th><th>GUEST</th><th>TABLE / TYPE</th><th>ITEMS</th><th>AMOUNT</th><th>STATUS</th><th>TIME</th><th></th></tr></thead><tbody><tr v-for="order in filteredOrders" :key="order.id" class="clickable-row" @click="selectedOrder = order"><td><button class="order-link">{{ order.id }}</button><small class="order-date-label">Today · {{ order.time }}</small></td><td><b>{{ order.customer }}</b><small>Guest</small></td><td>{{ order.table }}</td><td><span class="order-item-count">{{ order.items.reduce((sum,item) => sum + item.qty, 0) }} items</span></td><td><b>{{ money(order.total) }}</b></td><td><select class="inline-status order-status" :class="'status-' + order.status.toLowerCase().replaceAll(' ', '-')" :value="order.status" :aria-label="`Status for ${order.id}`" @click.stop @change="order.status = $event.target.value; notify('Order status updated.')"><option v-for="status in orderStatuses" :key="status">{{ status }}</option></select></td><td>{{ order.time }}</td><td><button class="order-open-button" :aria-label="`View ${order.id}`" @click.stop="selectedOrder = order">›</button></td></tr></tbody></table></div><div v-else class="orders-empty"><span>⌕</span><h3>No orders found</h3><p>Choose another status or change your search.</p><button class="secondary-button btn btn-outline-secondary" @click="orderFilter = 'All'; search = ''">Clear filters</button></div></section>
+          <section class="workspace-card orders-panel"><div class="orders-panel-heading"><div><span class="orders-heading-icon">▣</span><div><h2>Order queue</h2><p>Track incoming orders and keep service moving.</p></div></div><button class="secondary-button btn btn-outline-secondary export-orders-button" @click="exportOrders">⇩ Export orders</button></div><div class="order-tabs-wrap"><div class="tabs order-tabs"><button v-for="status in orderFilters" :key="status" :class="{ selected: orderFilter === status }" @click="orderFilter = status">{{ status === 'Preparing' ? 'In progress' : status }}<span>{{ orderCount(status) }}</span></button></div></div><div class="orders-table-heading"><div><h3>{{ orderFilter === 'All' ? 'All orders' : orderFilter === 'Preparing' ? 'In progress' : orderFilter }} <span class="count-pill">{{ filteredOrders.length }}</span></h3><p>{{ search ? `Results matching “${search}”` : 'Select an order to view its details' }}</p></div><span class="orders-live"><i></i> Live queue</span></div><div v-if="filteredOrders.length" class="table-scroll"><table class="table table-hover align-middle mb-0 orders-table"><thead><tr><th>ORDER</th><th>GUEST</th><th>TABLE / TYPE</th><th>ITEMS</th><th>AMOUNT</th><th>STATUS</th><th>TIME</th><th></th></tr></thead><tbody><tr v-for="order in filteredOrders" :key="order.id" class="clickable-row" @click="selectedOrder = order"><td><button class="order-link">{{ order.id }}</button><small class="order-date-label">{{ order.createdAt ? new Date(order.createdAt).toLocaleDateString() : '—' }} · {{ order.time }}</small></td><td><b>{{ order.customer }}</b><small>Guest</small></td><td>{{ order.table }}</td><td><span class="order-item-count">{{ order.items.reduce((sum,item) => sum + item.qty, 0) }} items</span></td><td><b>{{ money(order.total) }}</b></td><td><select class="inline-status order-status" :class="'status-' + order.status.toLowerCase().replaceAll(' ', '-')" :value="order.status" :aria-label="`Status for ${order.id}`" @click.stop @change="changeOrderStatus(order, $event.target.value)"><option v-for="status in orderStatuses" :key="status">{{ status }}</option></select></td><td>{{ order.time }}</td><td><button class="order-open-button" :aria-label="`View ${order.id}`" @click.stop="selectedOrder = order">›</button></td></tr></tbody></table></div><div v-else class="orders-empty"><span>⌕</span><h3>No orders found</h3><p>Choose another status or change your search.</p><button class="secondary-button btn btn-outline-secondary" @click="orderFilter = 'All'; search = ''">Clear filters</button></div></section>
         </template>
 
         <template v-else-if="page === 'reports'">
-          <section class="workspace-card report-toolbar"><div><h2>{{ tr('Sales overview') }}</h2><p>{{ tr('Revenue and order activity') }}</p></div><select v-model="reportRange"><option value="Today">{{ tr('Today') }}</option><option value="Last 7 Days">{{ tr('Last 7 Days') }}</option><option value="This Month">{{ tr('This Month') }}</option></select></section><section class="workspace-kpis"><article><small>{{ tr('NET REVENUE') }}</small><strong>{{ money(reportRevenue * .92) }}</strong><span>{{ tr('After estimated tax') }}</span></article><article><small>{{ tr('TAX COLLECTED') }}</small><strong>{{ money(reportRevenue * .08) }}</strong><span>{{ tr('Estimated VAT') }}</span></article><article><small>{{ tr('AVG ORDER VALUE') }}</small><strong>{{ money(reportRevenue / reportRows.reduce((sum, row) => sum + row.orders, 0)) }}</strong><span>{{ tr('Across selected period') }}</span></article><article><small>{{ tr('REFUNDS') }}</small><strong>{{ money(124) }}</strong><span>{{ tr('2 transactions') }}</span></article></section><section class="workspace-card"><div class="card-heading"><div><h2>{{ tr('Daily sales breakdown') }}</h2><p>{{ tr(reportRange) }} {{ tr('performance') }}</p></div><button class="primary-button btn btn-primary" @click="exportReport">⇩ {{ tr('Download CSV Report') }}</button></div><div class="table-scroll"><table><thead><tr><th>{{ tr('DAY') }}</th><th>{{ tr('ORDERS') }}</th><th>{{ tr('NET SALES') }}</th><th>{{ tr('AVERAGE ORDER') }}</th></tr></thead><tbody><tr v-for="row in reportRows" :key="row.day"><td><b>{{ tr(row.day) }}</b></td><td>{{ row.orders }}</td><td>{{ money(row.revenue) }}</td><td>{{ money(row.revenue / row.orders) }}</td></tr></tbody></table></div></section>
+          <section class="workspace-card report-toolbar"><div><h2>{{ tr('Sales overview') }}</h2><p>{{ tr('Revenue and order activity') }}</p></div><select v-model="reportRange"><option value="Today">{{ tr('Today') }}</option><option value="Last 7 Days">{{ tr('Last 7 Days') }}</option><option value="This Month">{{ tr('This Month') }}</option></select></section><section class="workspace-kpis"><article><small>{{ tr('COMPLETED SALES') }}</small><strong>{{ money(reportRevenue) }}</strong><span>{{ tr('Completed orders only') }}</span></article><article><small>{{ tr('ORDERS') }}</small><strong>{{ reportRows.reduce((sum, row) => sum + row.orders, 0) }}</strong><span>{{ tr('Across selected period') }}</span></article><article><small>{{ tr('AVG COMPLETED ORDER') }}</small><strong>{{ money(reportCompletedCount ? reportRevenue / reportCompletedCount : 0) }}</strong><span>{{ reportCompletedCount }} {{ tr('completed orders') }}</span></article><article><small>{{ tr('REFUNDS') }}</small><strong>—</strong><span>{{ tr('Payment refund data is not available') }}</span></article></section><section class="workspace-card"><div class="card-heading"><div><h2>{{ tr('Daily sales breakdown') }}</h2><p>{{ tr(reportRange) }} {{ tr('performance') }}</p></div><button class="primary-button btn btn-primary" @click="exportReport">⇩ {{ tr('Download CSV Report') }}</button></div><div class="table-scroll"><table><thead><tr><th>{{ tr('DAY') }}</th><th>{{ tr('ORDERS') }}</th><th>{{ tr('COMPLETED SALES') }}</th><th>{{ tr('AVERAGE COMPLETED ORDER') }}</th></tr></thead><tbody><tr v-for="row in reportRows" :key="row.day"><td><b>{{ row.day }}</b></td><td>{{ row.orders }}</td><td>{{ money(row.revenue) }}</td><td>{{ money(row.completed ? row.revenue / row.completed : 0) }}</td></tr></tbody></table></div></section>
         </template>
 
         <template v-else-if="page === 'analytics'">
-          <section class="workspace-kpis"><article><small>{{ tr('TABLE TURNOVER RATE') }}</small><strong>2.8×</strong><span>+0.3 {{ tr('vs last month') }}</span></article><article><small>{{ tr('CUSTOMER RETURN RATE') }}</small><strong>38.4%</strong><span>{{ tr('Returning guests') }}</span></article><article><small>{{ tr('PEAK DINING HOUR') }}</small><strong>7–8 PM</strong><span>{{ tr('Highest order volume') }}</span></article><article><small>{{ tr('AVG. TABLE TIME') }}</small><strong>64 min</strong><span>{{ tr('Across all areas') }}</span></article></section><section class="analytics-cards"><article class="workspace-card"><div class="card-heading"><div><h2>{{ tr('Peak dining hours') }}</h2><p>{{ tr('Guest orders by hour') }}</p></div><span class="date-label">{{ tr('This week') }}</span></div><div class="bar-chart"><div v-for="(hour, index) in ['11a','12p','1p','2p','3p','4p','5p','6p','7p','8p','9p']" :key="hour"><span :style="{ height: [22,42,36,20,18,28,48,72,96,84,55][index] + '%' }"></span><small>{{ hour }}</small></div></div></article><article class="workspace-card"><div class="card-heading"><div><h2>{{ tr('Top selling categories') }}</h2><p>{{ tr('Share of menu revenue') }}</p></div></div><div class="category-metrics"><div v-for="item in [{name:'Main Course',value:48,color:'#c2410c'},{name:'Appetizers',value:22,color:'#43b581'},{name:'Drinks',value:18,color:'#f3ad42'},{name:'Desserts',value:12,color:'#a58bff'}]" :key="item.name"><span><i :style="{background:item.color}"></i>{{ tr(item.name) }}</span><b>{{ item.value }}%</b><div><i :style="{width:item.value+'%',background:item.color}"></i></div></div></div></article></section>
+          <section class="workspace-kpis"><article><small>{{ tr('TOTAL ORDERS') }}</small><strong>{{ orderSummary.total }}</strong><span>{{ tr('Loaded restaurant orders') }}</span></article><article><small>{{ tr('COMPLETION RATE') }}</small><strong>{{ analyticsCompletionRate }}%</strong><span>{{ tr('Completed or served orders') }}</span></article><article><small>{{ tr('PEAK ORDER HOUR') }}</small><strong>{{ analyticsPeakHour }}</strong><span>{{ tr('Based on order timestamps') }}</span></article><article><small>{{ tr('AVG COMPLETED ORDER') }}</small><strong>{{ money(analyticsAverageCompletedOrder) }}</strong><span>{{ orderSummary.completed }} {{ tr('completed orders') }}</span></article></section><section class="analytics-cards"><article class="workspace-card"><div class="card-heading"><div><h2>{{ tr('Orders by hour') }}</h2><p>{{ tr('Based on loaded order timestamps') }}</p></div></div><div v-if="orderSummary.total" class="bar-chart"><div v-for="hour in analyticsHours" :key="hour.hour"><span :style="{ height: hour.height + '%' }" :title="`${hour.count} orders`"></span><small>{{ hour.label }}</small></div></div><div v-else class="orders-empty"><p>{{ tr('No order data is available for this period.') }}</p></div></article><article class="workspace-card"><div class="card-heading"><div><h2>{{ tr('Top selling categories') }}</h2><p>{{ tr('Share of completed order item sales') }}</p></div></div><div v-if="analyticsCategories.length" class="category-metrics"><div v-for="item in analyticsCategories" :key="item.name"><span><i :style="{background:item.color}"></i>{{ tr(item.name) }}</span><b>{{ item.value }}%</b><div><i :style="{width:item.value+'%',background:item.color}"></i></div></div></div><div v-else class="orders-empty"><p>{{ tr('No completed order item data is available yet.') }}</p></div></article></section>
         </template>
 
         <template v-else-if="page === 'export'">
-          <section class="workspace-card export-options"><div class="card-heading"><div><h2>{{ tr('Choose data to export') }}</h2><p>{{ tr('Select one or more datasets for your report.') }}</p></div></div><div class="export-grid"><button v-for="(type, index) in exportTypes" :key="type" class="export-choice" :class="{ chosen: selectedExports.includes(type) }" @click="toggleExport(type)"><span>{{ ['▤','☷','♙','$'][index] }}</span><b>{{ tr(type) }}</b><small>{{ tr(['Order details and payment history','Current dishes, categories and pricing','Team member and shift records','Revenue, tax and refund summaries'][index]) }}</small><i>{{ selectedExports.includes(type) ? `✓ ${tr('Selected')}` : tr('Select') }}</i></button></div><div class="export-settings"><label>{{ tr('Date range') }}<select v-model="exportRange"><option value="Today">{{ tr('Today') }}</option><option value="Last 7 Days">{{ tr('Last 7 Days') }}</option><option value="This Month">{{ tr('This Month') }}</option><option value="All time">{{ tr('All time') }}</option></select></label><label>{{ tr('File format') }}<select v-model="exportFormat"><option>CSV</option><option>JSON</option><option>Excel/XLSX</option></select></label><button class="primary-button btn btn-primary" @click="exportSelected">⇩ {{ tr('Export Now') }}</button></div></section>
+          <section class="workspace-card export-options"><div class="card-heading"><div><h2>{{ tr('Choose data to export') }}</h2><p>{{ tr('Select one or more datasets for your report.') }}</p></div></div><div class="export-grid"><button v-for="(type, index) in exportTypes" :key="type" class="export-choice" :class="{ chosen: selectedExports.includes(type) }" @click="toggleExport(type)"><span>{{ ['▤','☷','♙','$'][index] }}</span><b>{{ tr(type) }}</b><small>{{ tr(['Order records','Current dishes, categories and pricing','Team account records','Completed order sales'][index]) }}</small><i>{{ selectedExports.includes(type) ? `✓ ${tr('Selected')}` : tr('Select') }}</i></button></div><div class="export-settings"><label>{{ tr('Date range') }}<select v-model="exportRange"><option value="Today">{{ tr('Today') }}</option><option value="Last 7 Days">{{ tr('Last 7 Days') }}</option><option value="This Month">{{ tr('This Month') }}</option><option value="All time">{{ tr('All time') }}</option></select></label><label>{{ tr('File format') }}<select v-model="exportFormat"><option>CSV</option><option>JSON</option></select></label><button class="primary-button btn btn-primary" @click="exportSelected">⇩ {{ tr('Export Now') }}</button></div></section>
         </template>
 
         <template v-else-if="page === 'settings'">
@@ -811,11 +1007,46 @@ async function saveSettings() {
 
         <template v-else-if="page === 'contacts'">
           <section class="workspace-kpis row row-cols-2 row-cols-xl-4 g-3 contacts-kpis"><article><small>{{ tr('MESSAGES') }}</small><strong>{{ contacts.length }}</strong><span>{{ tr('Guest conversations') }}</span></article><article><small>{{ tr('NEW MESSAGES') }}</small><strong>{{ newContactCount }}</strong><span>{{ tr('Waiting for a reply') }}</span></article><article><small>{{ tr('IN PROGRESS') }}</small><strong>{{ contactCount('In progress') }}</strong><span>{{ tr('Being followed up') }}</span></article><article><small>{{ tr('RESOLVED') }}</small><strong>{{ contactCount('Resolved') }}</strong><span>{{ tr('Closed conversations') }}</span></article></section>
-          <section class="workspace-card contact-inbox"><header class="contact-inbox-header"><div><span class="contact-inbox-icon">✉</span><span><h2>{{ tr('Guest inbox') }}</h2><small>{{ tr('Messages sent through your restaurant contact form.') }}</small></span></div><span class="inbox-live"><i></i> {{ tr('Inbox updated') }}</span></header><div class="contact-filter-bar"><div class="tabs"><button v-for="filter in contactFilters" :key="filter" :class="{ selected: contactFilter === filter }" @click="contactFilter = filter">{{ tr(filter) }}<span>{{ contactCount(filter) }}</span></button></div></div><div class="contact-inbox-body"><div class="contact-list"><button v-for="contact in filteredContacts" :key="contact.id" class="contact-list-item" :class="{ selected: selectedContact?.id === contact.id, unread: contact.status === 'New' }" @click="openContact(contact)"><span class="contact-avatar">{{ userInitials(contact.name) }}</span><span class="contact-preview"><span class="contact-preview-top"><b>{{ contact.name }}</b><small>{{ contact.date }}</small></span><strong>{{ tr(contact.subject) }}</strong><span class="contact-snippet">{{ tr(contact.message) }}</span><span class="contact-status" :class="'contact-' + contact.status.toLowerCase().replaceAll(' ', '-')"><i></i>{{ tr(contact.status) }}</span></span></button><div v-if="!filteredContacts.length" class="contact-list-empty">{{ tr('No messages match this filter.') }}</div></div><article v-if="selectedContact" class="contact-detail"><header><div><small>{{ tr('GUEST MESSAGE') }}</small><h2>{{ tr(selectedContact.subject) }}</h2><span>{{ selectedContact.date }}</span></div><button aria-label="Close message" @click="selectedContact = null">×</button></header><div class="contact-sender"><span class="contact-avatar">{{ userInitials(selectedContact.name) }}</span><span><b>{{ selectedContact.name }}</b><a :href="`mailto:${selectedContact.email}`">{{ selectedContact.email }}</a></span></div><p class="contact-message-body">{{ tr(selectedContact.message) }}</p><div class="contact-detail-footer"><label>{{ tr('Message status') }}<select :value="selectedContact.status" @change="updateContactStatus($event.target.value)"><option v-for="status in contactFilters.slice(1)" :key="status" :value="status">{{ tr(status) }}</option></select></label><a class="primary-button btn btn-primary contact-reply-button" :href="`mailto:${selectedContact.email}?subject=${encodeURIComponent('Re: ' + selectedContact.subject)}`">{{ tr('Reply by email') }} <span>↗</span></a></div></article><div v-else class="contact-detail contact-detail-empty"><span>✉</span><h3>{{ tr('Select a message') }}</h3><p>{{ tr('Choose a conversation to see the full message and guest details.') }}</p></div></div></section>
+          <section class="workspace-card contact-inbox">
+            <header class="contact-inbox-header">
+              <div><span class="contact-inbox-icon">✉</span><span><h2>{{ tr('Guest inbox') }}</h2><small>{{ tr('Messages sent through your restaurant contact form.') }}</small></span></div>
+              <button class="secondary-button btn btn-outline-secondary" :disabled="contactsLoading" @click="loadContacts">{{ contactsLoading ? tr('Refreshing…') : tr('Refresh inbox') }}</button>
+            </header>
+            <div class="contact-filter-bar">
+              <div class="tabs">
+                <button v-for="filter in contactFilters" :key="filter" :class="{ selected: contactFilter === filter }" @click="contactFilter = filter">
+                  {{ tr(filter) }} <span>{{ contactCount(filter) }}</span>
+                </button>
+              </div>
+            </div>
+            <p v-if="contactsError" class="orders-error" role="alert">{{ contactsError }}</p>
+            <div class="contact-inbox-body">
+              <div class="contact-list">
+                <p v-if="contactsLoading && !contacts.length" class="contact-list-empty">{{ tr('Loading messages…') }}</p>
+                <p v-else-if="!filteredContacts.length" class="contact-list-empty">{{ contacts.length ? tr('No messages match this filter.') : tr('No guest messages yet.') }}</p>
+                <button v-for="contact in filteredContacts" :key="contact.id" class="contact-list-item" :class="{ selected: selectedContact?.id === contact.id }" @click="openContact(contact)">
+                  <span class="contact-avatar">{{ contactInitials(contact.name) }}</span>
+                  <span class="contact-preview">
+                    <span class="contact-preview-top"><b>{{ contact.name }}</b><small>{{ contactDate(contact.createdAt) }}</small></span>
+                    <strong>{{ contact.subject }}</strong>
+                    <span class="contact-snippet">{{ contact.message }}</span>
+                    <span class="contact-status" :class="`contact-${contact.status.toLowerCase().replaceAll(' ', '-')}`"><i />{{ tr(contact.status) }}</span>
+                  </span>
+                </button>
+              </div>
+              <article v-if="selectedContact" class="contact-detail">
+                <header><div><small>{{ tr('GUEST MESSAGE') }}</small><h2>{{ selectedContact.subject }}</h2><span>{{ contactDate(selectedContact.createdAt) }}</span></div></header>
+                <div class="contact-sender"><span class="contact-avatar">{{ contactInitials(selectedContact.name) }}</span><span><b>{{ selectedContact.name }}</b><a :href="`mailto:${selectedContact.email}`">{{ selectedContact.email }}</a></span></div>
+                <p class="contact-message-body">{{ selectedContact.message }}</p>
+                <footer class="contact-detail-footer"><label>{{ tr('Message status') }}<select :value="selectedContact.status" @change="updateContactStatus($event.target.value)"><option v-for="status in contactFilters.slice(1)" :key="status" :value="status">{{ tr(status) }}</option></select></label><a class="primary-button btn btn-primary contact-reply-button" :href="contactReplyHref(selectedContact)">{{ tr('Reply by email') }}</a></footer>
+              </article>
+              <div v-else class="contact-detail contact-detail-empty"><span>✉</span><h3>{{ tr('Guest messages') }}</h3><p>{{ tr('Select a message to review it and reply.') }}</p></div>
+            </div>
+          </section>
         </template>
 
         <template v-else-if="page === 'backup'">
-          <section class="workspace-card backup-hero"><div><span class="backup-icon">⤓</span><h2>{{ tr('Protect your restaurant data') }}</h2><p>{{ tr('Create a downloadable snapshot of staff, menu, tables, orders, and settings.') }}</p></div><button class="primary-button btn btn-primary" @click="createBackup">＋ {{ tr('Create Instant Backup') }}</button></section><section class="workspace-card backup-settings"><div><h2>{{ tr('Automatic backup schedule') }}</h2><p>{{ tr('Keep a rolling daily backup of your restaurant data.') }}</p></div><label class="switch-field">{{ backupAutomatic ? tr('Enabled') : tr('Disabled') }}<input v-model="backupAutomatic" type="checkbox" /></label></section><section class="workspace-card"><div class="card-heading"><div><h2>{{ tr('Backup History') }}</h2><p>{{ backups.length }} {{ tr('available backup(s)') }}</p></div></div><div class="table-scroll"><table><thead><tr><th>{{ tr('BACKUP') }}</th><th>{{ tr('CREATED') }}</th><th>{{ tr('SIZE') }}</th><th>{{ tr('ACTIONS') }}</th></tr></thead><tbody><tr v-for="backup in backups" :key="backup.id"><td><b>{{ tr(backup.name) }}</b></td><td>{{ new Date(backup.date).toLocaleString() }}</td><td>{{ backup.size }}</td><td><button class="text-action" @click="downloadBackup(backup)">{{ tr('Download JSON') }}</button><button class="text-action" @click="restoreBackup(backup)">{{ tr('Restore') }}</button></td></tr></tbody></table></div></section>
+          <section class="workspace-card backup-hero"><div><span class="backup-icon">⤓</span><h2>{{ tr('Protect your restaurant data') }}</h2><p>{{ tr('Create a downloadable snapshot of staff, menu, categories, tables, addresses, orders, and settings.') }}</p></div><button class="primary-button btn btn-primary" :disabled="backupLoading" @click="createBackup">{{ backupLoading ? tr('Creating backup…') : `＋ ${tr('Create backup')}` }}</button></section><section class="workspace-card backup-settings"><div><h2>{{ tr('Automatic backups') }}</h2><p>{{ tr('Automatic schedules must be configured by your server or hosting provider.') }}</p></div></section><section class="workspace-card"><div class="card-heading"><div><h2>{{ tr('Backup History') }}</h2><p>{{ backups.length }} {{ tr('download(s) this session') }}</p></div></div><div v-if="!backups.length" class="orders-empty"><h3>{{ tr('No backups created yet') }}</h3><p>{{ tr('Create a backup to download a snapshot of the current server data.') }}</p></div><div v-else class="table-scroll"><table><thead><tr><th>{{ tr('BACKUP') }}</th><th>{{ tr('CREATED') }}</th><th>{{ tr('SIZE') }}</th><th>{{ tr('ACTIONS') }}</th></tr></thead><tbody><tr v-for="backup in backups" :key="backup.id"><td><b>{{ tr(backup.name) }}</b></td><td>{{ new Date(backup.date).toLocaleString() }}</td><td>{{ backup.size }}</td><td><button class="text-action" @click="downloadBackup(backup)">{{ tr('Download JSON') }}</button></td></tr></tbody></table></div></section>
         </template>
       </main>
     </section>
@@ -823,7 +1054,6 @@ async function saveSettings() {
     <div v-if="categoryDialog" class="workspace-overlay" @click.self="categoryDialog = false"><form class="workspace-modal" @submit.prevent="createCategory"><header><div><small>MENU SETUP</small><h2>{{ editingCategoryId ? tr('Edit menu category') : tr('Add menu category') }}</h2></div><button type="button" @click="categoryDialog = false">×</button></header><label>{{ tr('Category name') }}<input class="form-control" v-model.trim="categoryName" required maxlength="60" placeholder="e.g. Pizza" /></label><div class="menu-image-field"><div class="menu-image-preview"><img v-if="categoryIconPreview" :src="categoryIconPreview" alt="Category icon preview" /><span v-else>✳</span></div><label class="menu-image-picker">{{ categoryIconPreview ? tr('Change icon') : tr('Add icon (optional)') }}<input type="file" accept="image/*" @change="selectCategoryIcon" /></label><small>PNG, JPEG, or WebP</small></div><label class="switch-field">{{ tr('Active on public menu') }}<input class="form-check-input" v-model="categoryActive" type="checkbox" /></label><footer><button type="button" class="secondary-button btn btn-outline-secondary" @click="categoryDialog = false">{{ tr('Cancel') }}</button><button class="primary-button btn btn-primary" :disabled="categorySaving">{{ categorySaving ? tr('Saving…') : editingCategoryId ? tr('Save changes') : tr('Create category') }}</button></footer></form></div>
     <div v-if="modal" class="workspace-overlay" @click.self="modal = false"><form class="workspace-modal" :class="{ 'menu-item-modal': modalKind === 'menu' }" @submit.prevent="saveDraft"><header><div><small>{{ editingId ? 'EDIT DETAILS' : 'NEW RECORD' }}</small><h2>{{ modalKind === 'users' ? (editingId ? 'Edit staff member' : 'Add staff member') : modalKind === 'menu' ? (editingId ? 'Edit menu item' : 'Add menu item') : 'Add restaurant table' }}</h2></div><button type="button" @click="modal = false">×</button></header><template v-if="modalKind === 'users'"><label>Username<input class="form-control" v-model.trim="draft.username" required minlength="2" maxlength="50" /></label><label>Full name<input class="form-control" v-model.trim="draft.name" required /></label><label>Email address<input class="form-control" v-model.trim="draft.email" type="email" required /></label><label>Role<select class="form-select" v-model="draft.role"><option v-for="role in userRoles.slice(1)" :key="role" :value="role">{{ userRoleLabel(role) }}</option></select></label><label>{{ editingId ? 'Set new password (optional)' : 'Temporary password' }}<input class="form-control" v-model="draft.password" type="password" minlength="8" :required="!editingId" /></label></template><template v-else-if="modalKind === 'menu'"><label>Dish name<input class="form-control" v-model="draft.name" required placeholder="e.g. Roasted tomato pasta" /></label><label>Description<textarea class="form-control" v-model="draft.description" rows="3" placeholder="Describe the ingredients and what makes this dish special" /></label><div class="menu-image-field"><div class="menu-image-preview"><img v-if="draft.image" :src="draft.image" alt="Menu item preview" /><span v-else>✳</span></div><label class="menu-image-picker">{{ draft.image ? 'Change image' : 'Add dish image' }}<input type="file" accept="image/*" @change="selectMenuImage" /></label><small>JPEG, PNG, or WebP · up to 2 MB</small></div><div class="settings-grid"><label>Category<select class="form-select" v-model="draft.categoryId" required><option value="" disabled>Select a category</option><option v-for="category in categories" :key="category.id ?? category._id" :value="category.id ?? category._id">{{ category.name }}</option></select></label><label>Price<input class="form-control" v-model.number="draft.price" type="number" min="0" step="0.01" required /></label><label>Prep time (minutes)<input class="form-control" v-model.number="draft.prep" type="number" min="0" /></label></div><label class="switch-field">Available to order<input class="form-check-input" v-model="draft.available" type="checkbox" /></label></template><template v-else><label>Dining area<select class="form-select" v-model="draft.area" required><option v-for="area in tableAddresses" :key="area.id" :value="area.name">{{ area.name }}</option></select></label><label>Table number<input class="form-control" v-model.number="draft.tableNumber" type="number" min="1" required /></label><label>Seats<input class="form-control" v-model.number="draft.seats" type="number" min="1" max="100" required /></label></template><footer><button type="button" class="secondary-button btn btn-outline-secondary" @click="modal = false">Cancel</button><button class="primary-button btn btn-primary" :disabled="menuSaving">{{ modalKind === 'menu' ? (menuSaving ? 'Saving…' : editingId ? 'Save changes' : 'Add to menu') : modalKind === 'tables' ? (menuSaving ? 'Saving…' : 'Add table') : editingId ? 'Save changes' : 'Add record' }}</button></footer></form></div>
     <div v-if="selectedOrder" class="workspace-overlay drawer-overlay" @click.self="selectedOrder = null"><aside class="order-details-drawer"><header><div><small>ORDER DETAILS</small><h2>{{ selectedOrder.id }}</h2><span class="drawer-order-time">Placed today at {{ selectedOrder.time }}</span></div><button aria-label="Close order details" @click="selectedOrder = null">×</button></header><div class="drawer-order-state"><span>Current status</span><b :class="'status-' + selectedOrder.status.toLowerCase().replaceAll(' ', '-')">{{ selectedOrder.status }}</b></div><section><h3>Guest & table</h3><div class="drawer-guest"><span class="drawer-guest-avatar">{{ selectedOrder.customer.split(' ').map(name => name[0]).slice(0, 2).join('') }}</span><div><b>{{ selectedOrder.customer }}</b><small>Guest order</small></div></div><p class="drawer-table-info"><span>Service location</span><b>{{ selectedOrder.table }}</b></p></section><section><div class="drawer-section-heading"><h3>Order items</h3><span>{{ selectedOrder.items.reduce((sum, item) => sum + item.qty, 0) }} items</span></div><div class="drawer-line-item" v-for="item in selectedOrder.items" :key="item.name"><span class="drawer-line-qty">{{ item.qty }}×</span><span>{{ item.name }}</span><b>{{ money(item.qty * item.price) }}</b></div></section><div class="drawer-total"><span>Order total</span><b>{{ money(selectedOrder.total) }}</b></div><label class="drawer-status-label">Update order status<select v-model="selectedOrder.status"><option v-for="status in orderStatuses" :key="status">{{ status }}</option></select></label><div class="drawer-actions"><button class="secondary-button btn btn-outline-secondary" @click="printReceipt(selectedOrder)">▣ Print receipt</button><button class="primary-button btn btn-primary" @click="saveOrderStatus">Save status</button></div></aside></div>
-    <div v-if="confirmRestore" class="workspace-overlay"><section class="confirm-modal"><h2>Restore this backup?</h2><p>This replaces current local demo data with the selected snapshot.</p><footer><button class="secondary-button btn btn-outline-secondary" @click="confirmRestore = null">Cancel</button><button class="primary-button btn btn-primary" @click="confirmRestoreNow">Restore backup</button></footer></section></div>
     <div v-if="toast" class="workspace-toast" role="status">✓ {{ toast }}</div>
     <AdminProfileModal :open="profileModalOpen" @close="profileModalOpen = false" @saved="notify(t('admin.editProfile'))" />
   </div>

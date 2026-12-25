@@ -257,7 +257,7 @@ async function resetPassword() {
     </section>
 
     <div class="text-center text-[11px] text-[#8d7c71]">
-      Bistro.Order
+      {{ t('auth.brandName') }}
     </div>
   </main>
 </template>

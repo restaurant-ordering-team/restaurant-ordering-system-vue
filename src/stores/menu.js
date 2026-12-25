@@ -3,27 +3,11 @@ import { menuItemApi } from '../api/menuItemApi'
 import { categoryApi } from '../api/categoryApi'
 
 const STORAGE_KEY = 'restaurant-menu-catalog'
-const demoCategories = [
-  { id: 'local-main', name: 'Main Course' },
-  { id: 'local-appetizers', name: 'Appetizers' },
-  { id: 'local-drinks', name: 'Drinks' },
-  { id: 'local-desserts', name: 'Desserts' },
-]
-const demoItems = [
-  { id: 'local-1', name: 'Truffle Mushroom Risotto', category: demoCategories[0], price: 24, preparationTime: 18, description: 'Creamy arborio rice, wild mushrooms, parmesan and shaved truffle.', isAvailable: true },
-  { id: 'local-2', name: 'Grilled Atlantic Salmon', category: demoCategories[0], price: 29, preparationTime: 22, description: 'Citrus glazed salmon with seasonal greens and herbed potatoes.', isAvailable: true },
-  { id: 'local-3', name: 'Wagyu Beef Burger', category: demoCategories[0], price: 26, preparationTime: 20, description: 'Wagyu patty, aged cheddar, house sauce and crisp lettuce.', isAvailable: true },
-  { id: 'local-4', name: 'Burrata & Heirloom Tomato', category: demoCategories[1], price: 16, preparationTime: 10, description: 'Fresh burrata, ripe heirloom tomatoes, basil and toasted sourdough.', isAvailable: true },
-  { id: 'local-5', name: 'Crispy Calamari', category: demoCategories[1], price: 14, preparationTime: 12, description: 'Lightly fried calamari with lemon and smoked paprika aioli.', isAvailable: false },
-  { id: 'local-6', name: 'House Lemonade', category: demoCategories[2], price: 6, preparationTime: 3, description: 'Freshly squeezed lemons, mint and a touch of cane sugar.', isAvailable: true },
-  { id: 'local-7', name: 'Chocolate Tart', category: demoCategories[3], price: 11, preparationTime: 5, description: 'Dark chocolate ganache, flaky pastry and vanilla cream.', isAvailable: true },
-]
-
 function readCache() {
   try {
     const cached = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null')
     if (Array.isArray(cached?.items) && Array.isArray(cached?.categories)) return cached
-  } catch { /* Ignore invalid browser storage and use the starter menu. */ }
+  } catch { /* Ignore invalid browser storage and wait for the API menu. */ }
   return null
 }
 function unwrap(value) {
@@ -37,11 +21,11 @@ function unwrap(value) {
 }
 
 const initialCache = readCache()
-export const menuItems = ref(initialCache?.items ?? demoItems)
-export const categories = ref(initialCache?.categories ?? demoCategories)
-export const menuLoading = ref(false)
+export const menuItems = ref(initialCache?.items ?? [])
+export const categories = ref(initialCache?.categories ?? [])
+export const menuLoading = ref(!initialCache)
 export const menuError = ref('')
-export const menuSource = ref(initialCache ? 'local' : 'demo')
+export const menuSource = ref(initialCache ? 'local' : 'loading')
 
 function saveCache() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ items: menuItems.value, categories: categories.value })) }
@@ -52,16 +36,22 @@ export async function loadMenu() {
   menuLoading.value = true
   menuError.value = ''
   try {
-    const [menuResult, categoryResult] = await Promise.all([menuItemApi.getAll(), categoryApi.getAll()])
-    const remoteItems = unwrap(menuResult.data)
-    const remoteCategories = unwrap(categoryResult.data)
+    const [menuResult, categoryResult] = await Promise.allSettled([menuItemApi.getAll(), categoryApi.getAll()])
+    if (menuResult.status === 'rejected') throw menuResult.reason
+    const remoteItems = unwrap(menuResult.value.data)
+    const remoteCategories = categoryResult.status === 'fulfilled' ? unwrap(categoryResult.value.data) : []
     const categoryById = new Map(remoteCategories.map(category => [String(category.id ?? category._id), category]))
-    categories.value = remoteCategories
     menuItems.value = remoteItems.map(item => ({
       ...item,
       category: item.category || categoryById.get(String(item.categoryId)) || { name: item.categoryName },
       available: item.isAvailable,
     }))
+    categories.value = remoteCategories.length
+      ? remoteCategories
+      : [...new Map(menuItems.value
+          .map(item => item.category)
+          .filter(category => category && category.name)
+          .map(category => [String(category.id ?? category._id ?? category.name).toLowerCase(), category])).values()]
     menuSource.value = 'remote'
     menuError.value = ''
     saveCache()

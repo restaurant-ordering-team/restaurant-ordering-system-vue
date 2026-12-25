@@ -11,7 +11,7 @@ import {
   Send,
   Sparkles,
 } from 'lucide-vue-next'
-import { authApi } from '../../api/authApi'
+import { contactApi } from '../../api/contactApi'
 import { useI18n } from '../../stores/i18n'
 
 const { t, tr } = useI18n()
@@ -25,7 +25,7 @@ async function submitMessage() {
   success.value = ''
   loading.value = true
   try {
-    const response = await authApi.sendContactMessage(form.value)
+    const response = await contactApi.submit(form.value)
     success.value = response.apiMessage || response.data?.message || t('contact.sentFallback')
     form.value = { name: '', email: '', subject: '', message: '' }
   } catch (requestError) {

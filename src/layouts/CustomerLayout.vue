@@ -3,14 +3,13 @@ import { computed, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import {
   ArrowRight,
-  Clock,
+  ChefHat,
   Home,
   LogIn,
   Mail,
   MapPin,
   Menu,
   MessageSquare,
-  Phone,
   ReceiptText,
   ShoppingBag,
   Sparkles,
@@ -24,7 +23,7 @@ import { useI18n } from '../stores/i18n'
 const route = useRoute()
 const router = useRouter()
 const cart = useCartStore()
-const { t } = useI18n()
+const { t, tr } = useI18n()
 const currentYear = new Date().getFullYear()
 const mobileMenuOpen = ref(false)
 const isFullBleedPage = computed(() => route.name === 'home')
@@ -69,7 +68,7 @@ watch(
         <RouterLink
           to="/"
           class="group flex items-center gap-3 shrink-0 !text-[#1f1612]"
-          aria-label="Bistro.Order home"
+          aria-label="Grand Central Bistro home"
           @click="scrollToTop"
         >
           <span
@@ -79,7 +78,7 @@ watch(
           </span>
           <div class="flex flex-col">
             <span class="font-display text-[19px] font-bold leading-none tracking-[-0.025em] text-[#1f1612]">
-              Bistro<span class="text-[#c2410c]">.</span>Order
+              Grand Central Bistro
             </span>
             <span class="mt-1 text-[9.5px] font-bold uppercase tracking-[0.14em] text-[#8a7669]">
               {{ t('brand.tagline') }}
@@ -132,7 +131,7 @@ watch(
             @click.prevent="openSignIn"
           >
             <LogIn class="h-3.5 w-3.5 shrink-0" />
-            <span>Staff</span>
+            <span>{{ t('nav.signIn') }}</span>
           </RouterLink>
 
           <!-- Mobile menu toggle -->
@@ -214,7 +213,7 @@ watch(
               </span>
               <div>
                 <span class="font-display block text-xl font-bold leading-none text-white">
-                  Bistro<span class="text-[#fb923c]">.</span>Order
+                  Grand Central Bistro
                 </span>
                 <span class="mt-1 block text-[10px] font-semibold uppercase tracking-[0.14em] text-[#fdba74]/80">
                   {{ t('brand.footerTagline') }}
@@ -271,24 +270,24 @@ watch(
             </ul>
           </div>
 
-          <!-- Opening Hours -->
+          <!-- Dining Service -->
           <div class="lg:col-span-3 space-y-4">
             <h3 class="text-xs font-bold uppercase tracking-[0.14em] text-[#fff3e8]">
-              {{ t('footer.hours') }}
+              {{ tr('Dining Service') }}
             </h3>
             <ul class="space-y-3 text-sm text-[#cbb9ac]">
               <li class="flex items-start gap-2.5">
-                <Clock class="h-4 w-4 mt-0.5 shrink-0 text-[#fb923c]" />
+                <UtensilsCrossed class="h-4 w-4 mt-0.5 shrink-0 text-[#fb923c]" />
                 <div>
-                  <p class="font-medium text-[#fff3e8]">{{ t('footer.monFri') }}</p>
-                  <p class="text-xs text-[#b5a093]">10:00 AM – 10:00 PM</p>
+                  <p class="font-medium text-[#fff3e8]">{{ tr('Order at your table') }}</p>
+                  <p class="text-xs text-[#b5a093]">{{ tr('Tell us where you are seated at checkout.') }}</p>
                 </div>
               </li>
               <li class="flex items-start gap-2.5">
-                <Clock class="h-4 w-4 mt-0.5 shrink-0 text-[#fb923c]" />
+                <ChefHat class="h-4 w-4 mt-0.5 shrink-0 text-[#fb923c]" />
                 <div>
-                  <p class="font-medium text-[#fff3e8]">{{ t('footer.satSun') }}</p>
-                  <p class="text-xs text-[#b5a093]">09:00 AM – 11:00 PM</p>
+                  <p class="font-medium text-[#fff3e8]">{{ tr('Fresh from our kitchen') }}</p>
+                  <p class="text-xs text-[#b5a093]">{{ tr('Your order goes straight to our team.') }}</p>
                 </div>
               </li>
             </ul>
@@ -305,12 +304,8 @@ watch(
                 <span>{{ t('footer.address') }}</span>
               </li>
               <li class="flex items-center gap-2.5">
-                <Phone class="h-4 w-4 shrink-0 text-[#fb923c]" />
-                <span>+1 (555) 234-5678</span>
-              </li>
-              <li class="flex items-center gap-2.5">
                 <Mail class="h-4 w-4 shrink-0 text-[#fb923c]" />
-                <span>hello@bistroorder.com</span>
+                <RouterLink to="/contact" class="text-[#cbb9ac] underline decoration-white/20 underline-offset-4 hover:text-white">{{ t('footer.contactUs') }}</RouterLink>
               </li>
             </ul>
           </div>

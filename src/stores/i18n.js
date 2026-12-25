@@ -6,7 +6,7 @@ const CACHE_STORAGE_KEY = 'bistro-order-gtranslate-cache-v1'
 const messages = {
   en: {
     // Brand & Nav
-    'brand.tagline': 'Kitchen & Table',
+    'brand.tagline': 'Seasonal kitchen & table',
     'brand.footerTagline': 'Fresh Seasonal Dining',
     'nav.home': 'Home',
     'nav.menu': 'Our Menu',
@@ -32,10 +32,10 @@ const messages = {
     'footer.monFri': 'Monday – Friday',
     'footer.satSun': 'Saturday – Sunday',
     'footer.visit': 'Visit & Contact',
-    'footer.address': '123 Garden Avenue, City Center',
+    'footer.address': 'Main Dining Room',
     'footer.yourCart': 'Your Cart',
     'footer.contactUs': 'Contact Us',
-    'footer.rights': 'Bistro.Order — Restaurant Ordering System. All rights reserved.',
+    'footer.rights': 'Grand Central Bistro. All rights reserved.',
     'footer.support': 'Support',
     'footer.menuShort': 'Menu',
     'footer.ordersShort': 'Orders',
@@ -258,7 +258,7 @@ const messages = {
     'contact.sentFallback': 'Your message has been sent. We’ll be in touch soon.',
 
     // Auth (Login, Register, Forgot Password)
-    'auth.brandName': 'Bistro.Order',
+    'auth.brandName': 'Grand Central Bistro',
     'auth.guestAccess': 'Guest Access',
     'auth.loginHeroTitle1': 'Your next meal',
     'auth.loginHeroTitle2': 'starts',
@@ -428,10 +428,10 @@ const messages = {
     'footer.monFri': 'ច័ន្ទ – សុក្រ',
     'footer.satSun': 'សៅរ៍ – អាទិត្យ',
     'footer.visit': 'ទីតាំង និង ទំនាក់ទំនង',
-    'footer.address': 'ផ្ទះលេខ ១២៣ មហាវិថីសួនច្បារ កណ្តាលក្រុង',
+    'footer.address': 'បន្ទប់ទទួលទានអាហារធំ',
     'footer.yourCart': 'កន្ត្រករបស់អ្នក',
     'footer.contactUs': 'ទាក់ទងមកយើង',
-    'footer.rights': 'Bistro.Order — ប្រព័ន្ធកុម្ម៉ង់អាហារភោជនីយដ្ឋាន។ រក្សាសិទ្ធិគ្រប់យ៉ាង។',
+    'footer.rights': 'Grand Central Bistro. រក្សាសិទ្ធិគ្រប់យ៉ាង។',
     'footer.support': 'ជំនួយ',
     'footer.menuShort': 'មុខម្ហូប',
     'footer.ordersShort': 'ការកុម្ម៉ង់',
@@ -654,7 +654,7 @@ const messages = {
     'contact.sentFallback': 'សាររបស់អ្នកត្រូវបានផ្ញើដោយជោគជ័យ។ យើងនឹងទាក់ទងវិញឆាប់ៗនេះ។',
 
     // Auth (Login, Register, Forgot Password)
-    'auth.brandName': 'Bistro.Order',
+    'auth.brandName': 'Grand Central Bistro',
     'auth.guestAccess': 'ច្រកចូលភ្ញៀវ',
     'auth.loginHeroTitle1': 'អាហារបន្ទាប់របស់អ្នក',
     'auth.loginHeroTitle2': 'ចាប់ផ្តើម',

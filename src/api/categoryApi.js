@@ -14,8 +14,10 @@ function toCategoryFormData(category) {
   }
 
   const form = new FormData()
-  // OpenAPI requires part name "request" as application/json Blob
-  form.append('request', new Blob([JSON.stringify(payload)], { type: 'application/json' }))
+  // CategoryController binds these parts with @ModelAttribute.
+  form.append('name', payload.name)
+  if (payload.sortOrder !== undefined) form.append('sortOrder', String(payload.sortOrder))
+  if (payload.isActive !== undefined) form.append('isActive', String(payload.isActive))
   if (category.iconFile instanceof File || category.iconFile instanceof Blob) {
     form.append('icon', category.iconFile)
   }

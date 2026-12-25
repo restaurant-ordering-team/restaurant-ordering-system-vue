@@ -393,7 +393,7 @@ async function handleSubmit() {
 
       <!-- Bottom Footer -->
       <footer class="flex items-center justify-between border-t border-[#ece4db] pt-4 text-[11px] text-[#8d7c71]">
-        <span>Bistro.Order</span>
+        <span>{{ t('auth.brandName') }}</span>
         <RouterLink to="/contact" class="!text-[#746358] hover:!text-[#c2410c]">
           {{ t('auth.needHand') }}
         </RouterLink>

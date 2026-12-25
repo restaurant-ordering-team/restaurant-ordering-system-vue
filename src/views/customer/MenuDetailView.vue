@@ -18,6 +18,7 @@ import { menuItemApi } from '../../api/menuItemApi'
 import { menuItems } from '../../stores/menu'
 import { useCartStore } from '../../stores/cart'
 import { useI18n } from '../../stores/i18n'
+import { menuItemImage } from '../../utils/menuItemImage'
 
 const route = useRoute()
 const cart = useCartStore()
@@ -34,7 +35,7 @@ const formatMoney = (value) =>
 
 const price = computed(() => formatMoney(item.value?.price))
 const totalPrice = computed(() => formatMoney(Number(item.value?.price || 0) * quantity.value))
-const image = computed(() => item.value?.imageUrl || item.value?.image || item.value?.imagePath || '')
+const image = computed(() => menuItemImage(item.value))
 const categoryLabel = computed(() => item.value?.category?.name || item.value?.categoryName || t('detail.kitchenSpecial'))
 const unavailable = computed(() => item.value?.available === false || item.value?.isAvailable === false)
 

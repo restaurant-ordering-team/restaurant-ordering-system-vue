@@ -1,5 +1,5 @@
 ﻿<script setup>
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import {
   AlertCircle,
@@ -7,6 +7,7 @@ import {
   ArrowRight,
   ChefHat,
   Hash,
+  MapPin,
   MessageSquareText,
   ShoppingBag,
   Sparkles,
@@ -16,16 +17,18 @@ import { useCartStore } from '../../stores/cart'
 import { useI18n } from '../../stores/i18n'
 
 const cart = useCartStore()
+const items = cart.items
 const router = useRouter()
 const { t, tr } = useI18n()
 const sessionId = ref('')
+const customerLocation = ref('')
 const notes = ref('')
 const loading = ref(false)
 const error = ref('')
 
 const money = (value) =>
   new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' }).format(Number(value || 0))
-const total = computed(() => cart.subtotal)
+const total = cart.subtotal
 
 function rememberOrder(order) {
   try {
@@ -39,7 +42,7 @@ function rememberOrder(order) {
 
 async function submitOrder() {
   error.value = ''
-  if (!cart.items.length) {
+  if (!items.value.length) {
     error.value = 'Your cart is empty.'
     return
   }
@@ -47,23 +50,28 @@ async function submitOrder() {
     error.value = 'Enter the dining session ID provided by restaurant staff.'
     return
   }
+  if (!customerLocation.value.trim()) {
+    error.value = 'Tell the waiter your table number or where you are seated.'
+    return
+  }
   loading.value = true
   try {
+    const remarks = [`Location: ${customerLocation.value.trim()}`, notes.value.trim()].filter(Boolean).join(' · ').slice(0, 255)
     const payload = {
       sessionId: Number(sessionId.value),
-      remarks: notes.value.trim(),
-      items: cart.items.map((item) => ({ menuItemId: Number(item.id), quantity: item.quantity })),
+      remarks,
+      items: items.value.map((item) => ({ menuItemId: Number(item.id), quantity: item.quantity })),
     }
     const { data } = await orderApi.create(payload)
     const order = data?.data || data
     const id = order?.id ?? order?._id
     const guestOrder = {
       id: id ?? `local-${Date.now()}`,
-      items: cart.items.map((item) => ({ name: item.name, quantity: item.quantity, price: item.price })),
+      items: items.value.map((item) => ({ name: item.name, quantity: item.quantity, price: item.price })),
       totalAmount: total.value,
       status: order?.status || 'Pending',
       createdAt: order?.createdAt || new Date().toISOString(),
-      remarks: notes.value.trim(),
+      remarks,
       sessionId: Number(sessionId.value),
     }
     rememberOrder(guestOrder)
@@ -96,7 +104,7 @@ async function submitOrder() {
     </div>
 
     <div
-      v-if="!cart.items.length"
+      v-if="!items.length"
       class="rounded-3xl border border-dashed border-[#fdba74] bg-[#fffcfa] px-6 py-16 text-center"
     >
       <div class="mx-auto mb-4 grid h-16 w-16 place-items-center rounded-2xl bg-[#fff3eb] text-[#c2410c]">
@@ -135,6 +143,22 @@ async function submitOrder() {
             inputmode="numeric"
             :placeholder="t('checkout.sessionPlaceholder')"
             required
+            class="w-full rounded-xl border border-[#dce0d5] bg-[#faf8f5] px-4 py-3 text-sm text-[#231915] placeholder:text-[#92988c] transition-all focus:border-[#c2410c] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#c2410c]/15"
+          />
+        </div>
+
+        <div class="space-y-2">
+          <label for="customer-location" class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#434f3d]">
+            <MapPin class="h-3.5 w-3.5 text-[#c2410c]" />
+            {{ tr('Where should the waiter find you?') }}
+          </label>
+          <p class="text-xs text-[#858d7f]">{{ tr('Enter your table number or a nearby landmark.') }}</p>
+          <input
+            id="customer-location"
+            v-model.trim="customerLocation"
+            required
+            maxlength="100"
+            :placeholder="tr('e.g. Table 4, patio near the window')"
             class="w-full rounded-xl border border-[#dce0d5] bg-[#faf8f5] px-4 py-3 text-sm text-[#231915] placeholder:text-[#92988c] transition-all focus:border-[#c2410c] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#c2410c]/15"
           />
         </div>
@@ -195,7 +219,7 @@ async function submitOrder() {
 
         <div class="space-y-3">
           <div
-            v-for="item in cart.items"
+            v-for="item in items"
             :key="item.id"
             class="flex items-start justify-between gap-3 text-sm"
           >

@@ -23,6 +23,9 @@ function formatPrice(price) {
         <p class="text-sm text-gray-500">
           {{ order.table }}
         </p>
+        <p v-if="order.location" class="mt-1 text-xs font-medium text-orange-700">
+          Customer location: {{ order.location }}
+        </p>
       </div>
 
       <span

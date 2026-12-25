@@ -46,13 +46,18 @@ async function loadData() {
     orders.value = unwrapList(orderResponse.data, ["content", "orders", "items", "data", "results"]).map((order) => {
       const session = order.session ?? order.diningSession ?? {};
       const table = tableById.get(String(session.tableId ?? order.tableId));
+      const remarks = String(order.remarks || "");
+      const location = remarks.match(/(?:^| · )Location:\s*([^·]+)/i)?.[1]?.trim() || "";
+      const customer = remarks.match(/(?:^| · )Customer:\s*([^·]+)/i)?.[1]?.trim() || "Guest";
       return {
         id: order.id ?? order._id,
         table: table ? `Table ${String(table.tableNumber ?? table.id).padStart(2, "0")}` : "Table —",
-        customer: String(order.remarks || "Walk-in Customer").replace(/^Customer:\s*/, ""),
+        location,
+        customer,
         total: Number(order.totalAmount || 0),
         status: String(order.status || "PENDING").replaceAll("_", " ").toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase()),
         paymentStatus: String(session.status || "").toUpperCase() === "CLOSED" ? "Paid" : "Unpaid",
+        createdAt: order.createdAt ?? order.created_at ?? null,
       };
     });
   } catch (requestError) {
@@ -72,11 +77,16 @@ const pendingOrders = computed(
   () => orders.value.filter((o) => o.status === "Pending").length,
 );
 
-const todaySales = computed(() =>
-  orders.value
-    .filter((o) => o.paymentStatus === "Paid")
-    .reduce((sum, o) => sum + Number(o.total || 0), 0),
-);
+const todaySales = computed(() => {
+  const today = new Date();
+  return orders.value
+    .filter((order) => {
+      if (order.paymentStatus !== "Paid" || !order.createdAt) return false;
+      const createdAt = new Date(order.createdAt);
+      return Number.isFinite(createdAt.getTime()) && createdAt.toDateString() === today.toDateString();
+    })
+    .reduce((sum, order) => sum + Number(order.total || 0), 0);
+});
 
 const stats = computed(() => [
   {
@@ -156,6 +166,9 @@ const stats = computed(() => [
             <p class="font-semibold">{{ order.id }}</p>
             <p class="text-xs text-gray-500">
               {{ order.table }} · {{ order.customer }}
+            </p>
+            <p v-if="order.location" class="text-xs font-medium text-orange-700">
+              Customer location: {{ order.location }}
             </p>
           </div>
 

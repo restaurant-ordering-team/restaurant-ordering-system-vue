@@ -40,6 +40,7 @@ import {
   menuLoading,
   menuSource,
 } from '../../stores/menu'
+import { menuItemImage } from '../../utils/menuItemImage'
 import { useCartStore } from '../../stores/cart'
 import { useI18n } from '../../stores/i18n'
 
@@ -83,7 +84,7 @@ const formatMoney = (value) =>
 
 const isAvailable = (item) => item?.available !== false && item?.isAvailable !== false
 const getItemId = (item) => item?.id ?? item?._id
-const getItemImage = (item) => item?.imageUrl || item?.image || item?.imagePath || ''
+const getItemImage = (item) => menuItemImage(item)
 
 const categoryList = computed(() => {
   const names = new Set()
@@ -239,7 +240,7 @@ onUnmounted(() => {
                   class="h-1.5 w-1.5 rounded-full"
                   :class="menuSource === 'remote' ? 'bg-emerald-500 animate-pulse' : 'bg-[#b97954]'"
                 />
-                {{ menuSource === 'remote' ? t('home.liveApi') : t('home.curated') }}
+                {{ menuSource === 'remote' ? t('home.liveApi') : menuLoading ? t('home.syncing') : menuError ? tr('Menu unavailable') : tr('Saved menu') }}
               </span>
             </div>
 
