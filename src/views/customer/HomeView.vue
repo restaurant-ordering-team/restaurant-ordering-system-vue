@@ -6,7 +6,6 @@ import {
   ArrowRight,
   ArrowUpRight,
   CakeSlice,
-  Check,
   ChefHat,
   Clock,
   Coffee,
@@ -16,7 +15,6 @@ import {
   Leaf,
   MapPin,
   Pizza,
-  Plus,
   RefreshCw,
   Salad,
   Search,
@@ -32,6 +30,7 @@ import {
 import heroDishImg from '../../assets/hero-dish.webp'
 import heroRisottoImg from '../../assets/hero-risotto.webp'
 import heroSteakImg from '../../assets/hero-steak.webp'
+import MenuCard from '../../components/menu/MenuCard.vue'
 import {
   categories,
   loadMenu,
@@ -40,11 +39,8 @@ import {
   menuLoading,
   menuSource,
 } from '../../stores/menu'
-import { menuItemImage } from '../../utils/menuItemImage'
-import { useCartStore } from '../../stores/cart'
 import { useI18n } from '../../stores/i18n'
 
-const cart = useCartStore()
 const { t, tr } = useI18n()
 
 const heroSlides = [
@@ -57,8 +53,6 @@ let slideTimer = null
 
 const selectedCategory = ref('All')
 const searchQuery = ref('')
-const addedMap = ref({})
-const timers = new Map()
 
 const getCategoryName = (category) => {
   if (!category) return 'Kitchen Special'
@@ -79,12 +73,8 @@ const getCategoryIcon = (name = '') => {
   return Utensils
 }
 
-const formatMoney = (value) =>
-  new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' }).format(Number(value || 0))
-
 const isAvailable = (item) => item?.available !== false && item?.isAvailable !== false
 const getItemId = (item) => item?.id ?? item?._id
-const getItemImage = (item) => menuItemImage(item)
 
 const categoryList = computed(() => {
   const names = new Set()
@@ -157,20 +147,6 @@ const heroHighlights = computed(() => [
   { icon: HeartHandshake, title: t('highlight.3.title'), description: t('highlight.3.desc') },
 ])
 
-function addToCart(item) {
-  if (!cart.add(item)) return
-  const key = String(getItemId(item))
-  addedMap.value = { ...addedMap.value, [key]: true }
-  if (timers.has(key)) clearTimeout(timers.get(key))
-  const timer = setTimeout(() => {
-    const next = { ...addedMap.value }
-    delete next[key]
-    addedMap.value = next
-    timers.delete(key)
-  }, 1500)
-  timers.set(key, timer)
-}
-
 function selectCategory(name) {
   selectedCategory.value = name
 }
@@ -194,8 +170,6 @@ onMounted(() => {
 
 onUnmounted(() => {
   clearInterval(slideTimer)
-  timers.forEach((timer) => clearTimeout(timer))
-  timers.clear()
 })
 </script>
 
@@ -549,91 +523,14 @@ onUnmounted(() => {
       <!-- Dish Cards Grid -->
       <div
         v-else-if="displayedDishes.length"
-        class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6"
+        class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4"
       >
-        <article
+        <MenuCard
           v-for="(item, index) in displayedDishes"
           :key="getItemId(item)"
-          class="group flex flex-col overflow-hidden rounded-2xl border border-[#e8ddd2] bg-[#fffcfa] transition-all duration-300 hover:-translate-y-1 hover:border-[#fdba74] hover:shadow-xl hover:shadow-[#231915]/10"
-        >
-          <RouterLink
-            :to="`/menu/${getItemId(item)}`"
-            class="relative block aspect-4/3 overflow-hidden bg-gradient-to-br from-[#f7ede3] to-[#eedcc9]"
-          >
-            <img
-              v-if="getItemImage(item)"
-              :src="getItemImage(item)"
-              :alt="item.name"
-              loading="lazy"
-              class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-            />
-            <div
-              v-else
-              class="flex h-full w-full flex-col items-center justify-center gap-2 text-[#9a7e6e]"
-            >
-              <div class="grid h-14 w-14 place-items-center rounded-2xl bg-white/75 border border-[#dce3d4] shadow-xs">
-                <component :is="getCategoryIcon(getCategoryName(item.category || item.categoryName))" class="h-7 w-7 text-[#c2410c]" />
-              </div>
-              <span class="text-[11px] font-semibold tracking-wide uppercase text-[#8a7265]">
-                {{ tr(getCategoryName(item.category || item.categoryName)) }}
-              </span>
-            </div>
-
-            <span
-              v-if="index === 0 && selectedCategory === 'All' && !searchQuery"
-              class="absolute top-3 left-3 inline-flex items-center gap-1 rounded-full bg-[#fffcfa]/95 border border-[#e2e5da] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#9a3412] shadow-xs backdrop-blur-xs"
-            >
-              <Sparkles class="h-3 w-3 text-[#ea580c]" />
-              {{ t('home.popular') }}
-            </span>
-
-            <span
-              v-if="item.preparationTime || item.prepTime"
-              class="absolute bottom-3 right-3 inline-flex items-center gap-1 rounded-full bg-[#1f1612]/80 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-xs"
-            >
-              <Clock class="h-3 w-3 text-[#d5e0cb]" />
-              {{ item.preparationTime || item.prepTime }}m
-            </span>
-          </RouterLink>
-
-          <div class="flex flex-1 flex-col p-5">
-            <span class="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.12em] text-[#8a7265]">
-              {{ tr(getCategoryName(item.category || item.categoryName)) }}
-            </span>
-
-            <RouterLink
-              :to="`/menu/${getItemId(item)}`"
-              class="font-display mt-1.5 text-lg font-semibold leading-snug !text-[#231915] transition-colors group-hover:!text-[#c2410c] line-clamp-1"
-            >
-              {{ tr(item.name) }}
-            </RouterLink>
-
-            <p class="mt-2 text-xs sm:text-[13px] leading-relaxed text-[#71776c] line-clamp-2 flex-1">
-              {{ item.description ? tr(item.description) : t('home.defaultDishDesc') }}
-            </p>
-
-            <div class="mt-4 pt-3.5 border-t border-[#efefe7] flex items-center justify-between gap-2">
-              <span class="text-lg font-bold text-[#231915] tabular-nums">
-                {{ formatMoney(item.price) }}
-              </span>
-
-              <button
-                type="button"
-                class="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-all duration-200 cursor-pointer"
-                :class="
-                  addedMap[String(getItemId(item))]
-                    ? 'bg-[#c2410c] text-white border border-[#c2410c]'
-                    : 'bg-[#fff3eb] text-[#9a3412] border border-[#fed7aa] hover:bg-[#c2410c] hover:text-white hover:border-[#c2410c]'
-                "
-                @click="addToCart(item)"
-              >
-                <Check v-if="addedMap[String(getItemId(item))]" class="h-3.5 w-3.5" />
-                <Plus v-else class="h-3.5 w-3.5" />
-                <span>{{ addedMap[String(getItemId(item))] ? t('home.added') : t('home.add') }}</span>
-              </button>
-            </div>
-          </div>
-        </article>
+          :item="item"
+          :featured="index === 0 && selectedCategory === 'All' && !searchQuery"
+        />
       </div>
 
       <!-- Empty Filter State -->

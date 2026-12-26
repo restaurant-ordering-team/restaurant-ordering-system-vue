@@ -430,7 +430,11 @@ function handleLogout() {
           <button type="button" @click="loadDashboard">{{ t('menu.tryAgain') }}</button>
         </div>
         <div class="dashboard-title-row">
-          <div><p class="live-state"><i></i> {{ t('admin.liveOperations') }}</p><h1>{{ t('admin.dashboard.title') }} <span>—</span> {{ t('admin.dashboard.subtitle') }}</h1></div>
+          <div>
+            <p class="live-state"><i></i> {{ t('admin.liveOperations') }}</p>
+            <h1>{{ t('admin.nav.dashboard') }}</h1>
+            <p class="dashboard-subtitle">{{ t('admin.dashboard.subtitle') }}</p>
+          </div>
           <div class="title-actions"><div class="period-switch"><button v-for="item in periods" :key="item" type="button" :class="{ selected: period === item }" @click="period = item">{{ periodLabel(item) }}</button></div><button class="export-button" type="button" @click="exportOrders"><Download :size="15" />{{ t('admin.dashboard.quickExport') }}</button></div>
         </div>
 
@@ -724,6 +728,7 @@ td { padding: 14px; font-size: 13px; }
 </style>
 <style>
 .admin-dashboard { width: 100%; height: 100vh; min-height: 0; overflow: hidden; display: flex; background: #faf8f5; font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+.admin-dashboard { font-size: 14px; line-height: 1.5; }
 .admin-sidebar { width: 204px; height: 100vh; min-height: 0; flex: 0 0 204px; background: #fffcfa; border-right: 1px solid #e8dfd6; justify-content: flex-start; }
 .admin-brand { height: 58px; flex: 0 0 58px; padding: 0 14px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid #f0e8e0; color: #1f1612; text-decoration: none; }
 .brand-symbol { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 9px; background: #c2410c; color: #fff; box-shadow: 0 3px 8px rgba(194, 65, 12, 0.22); }
@@ -796,5 +801,54 @@ td { padding: 14px; font-size: 13px; }
   .dashboard-main { height: calc(100dvh - 56px); }
   .dashboard-content { min-height: 0; padding: 20px 14px 28px; }
   .order-drawer { padding: 22px 18px; }
+}
+.admin-sidebar { width: 220px; flex-basis: 220px; }
+.admin-brand { height: 62px; flex-basis: 62px; padding-inline: 16px; }
+.dashboard-topbar { height: 62px; min-height: 62px; flex-basis: 62px; padding-inline: 26px; }
+.dashboard-content { max-width: 1700px; padding: 26px 30px 40px; }
+.dashboard-title-row h1 { color: #231915; font-size: 34px; font-weight: 600; letter-spacing: -.04em; }
+.dashboard-subtitle { margin: 7px 0 0; color: #79869a; font-size: 15px; }
+.live-state { margin: 0 0 9px; color: #708097; font-size: 12px; font-weight: 700; letter-spacing: .1em; }
+.live-state i { width: 8px; height: 8px; margin-right: 8px; }
+.stat-grid.row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 0 0 22px; }
+.stat-grid.row > .stat-card.col { width: auto; min-width: 0; min-height: 148px; padding: 24px; }
+.admin-dashboard .stat-card, .admin-dashboard .panel { border-radius: 16px; background: #fff; }
+.panel-heading h2 { color: #231915; font-weight: 700; }
+.live-state { font-size: 11px; }
+.stat-top { font-size: 11px; }
+.stat-top b { width: 36px; height: 36px; font-size: 14px; }
+.stat-value { margin: 9px 0 6px; color: #231915; font-size: 30px; line-height: 1.2; letter-spacing: -.04em; }
+.stat-foot { gap: 8px; font-size: 12px; }
+.stat-foot em { padding: 4px 8px; border-radius: 999px; font-size: 10px; font-weight: 700; }
+.panel-heading h2 { font-size: 18px; }
+.panel-heading p { font-size: 12px; }
+.chart-x-labels, .chart-y-labels { font-size: 11px; }
+@media (max-width: 1100px) {
+  .dashboard-content { padding-inline: 22px; }
+  .stat-grid.row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .stat-grid.row > .stat-card.col { min-height: 128px; padding: 17px; }
+  .analytics-grid, .lower-grid { gap: 18px; }
+}
+@media (max-width: 760px) {
+  .stat-grid.row > .stat-card.col { min-height: 112px; padding: 14px; }
+  .stat-top { font-size: 10px; }
+  .stat-top b { width: 32px; height: 32px; font-size: 13px; }
+  .stat-value { font-size: 22px; }
+  .admin-dashboard { height: auto; min-height: 100dvh; overflow: visible; flex-direction: column; }
+  .admin-sidebar { width: 100%; height: auto; min-height: 0; flex: 0 0 auto; border-right: 0; border-bottom: 1px solid #e8dfd6; }
+  .admin-brand { height: 52px; flex-basis: 52px; padding-inline: 14px; }
+  .admin-nav { display: flex; gap: 6px; overflow-x: auto; padding: 0 10px 9px; }
+  .admin-nav a { height: 34px; min-height: 34px; flex: 0 0 auto; padding-inline: 10px; }
+  .logout-link { display: none; }
+  .dashboard-main { height: auto; min-height: 0; overflow: visible; }
+  .dashboard-topbar { height: auto; min-height: 54px; flex-basis: auto; flex-wrap: wrap; gap: 8px; padding: 8px 14px; }
+  .dashboard-search { order: 5; width: 100%; }
+  .dashboard-content { padding: 18px 14px 30px; }
+  .dashboard-title-row { align-items: flex-start; flex-direction: column; gap: 14px; }
+  .dashboard-title-row h1 { font-size: 26px; }
+  .title-actions { width: 100%; justify-content: space-between; }
+  .stat-grid.row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .stat-grid.row > .stat-card.col { min-height: 112px; padding: 14px; }
+  .analytics-grid, .lower-grid { grid-template-columns: 1fr; gap: 14px; }
 }
 </style>

@@ -27,6 +27,7 @@ import {
 } from 'lucide-vue-next'
 import AdminProfileModal from '../../components/admin/AdminProfileModal.vue'
 import LanguageSwitcher from '../../components/common/LanguageSwitcher.vue'
+import '../../styles/admin-shell.css'
 import { addressApi } from '../../api/addressApi'
 import { useCurrentUser } from '../../composables/useCurrentUser'
 import { useI18n } from '../../stores/i18n'
@@ -201,7 +202,7 @@ onMounted(() => {
           </button>
         </div>
 
-        <section class="workspace-kpis row row-cols-2 row-cols-xl-3 g-3">
+        <section class="workspace-kpis">
           <article class="col"><small>{{ tr('TOTAL AREAS') }}</small><strong>{{ addresses.length }}</strong><span>{{ tr('Dining zones') }}</span></article>
           <article class="col"><small>{{ tr('TOTAL TABLES') }}</small><strong>{{ totalTables }}</strong><span>{{ tr('Assigned across areas') }}</span></article>
           <article class="col"><small>{{ tr('STATUS') }}</small><strong>{{ loading ? '…' : tr('Synced') }}</strong><span>/api/address</span></article>

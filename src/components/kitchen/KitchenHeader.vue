@@ -25,7 +25,7 @@ const notifications = ref([
 </script>
 
 <template>
-  <header class="sticky top-0 z-[1020] flex min-h-[72px] items-center justify-between gap-3 border-b border-[#e8dfd6] bg-[#fffcfa]/95 px-5 py-3 backdrop-blur-md md:px-8">
+  <header class="sticky top-0 z-[1020] flex min-h-[62px] items-center justify-between gap-3 border-b border-[#e8dfd6] bg-[#fffcfa]/95 px-5 py-2.5 backdrop-blur-md md:px-7">
     <div class="kitchen-header-title pl-10 md:pl-0">
       <h2 class="text-[17px] font-bold text-[#231915]">
         {{ t('kitchen.title') }}

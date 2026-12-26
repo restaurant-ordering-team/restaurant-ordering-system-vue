@@ -42,7 +42,7 @@ function isActive(path) {
 <template>
   <button
     @click="isOpen = !isOpen"
-    class="fixed left-4 top-4 z-[1060] grid h-11 w-11 place-items-center rounded-xl bg-[#23140e] text-white shadow-lg md:hidden"
+    class="fixed left-4 top-4 z-[1060] grid h-11 w-11 place-items-center rounded-xl bg-[#c2410c] text-white shadow-lg md:hidden"
     type="button"
     :aria-label="isOpen ? 'Close kitchen navigation' : 'Open kitchen navigation'"
     :aria-expanded="isOpen"
@@ -60,21 +60,21 @@ function isActive(path) {
 
   <aside
     id="kitchen-navigation"
-    class="kitchen-sidebar fixed inset-y-0 left-0 z-[1040] flex w-[248px] flex-col bg-[#23140e] p-5 text-white"
+    class="kitchen-sidebar fixed inset-y-0 left-0 z-[1040] flex w-[220px] flex-col border-r border-[#e8dfd6] bg-[#fffcfa] p-4 text-[#231915]"
     :class="{ 'is-open': isOpen }"
   >
     <div class="mb-8 flex items-center gap-3 px-1">
-      <div class="grid h-11 w-11 place-items-center rounded-xl border border-[#ea580c]/30 bg-[#c2410c] shadow-lg shadow-[#c2410c]/20">
+      <div class="grid h-9 w-9 place-items-center rounded-xl border border-[#ea580c]/30 bg-[#c2410c] text-white shadow-sm shadow-[#c2410c]/20">
         <ChefHat :size="25" />
       </div>
 
       <div>
-        <h1 class="text-lg font-bold">Bistro<span class="text-[#fb923c]">.</span>Order</h1>
-        <p class="mt-0.5 text-[11px] text-[#d6c5ba]">{{ t('kitchen.title') }}</p>
+        <h1 class="text-[15px] font-bold">Bistro<span class="text-[#fb923c]">.</span>Order</h1>
+        <p class="mt-0.5 text-[10px] uppercase tracking-wider text-[#8a7669]">{{ t('kitchen.title') }}</p>
       </div>
     </div>
 
-    <p class="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-[#a78f82]">{{ t('kitchen.menu') }}</p>
+    <p class="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-[#8a7669]">{{ t('kitchen.menu') }}</p>
 
     <nav class="grid gap-1.5">
       <RouterLink
@@ -82,16 +82,16 @@ function isActive(path) {
         :key="item.path"
         :to="item.path"
         @click="isOpen = false"
-        class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-semibold text-[#d9ccc4] transition-all"
-        :class="isActive(item.path) ? '!bg-[#c2410c] !text-white shadow-sm shadow-black/20' : 'hover:!bg-white/8 hover:!text-white'"
+        class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-semibold text-[#5a483d] transition-all"
+        :class="isActive(item.path) ? '!bg-[#c2410c] !text-white shadow-sm shadow-[#c2410c]/20' : 'hover:!bg-[#fff5ee] hover:!text-[#9a3412]'"
       >
         <component :is="item.icon" :size="18" />
         <span>{{ t(item.titleKey) }}</span>
       </RouterLink>
     </nav>
 
-    <div class="mt-auto border-t border-white/10 pt-4">
-      <div class="flex items-center gap-3 rounded-xl bg-white/[0.06] p-3">
+    <div class="mt-auto border-t border-[#e8dfd6] pt-4">
+      <div class="flex items-center gap-3 rounded-xl bg-[#faf8f5] p-3">
         <div class="grid h-9 w-9 place-items-center rounded-full bg-[#c2410c]">
           <ChefHat :size="18" />
         </div>

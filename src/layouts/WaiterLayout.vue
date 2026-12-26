@@ -144,7 +144,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="waiter-app min-h-screen bg-gray-50">
+  <div class="waiter-app min-h-screen bg-[#faf8f5] text-[#231915]">
     <div
       v-if="sidebarOpen"
       @click="sidebarOpen = false"
@@ -153,28 +153,28 @@ onUnmounted(() => {
 
     <aside
       :class="[
-        'fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-gray-900 text-white transition-transform duration-300 lg:translate-x-0',
+        'fixed inset-y-0 left-0 z-50 flex w-[220px] flex-col border-r border-[#e8dfd6] bg-[#fffcfa] text-[#231915] transition-transform duration-300 lg:translate-x-0',
         sidebarOpen ? 'translate-x-0' : '-translate-x-full',
       ]"
     >
       <div
-        class="flex h-20 items-center justify-between border-b border-gray-800 px-6"
+        class="flex h-[62px] items-center justify-between border-b border-[#e8dfd6] px-4"
       >
         <div>
-          <h1 class="text-xl font-bold">Grand Central Bistro</h1>
-          <p class="text-xs text-gray-400">Waiter workspace</p>
+          <h1 class="text-[15px] font-bold">Grand Central Bistro</h1>
+          <p class="text-[10px] uppercase tracking-wider text-[#8a7669]">Waiter workspace</p>
         </div>
 
         <button
           @click="sidebarOpen = false"
-          class="rounded-lg p-2 hover:bg-gray-800 lg:hidden"
+          class="rounded-lg p-2 text-[#5a483d] hover:bg-[#fff5ee] lg:hidden"
         >
           <X :size="20" />
         </button>
       </div>
 
-      <nav class="flex-1 space-y-2 overflow-y-auto p-4">
-        <p class="mb-4 px-3 text-xs uppercase tracking-wider text-gray-500">
+      <nav class="flex-1 space-y-1 overflow-y-auto p-3">
+        <p class="mb-3 px-3 text-[10px] font-bold uppercase tracking-wider text-[#8a7669]">
           Main Menu
         </p>
 
@@ -184,10 +184,10 @@ onUnmounted(() => {
           :to="link.path"
           @click="sidebarOpen = false"
           :class="[
-            'flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition',
+            'flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-semibold transition',
             route.path === link.path
-              ? 'bg-blue-600 text-white'
-              : 'text-gray-400 hover:bg-gray-800 hover:text-white',
+              ? 'bg-[#c2410c] text-white shadow-sm'
+              : 'text-[#5a483d] hover:bg-[#fff5ee] hover:text-[#9a3412]',
           ]"
         >
           <component :is="link.icon" :size="20" />
@@ -195,20 +195,20 @@ onUnmounted(() => {
         </RouterLink>
       </nav>
 
-      <div class="border-t border-gray-800 p-4">
+      <div class="border-t border-[#e8dfd6] p-3">
         <div class="mb-4 flex items-center gap-3">
           <img v-if="currentUserAvatar" :src="currentUserAvatar" :alt="currentUserName" class="h-10 w-10 rounded-full object-cover" />
           <div v-else class="flex h-10 w-10 items-center justify-center rounded-full bg-orange-700 font-bold">{{ currentUserInitials }}</div>
 
           <div>
-            <p class="text-sm font-semibold">{{ currentUserName }}</p>
-            <p class="text-xs text-gray-400">{{ currentUserRole }}</p>
+            <p class="text-sm font-semibold text-[#231915]">{{ currentUserName }}</p>
+            <p class="text-xs text-[#8a7669]">{{ currentUserRole }}</p>
           </div>
         </div>
 
         <button
           @click="logout"
-          class="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm text-red-400 transition hover:bg-gray-800"
+          class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-[#9a3412] transition hover:bg-[#fff5ee]"
         >
           <LogOut :size="20" />
           Logout
@@ -216,23 +216,23 @@ onUnmounted(() => {
       </div>
     </aside>
 
-    <div class="min-h-screen lg:pl-64">
+    <div class="min-h-screen lg:pl-[220px]">
       <header
-        class="sticky top-0 z-30 flex h-20 items-center justify-between border-b border-gray-100 bg-white px-4 md:px-8"
+        class="sticky top-0 z-30 flex min-h-[62px] items-center justify-between border-b border-[#e8dfd6] bg-[#fffcfa] px-4 md:px-7"
       >
         <div class="flex items-center gap-4">
           <button
             @click="sidebarOpen = true"
-            class="rounded-lg p-2 text-gray-600 hover:bg-gray-100 lg:hidden"
+            class="rounded-lg p-2 text-[#5a483d] hover:bg-[#f2ece6] lg:hidden"
           >
             <Menu :size="22" />
           </button>
 
           <div>
-            <h2 class="font-bold text-gray-800">
+            <h2 class="font-bold text-[#231915]">
               {{ route.meta.title || "Waiter Dashboard" }}
             </h2>
-            <p class="text-xs text-gray-400">Restaurant Management System</p>
+            <p class="text-xs text-[#8a7669]">Restaurant Management System</p>
           </div>
         </div>
 
@@ -408,6 +408,8 @@ onUnmounted(() => {
 .waiter-app [class~="border-gray-800"] { border-color: rgba(255,255,255,.1) !important; }
 .waiter-app [class~="border-gray-100"] { border-color: #e8dfd6 !important; }
 .waiter-app [class~="bg-blue-600"] { background-color: var(--waiter-accent) !important; }
+.waiter-app [class~="hover:bg-blue-700"]:hover,
+.waiter-app [class~="hover:bg-blue-800"]:hover { background-color: #9a3412 !important; }
 .waiter-app [class~="bg-blue-50"] { background-color: #fff4ed !important; }
 .waiter-app [class~="bg-blue-50/70"] { background-color: rgba(255,244,237,.78) !important; }
 .waiter-app [class~="bg-blue-100"] { background-color: #ffeadb !important; }

@@ -136,15 +136,15 @@ onMounted(loadOrders)
 </script>
 
 <template>
-  <main class="cashier-workspace min-h-screen bg-[#f7f4f1] text-[#231915]">
-    <header class="flex items-center justify-between border-b border-[#e8dfd6] bg-white px-5 py-4 md:px-10">
+  <main class="cashier-workspace min-h-screen bg-[#faf8f5] text-[#231915]">
+    <header class="flex min-h-[62px] items-center justify-between border-b border-[#e8dfd6] bg-[#fffcfa] px-5 py-3 md:px-7">
       <div class="flex items-center gap-3">
         <span class="grid h-10 w-10 place-items-center rounded-xl bg-orange-700 text-white"><WalletCards :size="21" /></span>
         <div><h1 class="text-lg font-bold">Grand Central Bistro</h1><p class="text-xs text-stone-500">Cashier workspace</p></div>
       </div>
       <button class="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-stone-600 hover:bg-stone-100" @click="logout"><LogOut :size="16" /> Sign out</button>
     </header>
-    <div class="mx-auto max-w-6xl px-5 py-8 md:px-8">
+    <div class="mx-auto max-w-7xl px-5 py-7 md:px-7">
       <div class="mb-7 flex flex-wrap items-end justify-between gap-4">
         <div><p class="text-xs font-bold uppercase tracking-widest text-orange-700">Front desk</p><h2 class="mt-1 text-3xl font-bold">Payments</h2><p class="mt-1 text-sm text-stone-500">Review restaurant orders and record customer payments.</p></div>
         <button class="flex items-center gap-2 rounded-xl border border-stone-200 bg-white px-4 py-2.5 text-sm font-semibold hover:bg-stone-50" :disabled="loading" @click="loadOrders"><RefreshCw :size="16" :class="loading ? 'animate-spin' : ''" /> Refresh</button>
@@ -182,7 +182,7 @@ onMounted(loadOrders)
   min-height: 100dvh;
   background:
     radial-gradient(ellipse at 92% 0%, rgba(251, 146, 60, .11), transparent 31rem),
-    #f7f4f1;
+    #faf8f5;
 }
 .cashier-workspace > header {
   position: sticky;

@@ -196,7 +196,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div ref="kitchenRoot" class="kitchen-app min-h-screen bg-[#f7f4f1] text-[#231915]">
+  <div ref="kitchenRoot" class="kitchen-app min-h-screen bg-[#faf8f5] text-[#231915]">
     <KitchenSidebar />
 
     <div class="kitchen-main min-h-screen">
@@ -221,8 +221,12 @@ onMounted(() => {
 .kitchen-app .btn-outline-primary { color: #c2410c !important; border-color: #c2410c !important; }
 .kitchen-app .text-primary,
 .kitchen-app .text-primary-emphasis { color: #c2410c !important; }
+.kitchen-app [class~="text-blue-600"],
+.kitchen-app [class~="text-blue-700"] { color: #c2410c !important; }
+.kitchen-app [class~="hover:bg-blue-50/40"]:hover { background-color: #fff8f2 !important; }
 .kitchen-app .bg-primary-subtle { background-color: #fff1e8 !important; }
 .kitchen-app .card { border: 1px solid #e8dfd6 !important; border-radius: 1rem !important; box-shadow: 0 8px 30px rgba(35,25,21,.05) !important; }
+.kitchen-app [class~="bg-white"][class~="rounded-xl"] { border: 1px solid #e8dfd6; border-radius: 1rem !important; box-shadow: 0 3px 14px rgba(35,25,21,.045); }
 .kitchen-app .form-control,
 .kitchen-app .form-select { border-color: #ded5cc; border-radius: .75rem; }
 .kitchen-app .form-control:focus,
@@ -233,5 +237,5 @@ onMounted(() => {
 .kitchen-feedback button { flex: none; padding: .4rem .7rem; border: 1px solid #e3c2b4; border-radius: .6rem; background: white; color: #8a452d; font-weight: 600; }
 .kitchen-main { min-height: 100vh; }
 .kitchen-content { max-width: 1680px; margin-inline: auto; }
-@media (min-width: 768px) { .kitchen-main { margin-left: 15.5rem; } }
+@media (min-width: 768px) { .kitchen-main { margin-left: 13.75rem; } }
 </style>

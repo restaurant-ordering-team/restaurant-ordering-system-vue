@@ -191,7 +191,7 @@ onMounted(loadMenu)
 
     <div
       v-if="menuLoading && !menuItems.length"
-      class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"
+      class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4"
     >
       <div
         v-for="n in 8"
@@ -229,7 +229,7 @@ onMounted(loadMenu)
         </button>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+      <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
         <MenuCard v-for="item in visibleItems" :key="item.id ?? item._id" :item="item" />
       </div>
     </template>

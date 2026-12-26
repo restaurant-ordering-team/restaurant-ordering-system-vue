@@ -64,7 +64,7 @@ onUnmounted(() => clearTimeout(feedbackTimer))
 
 <template>
   <article
-    class="group flex h-full flex-col overflow-hidden rounded-2xl border border-[#e8ddd2] bg-[#fffcfa] transition-all duration-300 hover:-translate-y-1 hover:border-[#fdba74] hover:shadow-xl hover:shadow-[#231915]/10"
+    class="group flex h-full flex-col overflow-hidden rounded-2xl border border-brand-border bg-brand-surface transition-all duration-300 hover:-translate-y-1 hover:border-brand-highlight hover:shadow-xl hover:shadow-brand-ink/10"
   >
     <RouterLink
       :to="`/menu/${itemId}`"
@@ -76,14 +76,14 @@ onUnmounted(() => clearTimeout(feedbackTimer))
         :src="image"
         :alt="item.name"
         loading="lazy"
-        class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+        class="h-full w-full object-contain transition-transform duration-500 group-hover:scale-[1.02]"
       />
       <div
         v-else
         class="flex h-full w-full flex-col items-center justify-center gap-2 text-[#9a7e6e]"
       >
-        <div class="grid h-14 w-14 place-items-center rounded-2xl border border-[#dce3d4] bg-white/75 shadow-xs">
-          <component :is="categoryIcon" class="h-7 w-7 text-[#c2410c]" />
+        <div class="grid h-14 w-14 place-items-center rounded-2xl border border-brand-border bg-white/75 shadow-xs">
+          <component :is="categoryIcon" class="h-7 w-7 text-brand-accent" />
         </div>
         <span class="text-[11px] font-semibold uppercase tracking-wide text-[#8a7265]">
           {{ tr(categoryLabel) }}
@@ -114,23 +114,23 @@ onUnmounted(() => clearTimeout(feedbackTimer))
     </RouterLink>
 
     <div class="flex flex-1 flex-col p-5">
-      <span class="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8a7265]">
+      <span class="text-[10px] font-bold uppercase tracking-[0.12em] text-brand-muted">
         {{ tr(categoryLabel) }}
       </span>
 
       <RouterLink
         :to="`/menu/${itemId}`"
-        class="font-display mt-1.5 text-lg font-semibold leading-snug !text-[#231915] transition-colors group-hover:!text-[#c2410c] line-clamp-1"
+        class="font-display mt-1.5 line-clamp-1 text-lg font-semibold leading-snug !text-brand-ink transition-colors group-hover:!text-brand-accent"
       >
         {{ tr(item.name) }}
       </RouterLink>
 
-      <p class="mt-2 flex-1 text-xs sm:text-[13px] leading-relaxed text-[#71776c] line-clamp-2">
+      <p class="mt-2 line-clamp-2 flex-1 text-xs leading-relaxed text-brand-muted sm:text-[13px]">
         {{ item.description ? tr(item.description) : t('home.defaultDishDesc') }}
       </p>
 
-      <div class="mt-4 flex items-center justify-between gap-2 border-t border-[#efefe7] pt-3.5">
-        <strong class="text-lg font-bold text-[#231915] tabular-nums">
+      <div class="mt-4 flex items-center justify-between gap-2 border-t border-brand-border pt-3.5">
+        <strong class="text-lg font-bold text-brand-ink tabular-nums">
           {{ money(item.price) }}
         </strong>
 
@@ -142,7 +142,7 @@ onUnmounted(() => clearTimeout(feedbackTimer))
               ? 'border border-[#e4e4dc] bg-[#f4f4ef] text-[#888b80]'
               : added
                 ? 'border border-[#c2410c] bg-[#c2410c] text-white'
-                : 'border border-[#fed7aa] bg-[#fff3eb] text-[#9a3412] hover:border-[#c2410c] hover:bg-[#c2410c] hover:text-white'
+                : 'border border-brand-highlight bg-brand-accent-soft text-brand-accent-hover hover:border-brand-accent hover:bg-brand-accent hover:text-white'
           "
           :disabled="unavailable"
           :aria-label="unavailable ? `${item.name} ${t('home.unavailable')}` : `${t('home.add')} ${item.name}`"
