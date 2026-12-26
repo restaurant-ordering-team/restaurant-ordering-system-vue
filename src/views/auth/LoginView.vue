@@ -371,6 +371,17 @@ async function handleSubmit() {
           </button>
         </form>
 
+        <div class="mt-5 text-center text-xs text-[#736358]">
+          {{ t('auth.newGuest') }}
+          <RouterLink
+            to="/register"
+            class="ml-1 inline-flex items-center gap-0.5 font-bold !text-[#c2410c] hover:!text-[#9a3412] hover:underline"
+          >
+            {{ t('auth.createAccountLink') }}
+            <ArrowUpRight class="h-3.5 w-3.5" />
+          </RouterLink>
+        </div>
+
         <!-- Google Sign In -->
         <div v-if="googleClientId" class="mt-5">
           <div class="relative flex items-center justify-center my-4">

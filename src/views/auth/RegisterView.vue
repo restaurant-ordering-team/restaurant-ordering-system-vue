@@ -6,7 +6,6 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
-  Check,
   ChefHat,
   Eye,
   EyeOff,
@@ -105,7 +104,7 @@ async function handleSubmit() {
       <div class="relative z-10 my-auto py-8 space-y-7 max-w-lg">
         <span class="inline-flex items-center gap-2 rounded-full border border-[#fb923c]/25 bg-[#c2410c]/20 px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-[#fdba74]">
           <Sparkles class="h-3.5 w-3.5 text-[#fb923c]" />
-          Authorized staff
+          {{ t('auth.guestAccount') }}
         </span>
 
         <h1 class="font-display text-4xl xl:text-[50px] font-bold leading-[1.12] tracking-[-0.025em] text-white">
@@ -262,19 +261,22 @@ async function handleSubmit() {
           </div>
 
           <!-- Terms -->
-          <label class="inline-flex items-center gap-2.5 text-xs font-medium text-[#6e5d52] cursor-pointer select-none pt-1">
-            <span class="relative grid h-4.5 w-4.5 shrink-0 place-items-center">
-              <input v-model="acceptedTerms" type="checkbox" class="peer sr-only" />
-              <span class="h-4.5 w-4.5 rounded-md border border-[#d6c9bc] bg-white transition-all peer-checked:border-[#c2410c] peer-checked:bg-[#c2410c]" />
-              <Check class="pointer-events-none absolute h-3 w-3 text-white opacity-0 transition-opacity peer-checked:opacity-100" />
-            </span>
-            <span>
+          <div class="flex items-start gap-2.5 pt-1 text-xs font-medium text-[#6e5d52] select-none">
+            <input
+              id="register-terms"
+              v-model="acceptedTerms"
+              type="checkbox"
+              class="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-[#d6c9bc] accent-[#c2410c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c2410c]/30"
+            />
+            <div>
+              <label for="register-terms" class="cursor-pointer">
               {{ t('auth.agreePrefix') }}
+              </label>
               <a href="#terms" class="font-semibold !text-[#c2410c] hover:underline">{{ t('auth.terms') }}</a>
               {{ t('auth.and') }}
               <a href="#privacy" class="font-semibold !text-[#c2410c] hover:underline">{{ t('auth.privacy') }}</a>
-            </span>
-          </label>
+            </div>
+          </div>
 
           <!-- Error -->
           <div
