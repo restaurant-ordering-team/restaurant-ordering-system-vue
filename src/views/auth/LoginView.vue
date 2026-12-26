@@ -6,7 +6,6 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
-  Check,
   ChefHat,
   Eye,
   EyeOff,
@@ -16,7 +15,7 @@ import {
   Sparkles,
   UtensilsCrossed,
 } from 'lucide-vue-next'
-import heroDishImg from '../../assets/hero-dish.jpg'
+import heroDishImg from '../../assets/hero-dish.webp'
 import LanguageSwitcher from '../../components/common/LanguageSwitcher.vue'
 import { authApi } from '../../api/authApi'
 import { clearAuthToken, setAuthToken } from '../../api/tokenStorage'
@@ -90,7 +89,9 @@ async function saveLogin(data) {
         ? '/cashier'
         : roleNames.includes('WAITER')
           ? '/waiter/dashboard'
-          : '/'
+          : roleNames.includes('PUBLIC_USER')
+            ? '/orders'
+            : '/'
   const requested = typeof route.query.redirect === 'string' ? route.query.redirect : ''
   const safeRequested = requested.startsWith('/') && !requested.startsWith('//')
   const allowed =
@@ -340,11 +341,11 @@ async function handleSubmit() {
 
           <!-- Keep me signed in -->
           <label class="inline-flex items-center gap-2.5 text-xs font-medium text-[#6e5d52] cursor-pointer select-none pt-0.5">
-            <span class="relative grid h-4.5 w-4.5 place-items-center">
-              <input v-model="rememberMe" type="checkbox" class="peer sr-only" />
-              <span class="h-4.5 w-4.5 rounded-md border border-[#d6c9bc] bg-white transition-all peer-checked:border-[#c2410c] peer-checked:bg-[#c2410c]" />
-              <Check class="pointer-events-none absolute h-3 w-3 text-white opacity-0 transition-opacity peer-checked:opacity-100" />
-            </span>
+            <input
+              v-model="rememberMe"
+              type="checkbox"
+              class="h-4 w-4 cursor-pointer rounded border-[#d6c9bc] accent-[#c2410c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c2410c]/30"
+            />
             <span>{{ t('auth.keepSignedIn') }}</span>
           </label>
 

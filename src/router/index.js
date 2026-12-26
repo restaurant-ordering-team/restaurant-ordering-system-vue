@@ -1,49 +1,51 @@
 import { createRouter, createWebHistory } from "vue-router";
 import { getAuthToken } from '../api/tokenStorage'
-import LoginView from "../views/auth/LoginView.vue";
-import RegisterView from "../views/auth/RegisterView.vue";
-import ForgotPasswordView from "../views/auth/forgotpassword.vue";
-import CustomerLayout from "../layouts/CustomerLayout.vue";
-import HomeView from "../views/customer/HomeView.vue";
-import MenuView from "../views/customer/MenuView.vue";
-import MenuDetailView from "../views/customer/MenuDetailView.vue";
-import CartView from "../views/customer/CartView.vue";
-import CheckoutView from "../views/customer/CheckoutView.vue";
-import MyOrdersView from "../views/customer/MyOrdersView.vue";
-import ContactView from "../views/customer/ContactView.vue";
-import KitchenLayout from "../layouts/KitchenLayout.vue";
-import KitchenDashboard from "../views/kitchen/KitchenDashboard.vue";
-import KitchenOrders from "../views/kitchen/KitchenOrders.vue";
-import KitchenPending from "../views/kitchen/KitchenPending.vue";
-import KitchenPreparing from "../views/kitchen/KitchenPreparing.vue";
-import KitchenReady from "../views/kitchen/KitchenReady.vue";
-import KitchenHistory from "../views/kitchen/KitchenHistory.vue";
-import KitchenSettings from "../views/kitchen/KitchenSettings.vue";
+// Load each workspace only when a guest or staff member visits it. This keeps
+// the public menu quick to open without downloading every admin screen first.
+const LoginView = () => import("../views/auth/LoginView.vue");
+const RegisterView = () => import("../views/auth/RegisterView.vue");
+const ForgotPasswordView = () => import("../views/auth/forgotpassword.vue");
+const CustomerLayout = () => import("../layouts/CustomerLayout.vue");
+const HomeView = () => import("../views/customer/HomeView.vue");
+const MenuView = () => import("../views/customer/MenuView.vue");
+const MenuDetailView = () => import("../views/customer/MenuDetailView.vue");
+const CartView = () => import("../views/customer/CartView.vue");
+const CheckoutView = () => import("../views/customer/CheckoutView.vue");
+const MyOrdersView = () => import("../views/customer/MyOrdersView.vue");
+const ContactView = () => import("../views/customer/ContactView.vue");
+const KitchenLayout = () => import("../layouts/KitchenLayout.vue");
+const KitchenDashboard = () => import("../views/kitchen/KitchenDashboard.vue");
+const KitchenOrders = () => import("../views/kitchen/KitchenOrders.vue");
+const KitchenPending = () => import("../views/kitchen/KitchenPending.vue");
+const KitchenPreparing = () => import("../views/kitchen/KitchenPreparing.vue");
+const KitchenReady = () => import("../views/kitchen/KitchenReady.vue");
+const KitchenHistory = () => import("../views/kitchen/KitchenHistory.vue");
+const KitchenSettings = () => import("../views/kitchen/KitchenSettings.vue");
 
-import WaiterLayout from "../layouts/WaiterLayout.vue";
-import WaiterDashboard from "../views/waiter/WaiterDashboard.vue";
-import WaiterTables from "../views/waiter/WaiterTables.vue";
-import WaiterMenu from "../views/waiter/WaiterMenu.vue";
-import WaiterCreateOrder from "../views/waiter/WaiterCreateOrder.vue";
-import WaiterOrders from "../views/waiter/WaiterOrders.vue";
-import WaiterOrderDetail from "../views/waiter/WaiterOrderDetail.vue";
-import WaiterBilling from "../views/waiter/WaiterBilling.vue";
-import CashierView from "../views/cashier/CashierView.vue";
+const WaiterLayout = () => import("../layouts/WaiterLayout.vue");
+const WaiterDashboard = () => import("../views/waiter/WaiterDashboard.vue");
+const WaiterTables = () => import("../views/waiter/WaiterTables.vue");
+const WaiterMenu = () => import("../views/waiter/WaiterMenu.vue");
+const WaiterCreateOrder = () => import("../views/waiter/WaiterCreateOrder.vue");
+const WaiterOrders = () => import("../views/waiter/WaiterOrders.vue");
+const WaiterOrderDetail = () => import("../views/waiter/WaiterOrderDetail.vue");
+const WaiterBilling = () => import("../views/waiter/WaiterBilling.vue");
+const CashierView = () => import("../views/cashier/CashierView.vue");
 
-import AdminDashboardView from "../views/admin/DashboardView.vue";
-import AddressManageView from "../views/admin/AddressManageView.vue";
-import AuditLogsView from "../views/admin/AuditLogsView.vue";
-import CategoryManageView from "../views/admin/CategoryManageView.vue";
-import ManageMenuView from "../views/admin/ManageMenuView.vue";
-import ManageUsersView from "../views/admin/ManageUsersView.vue";
-import ManageTablesView from "../views/admin/ManageTablesView.vue";
-import ManageOrdersView from "../views/admin/ManageOrdersView.vue";
-import ViewReportsView from "../views/admin/ViewReportsView.vue";
-import AnalyticsView from "../views/admin/AnalyticsView.vue";
-import ExportDataView from "../views/admin/ExportDataView.vue";
-import SystemSettingsView from "../views/admin/SystemSettingsView.vue";
-import BackupDataView from "../views/admin/BackupDataView.vue";
-import ViewContactsView from "../views/admin/ViewContactsView.vue";
+const AdminDashboardView = () => import("../views/admin/DashboardView.vue");
+const AddressManageView = () => import("../views/admin/AddressManageView.vue");
+const AuditLogsView = () => import("../views/admin/AuditLogsView.vue");
+const CategoryManageView = () => import("../views/admin/CategoryManageView.vue");
+const ManageMenuView = () => import("../views/admin/ManageMenuView.vue");
+const ManageUsersView = () => import("../views/admin/ManageUsersView.vue");
+const ManageTablesView = () => import("../views/admin/ManageTablesView.vue");
+const ManageOrdersView = () => import("../views/admin/ManageOrdersView.vue");
+const ViewReportsView = () => import("../views/admin/ViewReportsView.vue");
+const AnalyticsView = () => import("../views/admin/AnalyticsView.vue");
+const ExportDataView = () => import("../views/admin/ExportDataView.vue");
+const SystemSettingsView = () => import("../views/admin/SystemSettingsView.vue");
+const BackupDataView = () => import("../views/admin/BackupDataView.vue");
+const ViewContactsView = () => import("../views/admin/ViewContactsView.vue");
 
 
 const router = createRouter({
@@ -294,7 +296,8 @@ router.beforeEach((to) => {
   if (isCashierRoute && !roles.includes('CASHIER') && !roles.includes('ADMIN')) return roleHome(roles)
   if (isWaiterRoute && !roles.includes('WAITER') && !roles.includes('ADMIN')) return roleHome(roles)
   if (to.name === 'register' && token) return roleHome(roles)
-  if (to.name === 'login' && token) return roleHome(roles)
+  const isStaff = roles.some(role => ['ADMIN', 'WAITER', 'KITCHEN_STAFF', 'CASHIER'].includes(role))
+  if (to.name === 'login' && token && isStaff) return roleHome(roles)
   return true
 });
 

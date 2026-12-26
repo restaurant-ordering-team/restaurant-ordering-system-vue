@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
+import { RouterLink, RouterView, useRoute } from 'vue-router'
 import {
   ArrowRight,
   ChefHat,
@@ -21,7 +21,6 @@ import { useCartStore } from '../stores/cart'
 import { useI18n } from '../stores/i18n'
 
 const route = useRoute()
-const router = useRouter()
 const cart = useCartStore()
 const { t, tr } = useI18n()
 const currentYear = new Date().getFullYear()
@@ -44,11 +43,6 @@ function scrollToTop() {
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
-function openSignIn() {
-  mobileMenuOpen.value = false
-  router.push('/login')
-}
-
 watch(
   () => route.fullPath,
   () => {
@@ -67,20 +61,20 @@ watch(
         <!-- Brand -->
         <RouterLink
           to="/"
-          class="group flex items-center gap-3 shrink-0 !text-[#1f1612]"
+          class="group flex items-center gap-2 sm:gap-3 shrink-0 !text-[#1f1612]"
           aria-label="Grand Central Bistro home"
           @click="scrollToTop"
         >
           <span
-            class="grid h-10 w-10 place-items-center rounded-xl border border-[#ea580c]/30 bg-[#c2410c] text-white shadow-sm shadow-[#c2410c]/20 transition-all duration-200 group-hover:-rotate-6 group-hover:bg-[#9a3412]"
+            class="grid h-9 w-9 sm:h-10 sm:w-10 place-items-center rounded-xl border border-[#ea580c]/30 bg-[#c2410c] text-white shadow-sm shadow-[#c2410c]/20 transition-all duration-200 group-hover:-rotate-6 group-hover:bg-[#9a3412]"
           >
             <UtensilsCrossed class="h-5 w-5" />
           </span>
           <div class="flex flex-col">
-            <span class="font-display text-[19px] font-bold leading-none tracking-[-0.025em] text-[#1f1612]">
+            <span class="font-display text-[15px] sm:text-[19px] font-bold leading-none tracking-[-0.025em] text-[#1f1612]">
               Grand Central Bistro
             </span>
-            <span class="mt-1 text-[9.5px] font-bold uppercase tracking-[0.14em] text-[#8a7669]">
+            <span class="hidden sm:block mt-1 text-[9.5px] font-bold uppercase tracking-[0.14em] text-[#8a7669]">
               {{ t('brand.tagline') }}
             </span>
           </div>
@@ -108,7 +102,9 @@ watch(
         <!-- Actions -->
         <div class="flex items-center gap-2 sm:gap-2.5">
           <!-- Language Switcher (USA / Cambodia Flag) -->
-          <LanguageSwitcher />
+          <div class="hidden sm:block">
+            <LanguageSwitcher />
+          </div>
 
           <RouterLink
             to="/cart"
@@ -128,10 +124,9 @@ watch(
           <RouterLink
             to="/login"
             class="hidden sm:inline-flex items-center gap-2 whitespace-nowrap rounded-xl bg-[#23140e] px-3.5 py-2 text-[12px] font-semibold !text-white transition-all duration-200 hover:bg-[#c2410c] hover:-translate-y-0.5 shadow-sm"
-            @click.prevent="openSignIn"
           >
             <LogIn class="h-3.5 w-3.5 shrink-0" />
-            <span>{{ t('nav.signIn') }}</span>
+            <span>{{ tr('Staff sign in') }}</span>
           </RouterLink>
 
           <!-- Mobile menu toggle -->
@@ -153,6 +148,10 @@ watch(
         v-if="mobileMenuOpen"
         class="lg:hidden border-t border-[#e8dfd6] bg-[#fffcfa] px-5 py-4 shadow-lg"
       >
+        <div class="mb-3 flex items-center justify-between rounded-xl border border-[#e8dfd6] bg-[#faf8f5] px-4 py-2.5 sm:hidden">
+          <span class="text-xs font-semibold uppercase tracking-wide text-[#786a61]">{{ tr('Language') }}</span>
+          <LanguageSwitcher />
+        </div>
         <nav class="flex flex-col gap-1.5" aria-label="Mobile navigation">
           <RouterLink
             v-for="link in navLinks"
@@ -173,10 +172,10 @@ watch(
           <RouterLink
             to="/login"
             class="mt-2 flex items-center justify-center gap-2 rounded-xl border border-[#23140e] bg-[#23140e] px-4 py-3 text-sm font-semibold !text-white hover:bg-[#c2410c]"
-            @click.prevent="openSignIn"
+            @click="mobileMenuOpen = false"
           >
             <LogIn class="h-4 w-4" />
-            <span>Staff login</span>
+            <span>{{ tr('Staff sign in') }}</span>
           </RouterLink>
         </nav>
       </div>

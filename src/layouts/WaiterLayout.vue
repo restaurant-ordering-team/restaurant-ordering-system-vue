@@ -16,6 +16,7 @@ import {
   Clock,
   Trash2,
 } from "lucide-vue-next";
+import { authApi } from "../api/authApi";
 import { useCurrentUser } from "../composables/useCurrentUser";
 
 const route = useRoute();
@@ -118,9 +119,18 @@ function handleClickOutside(event) {
   }
 }
 
-function logout() {
-  localStorage.removeItem("user");
-  router.push("/login");
+async function logout() {
+  sidebarOpen.value = false;
+  notificationOpen.value = false;
+  try {
+    await authApi.logout();
+  } catch {
+    // The API helper clears local tokens even when the server is unavailable.
+  }
+  localStorage.removeItem("waiter_cart");
+  localStorage.removeItem("waiter_selected_table");
+  localStorage.removeItem("waiter_selected_session");
+  await router.replace("/login");
 }
 
 onMounted(() => {

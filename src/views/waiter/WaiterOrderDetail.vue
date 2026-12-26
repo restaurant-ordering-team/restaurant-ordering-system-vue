@@ -120,7 +120,7 @@ async function cancelOrder() {
       <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 class="text-2xl font-bold">{{ order.id }}</h1>
-          <p class="text-sm text-gray-500">{{ order.table }}</p>
+          <p class="text-sm text-gray-500">{{ order.table }} · Dining session #{{ order.sessionId }}</p>
         </div>
 
         <span class="rounded-full bg-blue-100 px-4 py-2 text-sm text-blue-700">

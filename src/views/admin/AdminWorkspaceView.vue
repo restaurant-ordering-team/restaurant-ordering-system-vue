@@ -1107,7 +1107,7 @@ async function saveSettings() {
 .menu-grid { align-items: start; }
 .menu-item-card { transition: transform .18s ease, box-shadow .18s ease; }
 .menu-item-card:hover { transform: translateY(-3px); box-shadow: 0 21px 42px -7px #0f172a45, 0 8px 18px -3px #0f172a2c; }
-.menu-art { position: relative; height: 280px; overflow: hidden; background: radial-gradient(ellipse at 50% 110%, #eed8c2 0, #f6e9dc 42%, #fff8f1 100%); }
+.menu-art { position: relative; width: 100%; height: clamp(220px, 25vw, 320px); overflow: hidden; background: radial-gradient(ellipse at 50% 110%, #eed8c2 0, #f6e9dc 42%, #fff8f1 100%); }
 .menu-art > img { display: block; width: 100%; height: 100%; object-fit: contain !important; object-position: center; }
 .menu-art > span:first-child { filter: drop-shadow(0 8px 7px #704d3224); transition: transform .2s ease; }
 .menu-item-card:hover .menu-art > span:first-child { transform: scale(1.08) rotate(-3deg); }

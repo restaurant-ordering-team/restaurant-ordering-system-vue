@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, onMounted } from "vue";
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import WaiterMenuCard from "../../components/waiter/WaiterMenuCard.vue";
 import WaiterCart from "../../components/waiter/WaiterCart.vue";
 import { menuItemApi } from "../../api/menuItemApi";
@@ -9,8 +9,10 @@ import { tableApi } from "../../api/tableApi";
 import { useCurrentUser } from "../../composables/useCurrentUser";
 
 const router = useRouter();
+const route = useRoute();
 const { user, loadCurrentUser } = useCurrentUser();
 const selectedTable = ref(null);
+const activeSessionId = ref(String(route.query.sessionId || localStorage.getItem("waiter_selected_session") || ""));
 const cart = ref([]);
 const search = ref("");
 const category = ref("All");
@@ -51,6 +53,7 @@ async function loadWorkspace() {
     const [tableResponse, menuResponse] = await Promise.all([tableApi.getAll(), menuItemApi.getAll()]);
     tables.value = unwrapList(tableResponse.data, ["content", "tables", "items", "data", "results"]).map((table) => ({
       id: table.id ?? table._id,
+      tableNumber: Number(table.tableNumber ?? table.id),
       name: `Table ${String(table.tableNumber ?? table.id).padStart(2, "0")}`,
       capacity: Number(table.seats ?? table.capacity ?? 0),
       status: String(table.status || "AVAILABLE").toUpperCase() === "OCCUPIED" ? "Occupied" : "Available",
@@ -67,6 +70,16 @@ async function loadWorkspace() {
       }));
     const selectedId = localStorage.getItem("waiter_selected_table");
     selectedTable.value = tables.value.find((table) => String(table.id) === String(selectedId)) || null;
+    if (selectedTable.value) {
+      try {
+        const { data } = await tableApi.getSessions({ tableId: Number(selectedTable.value.id) });
+        const sessions = unwrapList(data, ["content", "sessions", "items", "data", "results"]);
+        const activeSession = sessions.find((session) => String(session.status).toUpperCase() === "OPEN");
+        if (activeSession?.id != null) activeSessionId.value = String(activeSession.id);
+      } catch {
+        // Keep the session ID passed from the table screen when refresh is unavailable.
+      }
+    }
     cart.value = readCart();
   } catch (requestError) {
     error.value = requestError.response?.data?.message || "Could not load the live menu and tables. Please retry.";
@@ -144,9 +157,13 @@ async function placeOrder() {
       });
       session = data?.session || data;
     }
+    const sessionId = session.id ?? session.sessionId;
+    if (sessionId == null) throw new Error("The active session ID was missing. Refresh the table and try again.");
+    activeSessionId.value = String(sessionId);
+    localStorage.setItem("waiter_selected_session", String(sessionId));
     const remarks = [`Customer: ${customer.value.trim() || "Walk-in Customer"}`, notes.value.trim()].filter(Boolean).join(" · ").slice(0, 255);
     const { data } = await orderApi.create({
-      sessionId: Number(session.id ?? session.sessionId),
+      sessionId: Number(sessionId),
       remarks,
       items: cart.value.map((item) => ({ menuItemId: Number(item.id), quantity: Number(item.quantity) })),
     });
@@ -155,6 +172,7 @@ async function placeOrder() {
     if (id == null) throw new Error("The API created an order but did not return its ID.");
     localStorage.removeItem("waiter_cart");
     localStorage.removeItem("waiter_selected_table");
+    localStorage.removeItem("waiter_selected_session");
     router.push(`/waiter/orders/${id}`);
   } catch (requestError) {
     error.value = requestError.response?.data?.message || requestError.message || "Could not place this order. Please retry.";
@@ -170,6 +188,9 @@ async function placeOrder() {
       <h1 class="text-2xl font-bold">Create Order</h1>
       <p class="text-sm text-gray-500">
         Select food and create a customer order.
+      </p>
+      <p v-if="activeSessionId && selectedTable" class="mt-3 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
+        Session <strong>#{{ activeSessionId }}</strong> is open for Table <strong>#{{ selectedTable.tableNumber }}</strong>. Guests can order from their phone using the table number.
       </p>
     </div>
 

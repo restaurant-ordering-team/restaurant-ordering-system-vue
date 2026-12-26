@@ -1,6 +1,6 @@
 ﻿<script setup>
 import { ref } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import {
   AlertCircle,
   ArrowLeft,
@@ -18,9 +18,10 @@ import { useI18n } from '../../stores/i18n'
 
 const cart = useCartStore()
 const items = cart.items
+const route = useRoute()
 const router = useRouter()
 const { t, tr } = useI18n()
-const sessionId = ref('')
+const tableNumber = ref(String(route.query.tableNumber || ''))
 const customerLocation = ref('')
 const notes = ref('')
 const loading = ref(false)
@@ -40,25 +41,33 @@ function rememberOrder(order) {
   }
 }
 
+function orderErrorMessage(error) {
+  const message = error.response?.data?.message || error.message || ''
+  if (/no open dining session|session that is not open|only an open session/i.test(message)) {
+    return 'There is no open session for this table yet. Ask your waiter to open one. Your cart is still saved.'
+  }
+  if (/table not found/i.test(message)) {
+    return 'We could not find that table number. Check the number printed on your table and try again.'
+  }
+  return message || 'We couldn’t place your order. Check that your dining session is open and try again.'
+}
+
 async function submitOrder() {
   error.value = ''
   if (!items.value.length) {
     error.value = 'Your cart is empty.'
     return
   }
-  if (!Number.isInteger(Number(sessionId.value)) || Number(sessionId.value) < 1) {
-    error.value = 'Enter the dining session ID provided by restaurant staff.'
-    return
-  }
-  if (!customerLocation.value.trim()) {
-    error.value = 'Tell the waiter your table number or where you are seated.'
+  if (!Number.isInteger(Number(tableNumber.value)) || Number(tableNumber.value) < 1) {
+    error.value = 'Enter the number printed on your table.'
     return
   }
   loading.value = true
   try {
-    const remarks = [`Location: ${customerLocation.value.trim()}`, notes.value.trim()].filter(Boolean).join(' · ').slice(0, 255)
+    const location = customerLocation.value.trim()
+    const remarks = [location ? `Location: ${location}` : '', notes.value.trim()].filter(Boolean).join(' · ').slice(0, 255)
     const payload = {
-      sessionId: Number(sessionId.value),
+      tableNumber: Number(tableNumber.value),
       remarks,
       items: items.value.map((item) => ({ menuItemId: Number(item.id), quantity: item.quantity })),
     }
@@ -72,16 +81,13 @@ async function submitOrder() {
       status: order?.status || 'Pending',
       createdAt: order?.createdAt || new Date().toISOString(),
       remarks,
-      sessionId: Number(sessionId.value),
+      tableNumber: Number(tableNumber.value),
     }
     rememberOrder(guestOrder)
     cart.clear()
     router.push({ name: 'orders', query: { placed: id || '1' } })
   } catch (e) {
-    error.value =
-      e.response?.data?.message ||
-      e.message ||
-      'We couldn’t place your order. Check that your dining session is open and try again.'
+    error.value = orderErrorMessage(e)
   } finally {
     loading.value = false
   }
@@ -133,32 +139,34 @@ async function submitOrder() {
         </div>
 
         <div class="space-y-2">
-          <label for="session-id" class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#434f3d]">
+          <label for="table-number" class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#434f3d]">
             <Hash class="h-3.5 w-3.5 text-[#c2410c]" />
-            {{ t('checkout.sessionIdLabel') }}
+            {{ tr('Your table number') }}
           </label>
           <input
-            id="session-id"
-            v-model="sessionId"
+            id="table-number"
+            v-model="tableNumber"
             inputmode="numeric"
-            :placeholder="t('checkout.sessionPlaceholder')"
+            :placeholder="tr('e.g. 4')"
             required
             class="w-full rounded-xl border border-[#dce0d5] bg-[#faf8f5] px-4 py-3 text-sm text-[#231915] placeholder:text-[#92988c] transition-all focus:border-[#c2410c] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#c2410c]/15"
           />
+          <p class="text-xs leading-relaxed text-[#858d7f]">
+            {{ tr('A waiter needs to open your table session before you order. Use the number printed on your table.') }}
+          </p>
         </div>
 
         <div class="space-y-2">
           <label for="customer-location" class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#434f3d]">
             <MapPin class="h-3.5 w-3.5 text-[#c2410c]" />
-            {{ tr('Where should the waiter find you?') }}
+            {{ tr('Optional location detail') }}
           </label>
-          <p class="text-xs text-[#858d7f]">{{ tr('Enter your table number or a nearby landmark.') }}</p>
+          <p class="text-xs text-[#858d7f]">{{ tr('Add a nearby landmark to help the waiter find you.') }}</p>
           <input
             id="customer-location"
             v-model.trim="customerLocation"
-            required
             maxlength="100"
-            :placeholder="tr('e.g. Table 4, patio near the window')"
+            :placeholder="tr('e.g. patio near the window')"
             class="w-full rounded-xl border border-[#dce0d5] bg-[#faf8f5] px-4 py-3 text-sm text-[#231915] placeholder:text-[#92988c] transition-all focus:border-[#c2410c] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#c2410c]/15"
           />
         </div>

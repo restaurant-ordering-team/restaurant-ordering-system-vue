@@ -17,7 +17,7 @@ import {
   User,
   UtensilsCrossed,
 } from 'lucide-vue-next'
-import heroDishImg from '../../assets/hero-dish.jpg'
+import heroDishImg from '../../assets/hero-dish.webp'
 import LanguageSwitcher from '../../components/common/LanguageSwitcher.vue'
 import { authApi } from '../../api/authApi'
 import { useI18n } from '../../stores/i18n'

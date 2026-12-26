@@ -1,6 +1,6 @@
-import salmon from '../assets/hero-dish.jpg'
-import risotto from '../assets/hero-risotto.jpg'
-import ribeye from '../assets/hero-steak.jpg'
+import salmon from '../assets/hero-dish.webp'
+import risotto from '../assets/hero-risotto.webp'
+import ribeye from '../assets/hero-steak.webp'
 
 export function menuItemImage(item) {
   const primaryImage = item?.images?.find((image) => image.primaryImage || image.primary)

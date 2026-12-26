@@ -29,9 +29,9 @@ import {
   UtensilsCrossed,
   X,
 } from 'lucide-vue-next'
-import heroDishImg from '../../assets/hero-dish.jpg'
-import heroRisottoImg from '../../assets/hero-risotto.jpg'
-import heroSteakImg from '../../assets/hero-steak.jpg'
+import heroDishImg from '../../assets/hero-dish.webp'
+import heroRisottoImg from '../../assets/hero-risotto.webp'
+import heroSteakImg from '../../assets/hero-steak.webp'
 import {
   categories,
   loadMenu,
