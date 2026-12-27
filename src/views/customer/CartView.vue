@@ -13,6 +13,7 @@ import {
 } from 'lucide-vue-next'
 import { useCartStore } from '../../stores/cart'
 import { useI18n } from '../../stores/i18n'
+import { menuItemImage } from '../../utils/menuItemImage'
 
 const cart = useCartStore()
 const { items, count, subtotal } = cart
@@ -95,7 +96,7 @@ const money = (value) =>
             :to="`/menu/${item.id}`"
             class="row-span-2 grid h-[76px] w-[76px] place-items-center overflow-hidden rounded-xl bg-[#f7ede3] text-[#c2410c] sm:row-span-1 sm:h-24 sm:w-24"
           >
-            <img v-if="item.image" :src="item.image" :alt="item.name" class="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
+            <img v-if="menuItemImage(item)" :src="menuItemImage(item)" :alt="item.name" class="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
             <UtensilsCrossed v-else class="h-7 w-7" />
           </RouterLink>
 
