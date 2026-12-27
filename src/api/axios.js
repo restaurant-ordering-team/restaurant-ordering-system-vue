@@ -4,11 +4,8 @@ import axios from 'axios';
 const api = axios.create({
     // Use Vite's proxy in development so the browser and API share an origin.
     // Set VITE_API_BASE_URL when the frontend is deployed separately.
-    baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
+     baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
      timeout: 10000,
-     headers:{
-          "Content-Type": "application/json",
-     }
 })
 api.interceptors.request.use(
      (config) =>{

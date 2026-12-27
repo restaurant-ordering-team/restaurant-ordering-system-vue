@@ -7,8 +7,10 @@ export const menuItemApi = {
     const form = new FormData()
     form.append('data', new Blob([JSON.stringify(data)], { type: 'application/json' }))
     images.forEach(image => form.append('images', image))
-    // Let the browser add the multipart boundary required by the server.
-    return api.post('/menu-items', form, { headers: { 'Content-Type': 'multipart/form-data' } })
+    // Axios/browser must add the multipart boundary; do not set multipart manually.
+    return api.post('/menu-items', form, {
+      headers: { 'Content-Type': undefined },
+    })
   },
   update(id, data) { return api.put(`/menu-items/${id}`, data) },
   delete(id) { return api.delete(`/menu-items/${id}`) },

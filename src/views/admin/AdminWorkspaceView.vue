@@ -66,7 +66,11 @@ function saveErrorMessage(error, action) {
   if (error.response?.status === 401) return 'Please sign in again before using this admin action.'
   if (error.response?.status === 403) return 'This account does not have the ADMIN role. Accounts created from Register are customer accounts; sign in with an administrator account or ask an existing admin to change your role.'
   if (error.response?.status === 409) {
-    return error.response?.data?.message || 'The server rejected this change because of a conflict. Check for duplicate menu item names or category changes, then try again.'
+    const serverMessage = error.response?.data?.message || ''
+    if (/category_id|categories/i.test(serverMessage)) {
+      return 'The selected category is unavailable in the backend database. Refresh categories (or recreate/restart the backend database), then try again.'
+    }
+    return serverMessage || 'The server rejected this change because of a conflict. Check for duplicate menu item names or category changes, then try again.'
   }
   return error.response?.data?.message || `Could not ${action}. Check the connection and try again.`
 }

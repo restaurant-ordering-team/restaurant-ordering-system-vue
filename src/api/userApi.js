@@ -10,9 +10,7 @@ export const userApi = {
   updateProfilePicture(id, file) {
     const form = new FormData()
     form.append('file', file)
-    return api.put(`/users/${id}/profile-picture`, form, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    })
+    return api.put(`/users/${id}/profile-picture`, form)
   },
   updateRole(id, role) { return api.patch(`/users/${id}/role`, null, { params: { role } }) },
   setEnabled(id, enabled) { return api.patch(`/users/${id}/enabled`, null, { params: { enabled } }) },
