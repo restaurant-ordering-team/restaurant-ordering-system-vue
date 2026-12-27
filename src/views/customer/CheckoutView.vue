@@ -1,5 +1,5 @@
 ﻿<script setup>
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import {
   AlertCircle,
@@ -13,6 +13,8 @@ import {
   Sparkles,
 } from 'lucide-vue-next'
 import { orderApi } from '../../api/orderApi'
+import { menuItemApi } from '../../api/menuItemApi'
+import { tableApi } from '../../api/tableApi'
 import { useCartStore } from '../../stores/cart'
 import { useI18n } from '../../stores/i18n'
 
@@ -22,6 +24,9 @@ const route = useRoute()
 const router = useRouter()
 const { t, tr } = useI18n()
 const tableNumber = ref(String(route.query.tableNumber || ''))
+const tableOptions = ref([])
+const tableLoading = ref(false)
+const tableLoadError = ref('')
 const customerLocation = ref('')
 const notes = ref('')
 const loading = ref(false)
@@ -30,6 +35,39 @@ const error = ref('')
 const money = (value) =>
   new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' }).format(Number(value || 0))
 const total = cart.subtotal
+
+function unwrapTables(value) {
+  let current = value
+  for (let depth = 0; depth < 5; depth += 1) {
+    if (Array.isArray(current)) return current
+    if (!current || typeof current !== 'object') return []
+    current = current.content ?? current.tables ?? current.menuItems ?? current.items ?? current.data ?? current.results
+  }
+  return Array.isArray(current) ? current : []
+}
+
+async function loadTables() {
+  tableLoading.value = true
+  tableLoadError.value = ''
+  try {
+    const { data } = await tableApi.getPublicAll()
+    const seen = new Set()
+    tableOptions.value = unwrapTables(data)
+      .map((table) => ({ tableNumber: Number(table.tableNumber), seats: Number(table.seats || 0) }))
+      .filter((table) => {
+        if (!Number.isInteger(table.tableNumber) || table.tableNumber < 1 || seen.has(table.tableNumber)) return false
+        seen.add(table.tableNumber)
+        return true
+      })
+      .sort((a, b) => a.tableNumber - b.tableNumber)
+  } catch {
+    tableLoadError.value = 'Could not load the table list. Refresh the page and try again.'
+  } finally {
+    tableLoading.value = false
+  }
+}
+
+onMounted(loadTables)
 
 function rememberOrder(order) {
   try {
@@ -52,6 +90,32 @@ function orderErrorMessage(error) {
   return message || 'We couldn’t place your order. Check that your dining session is open and try again.'
 }
 
+async function resolveCartItems() {
+  const { data } = await menuItemApi.getAll()
+  const liveItems = unwrapTables(data).filter((item) => item.isAvailable !== false)
+  const byId = new Map(liveItems.map((item) => [String(item.id ?? item._id), item]))
+  const byName = new Map()
+  liveItems.forEach((item) => {
+    const key = String(item.name || '').trim().toLowerCase()
+    if (!key) return
+    byName.set(key, [...(byName.get(key) || []), item])
+  })
+
+  return items.value.map((cartItem) => {
+    const nameKey = String(cartItem.name || '').trim().toLowerCase()
+    const matches = byName.get(nameKey) || []
+    const item = byId.get(String(cartItem.id)) || (matches.length === 1 ? matches[0] : null)
+    const menuItemId = Number(item?.id ?? item?._id)
+    if (!Number.isSafeInteger(menuItemId) || menuItemId < 1) {
+      throw new Error('Your cart contains an item that is no longer in the live menu. Remove it and add it again.')
+    }
+    cartItem.id = menuItemId
+    cartItem.name = item.name
+    cartItem.price = Number(item.price)
+    return { menuItemId, quantity: cartItem.quantity }
+  })
+}
+
 async function submitOrder() {
   error.value = ''
   if (!items.value.length) {
@@ -59,17 +123,22 @@ async function submitOrder() {
     return
   }
   if (!Number.isInteger(Number(tableNumber.value)) || Number(tableNumber.value) < 1) {
-    error.value = 'Enter the number printed on your table.'
+    error.value = 'Select the number printed on your table.'
+    return
+  }
+  if (!tableOptions.value.some((table) => table.tableNumber === Number(tableNumber.value))) {
+    error.value = 'Choose a table from the list.'
     return
   }
   loading.value = true
   try {
+    const orderItems = await resolveCartItems()
     const location = customerLocation.value.trim()
     const remarks = [location ? `Location: ${location}` : '', notes.value.trim()].filter(Boolean).join(' · ').slice(0, 255)
     const payload = {
       tableNumber: Number(tableNumber.value),
       remarks,
-      items: items.value.map((item) => ({ menuItemId: Number(item.id), quantity: item.quantity })),
+      items: orderItems,
     }
     const { data } = await orderApi.create(payload)
     const order = data?.data || data
@@ -107,6 +176,9 @@ async function submitOrder() {
       <p class="text-sm sm:text-base text-[#6b7266]">
         {{ t('checkout.desc') }}
       </p>
+      <p class="text-sm font-medium text-[#c2410c]">
+        {{ tr('You can place your order without creating an account.') }}
+      </p>
     </div>
 
     <div
@@ -139,18 +211,29 @@ async function submitOrder() {
         </div>
 
         <div class="space-y-2">
-          <label for="table-number" class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#434f3d]">
+          <label id="table-number-label" class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#434f3d]">
             <Hash class="h-3.5 w-3.5 text-[#c2410c]" />
             {{ tr('Your table number') }}
           </label>
-          <input
-            id="table-number"
-            v-model="tableNumber"
-            inputmode="numeric"
-            :placeholder="tr('e.g. 4')"
-            required
-            class="w-full rounded-xl border border-[#dce0d5] bg-[#faf8f5] px-4 py-3 text-sm text-[#231915] placeholder:text-[#92988c] transition-all focus:border-[#c2410c] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#c2410c]/15"
-          />
+          <div class="grid grid-cols-3 gap-2 sm:grid-cols-4" role="group" aria-labelledby="table-number-label">
+            <button
+              v-for="table in tableOptions"
+              :key="table.tableNumber"
+              type="button"
+              :aria-pressed="Number(tableNumber) === table.tableNumber"
+              class="flex min-h-12 flex-col items-center justify-center rounded-xl border px-3 py-2 text-sm font-semibold transition-colors"
+              :class="Number(tableNumber) === table.tableNumber
+                ? 'border-[#c2410c] bg-[#fff3eb] text-[#9a3412] ring-2 ring-[#c2410c]/15'
+                : 'border-[#dce0d5] bg-[#faf8f5] text-[#434f3d] hover:border-[#c2410c]/50 hover:bg-white'"
+              @click="tableNumber = String(table.tableNumber)"
+            >
+              <span>{{ tr('Table') }} {{ table.tableNumber }}</span>
+              <span v-if="table.seats" class="text-[10px] font-medium opacity-70">{{ table.seats }} {{ tr('seats') }}</span>
+            </button>
+          </div>
+          <p v-if="tableLoading" class="text-xs text-[#858d7f]" role="status">{{ tr('Loading tables…') }}</p>
+          <p v-else-if="tableLoadError" class="text-xs text-[#a33b27]" role="alert">{{ tr(tableLoadError) }}</p>
+          <p v-else-if="!tableOptions.length" class="text-xs text-[#a33b27]" role="alert">{{ tr('No tables are configured yet. Ask restaurant staff for help.') }}</p>
           <p class="text-xs leading-relaxed text-[#858d7f]">
             {{ tr('A waiter needs to open your table session before you order. Use the number printed on your table.') }}
           </p>

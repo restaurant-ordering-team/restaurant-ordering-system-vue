@@ -2,6 +2,7 @@ import api from './axios'
 
 export const tableApi = {
   getAll(params = {}) { return api.get('/tables', { params }) },
+  getPublicAll() { return api.get('/tables/public') },
   create(data) { return api.post('/tables', data) },
   openSession(data) { return api.post('/dining-sessions', data) },
   getSessions(params = {}) { return api.get('/dining-sessions', { params }) },

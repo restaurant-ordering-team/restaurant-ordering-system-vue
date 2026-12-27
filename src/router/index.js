@@ -286,7 +286,7 @@ router.beforeEach((to) => {
   const isKitchenRoute = to.path === '/kitchen' || to.path.startsWith('/kitchen/')
   const isCashierRoute = to.path === '/cashier' || to.path.startsWith('/cashier/')
   const isWaiterRoute = to.path === '/waiter' || to.path.startsWith('/waiter/')
-  const requiresSignIn = to.name === 'checkout' || isAdminRoute || isKitchenRoute || isCashierRoute || isWaiterRoute
+  const requiresSignIn = isAdminRoute || isKitchenRoute || isCashierRoute || isWaiterRoute
 
   if (requiresSignIn && !token) {
     return { name: 'login', query: { redirect: to.fullPath } }

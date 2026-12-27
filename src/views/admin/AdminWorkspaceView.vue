@@ -101,6 +101,7 @@ function exportUsers() {
   notify('Team directory export downloaded.')
 }
 function categoryLabel(category) { return typeof category === 'string' ? category : category?.name || '' }
+function refreshAdminMenu() { return loadMenu({ includeUnavailable: true }) }
 const adminMenuItems = computed(() => menuItems.value.map((item) => ({
   ...item,
   id: item.id ?? item._id,
@@ -167,14 +168,14 @@ const filteredCategories = computed(() => {
 onMounted(() => {
   loadCurrentUser()
   if (props.page === 'menu' || props.page === 'categories' || props.page === 'analytics') {
-    loadMenu()
+    refreshAdminMenu()
     loadManagedCategories()
   }
   if (props.page === 'users' || props.page === 'export') loadUsers()
   if (props.page === 'tables') loadTablesFromApi()
   if (['orders', 'reports', 'analytics', 'export'].includes(props.page)) loadOrdersFromApi()
   if (props.page === 'export') {
-    loadMenu()
+    refreshAdminMenu()
     loadManagedCategories()
     loadTablesFromApi()
   }
@@ -229,7 +230,7 @@ async function createCategory() {
         isActive: categoryActive.value,
         iconFile: categoryIconFile.value,
       })
-      await Promise.all([loadMenu(), loadManagedCategories()])
+      await Promise.all([refreshAdminMenu(), loadManagedCategories()])
       categoryDialog.value = false
       editingCategoryId.value = null
       categoryName.value = ''
@@ -242,7 +243,7 @@ async function createCategory() {
         isActive: categoryActive.value,
         iconFile: categoryIconFile.value,
       })
-      await Promise.all([loadMenu(), loadManagedCategories()])
+      await Promise.all([refreshAdminMenu(), loadManagedCategories()])
       categoryDialog.value = false
       categoryName.value = ''
       categoryIconFile.value = null
@@ -270,7 +271,7 @@ async function toggleCategoryActive(cat) {
       sortOrder: cat.sortOrder ?? 0,
       isActive: !cat.active,
     })
-    await Promise.all([loadMenu(), loadManagedCategories()])
+    await Promise.all([refreshAdminMenu(), loadManagedCategories()])
     notify(!cat.active ? tr('Category is now active.') : tr('Category is now hidden.'))
   } catch (error) {
     menuActionError.value = saveErrorMessage(error, 'update category status')
@@ -282,7 +283,7 @@ async function deleteCategory(cat) {
   menuActionError.value = ''
   try {
     await categoryApi.delete(cat.id)
-    await Promise.all([loadMenu(), loadManagedCategories()])
+    await Promise.all([refreshAdminMenu(), loadManagedCategories()])
     notify('Category deleted.')
   } catch (error) {
     menuActionError.value = saveErrorMessage(error, 'delete category')
@@ -676,7 +677,7 @@ async function saveDraft() {
         await menuItemApi.update(editingId.value, payload)
         if (draft.value.imageFile) await menuImageApi.add(editingId.value, [draft.value.imageFile])
       } else await menuItemApi.create(payload, draft.value.imageFile ? [draft.value.imageFile] : [])
-      await loadMenu()
+      await refreshAdminMenu()
     } catch (error) {
       menuActionError.value = saveErrorMessage(error, 'save the menu item')
       notify(menuActionError.value)
@@ -718,7 +719,7 @@ async function removeItem(kind, item) {
   if (kind === 'menu') {
     try {
       await menuItemApi.delete(item.id)
-      await loadMenu()
+      await refreshAdminMenu()
     } catch (error) {
       notify(error.response?.data?.message || 'Could not delete menu item from the server. Check your connection and permissions.')
       return
@@ -744,7 +745,7 @@ async function toggleMenuAvailability(item) {
   const nextAvailable = !item.available
   try {
     await menuItemApi.update(item.id, menuPayload({ ...item, available: nextAvailable }))
-    await loadMenu()
+    await refreshAdminMenu()
     notify(`${item.name} ${nextAvailable ? 'marked available' : 'marked sold out'}.`)
   } catch (error) {
     notify(error.response?.data?.message || 'Could not update menu availability. Check your connection and permissions.')

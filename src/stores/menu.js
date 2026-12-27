@@ -32,11 +32,14 @@ function saveCache() {
   catch { /* Keep the in-memory menu usable when browser storage is unavailable. */ }
 }
 
-export async function loadMenu() {
+export async function loadMenu({ includeUnavailable = false } = {}) {
   menuLoading.value = true
   menuError.value = ''
   try {
-    const [menuResult, categoryResult] = await Promise.allSettled([menuItemApi.getAll(), categoryApi.getAll()])
+    const [menuResult, categoryResult] = await Promise.allSettled([
+      menuItemApi.getAll(includeUnavailable ? { includeUnavailable: true } : {}),
+      categoryApi.getAll(),
+    ])
     if (menuResult.status === 'rejected') throw menuResult.reason
     const remoteItems = unwrap(menuResult.value.data)
     const remoteCategories = categoryResult.status === 'fulfilled' ? unwrap(categoryResult.value.data) : []

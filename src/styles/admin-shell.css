@@ -336,6 +336,7 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
   margin: 0 0 22px;
+  user-select: none;
 }
 
 .workspace-kpis > .col { width: auto; padding: 0; }
