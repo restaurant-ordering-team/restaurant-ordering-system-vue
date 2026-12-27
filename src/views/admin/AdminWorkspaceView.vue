@@ -1,7 +1,7 @@
 <script setup>
 import { clearAuthToken } from '../../api/tokenStorage'
 import { computed, onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import {
   BarChart3,
   ClipboardList,
@@ -41,8 +41,9 @@ import { unwrapApiCollection } from '../../api/axios'
 
 const props = defineProps({ page: { type: String, required: true } })
 const route = useRoute()
+const router = useRouter()
 const { t, tr } = useI18n()
-const { name: currentUserName, role: currentUserRole, initials: currentUserInitials, avatarUrl: currentUserAvatar, loadCurrentUser } = useCurrentUser()
+const { user: currentUser, name: currentUserName, role: currentUserRole, initials: currentUserInitials, avatarUrl: currentUserAvatar, loadCurrentUser } = useCurrentUser()
 const profileModalOpen = ref(false)
 const navigation = [
   ['admin.nav.dashboard', '/admin/dashboard', LayoutDashboard],
@@ -319,6 +320,7 @@ const tables = ref([])
 const areas = ref(['All Areas'])
 const tableAddresses = ref([])
 const tableArea = ref('All Areas')
+const openingTableId = ref(null)
 const filteredTables = computed(() => tables.value.filter((item) => (tableArea.value === 'All Areas' || item.area === tableArea.value) && `${item.number} ${item.area} ${item.guest}`.toLowerCase().includes(search.value.toLowerCase())))
 async function loadTablesFromApi() {
   try {
@@ -348,6 +350,36 @@ async function loadTablesFromApi() {
     areas.value = ['All Areas', ...addrNames]
   } catch {
     // Keep empty state gracefully if backend is unreachable.
+  }
+}
+async function openAdminTableSession(table) {
+  if (openingTableId.value != null) return
+  openingTableId.value = table.id
+  try {
+    await loadCurrentUser()
+    const waiterId = currentUser.value?.id ?? currentUser.value?._id
+    if (!waiterId) throw new Error('Your staff profile could not be loaded. Sign out and sign in again.')
+
+    const { data: sessionsData } = await tableApi.getSessions({ tableId: Number(table.id) })
+    const sessions = unwrapApiCollection(sessionsData, ['content', 'sessions', 'items', 'data', 'results'])
+    let session = sessions.find((entry) => String(entry.status).toUpperCase() === 'OPEN')
+    if (!session) {
+      const { data } = await tableApi.openSession({
+        tableId: Number(table.id),
+        openedBy: Number(waiterId),
+        guestCount: 1,
+      })
+      session = data?.session || data
+    }
+    const sessionId = session?.id ?? session?.sessionId
+    if (sessionId == null) throw new Error('The table session did not return an ID. Refresh the table list and try again.')
+    localStorage.setItem('waiter_selected_table', String(table.id))
+    localStorage.setItem('waiter_selected_session', String(sessionId))
+    await router.push({ path: '/waiter/create-order', query: { sessionId: String(sessionId) } })
+  } catch (error) {
+    notify(error.response?.data?.message || error.message || 'Could not open this table session.')
+  } finally {
+    openingTableId.value = null
   }
 }
 const orderStatuses = ['PENDING', 'PREPARING', 'READY', 'COMPLETED', 'CANCELED']
@@ -982,7 +1014,28 @@ async function saveSettings() {
         </template>
 
         <template v-else-if="page === 'tables'">
-          <section class="workspace-card filter-card"><div class="tabs"><button v-for="area in areas" :key="area" :class="{ selected: tableArea === area }" @click="tableArea = area">{{ area }}</button></div><button class="primary-button btn btn-primary" @click="startTable">＋ Add Table</button></section><section v-if="filteredTables.length" class="table-card-grid"><article v-for="table in filteredTables" :key="table.id" class="floor-table"><div class="floor-table-top"><b>{{ table.number }}</b><span class="table-status" :class="table.status.toLowerCase()">{{ table.status }}</span></div><p>{{ table.area }}</p><strong>{{ table.seats }} Seats</strong><div class="table-guest">{{ table.guest || 'Ready for guests' }}</div></article></section><section v-else class="workspace-card menu-empty"><span>▦</span><h2>No tables in this area</h2><p>Add a table to make it available for dining sessions.</p></section>
+          <section class="workspace-card filter-card tables-filter-card">
+            <div class="tabs"><button v-for="area in areas" :key="area" :class="{ selected: tableArea === area }" @click="tableArea = area">{{ area }}</button></div>
+            <div class="tables-filter-actions">
+              <RouterLink to="/waiter/tables" class="secondary-button btn btn-outline-secondary">Open table sessions</RouterLink>
+              <button class="primary-button btn btn-primary" @click="startTable">＋ Add Table</button>
+            </div>
+          </section>
+          <section v-if="filteredTables.length" class="table-card-grid">
+            <article v-for="table in filteredTables" :key="table.id" class="floor-table">
+              <div class="floor-table-top"><b>{{ table.number }}</b><span class="table-status" :class="table.status.toLowerCase()">{{ table.status }}</span></div>
+              <p>{{ table.area }}</p>
+              <strong>{{ table.seats }} Seats</strong>
+              <div class="table-guest">{{ table.guest || 'Ready for guests' }}</div>
+              <button
+                type="button"
+                class="secondary-button btn btn-outline-secondary admin-open-session"
+                :disabled="openingTableId === table.id"
+                @click="openAdminTableSession(table)"
+              >{{ openingTableId === table.id ? 'Opening session…' : table.status === 'Occupied' ? 'Continue active session →' : 'Open session →' }}</button>
+            </article>
+          </section>
+          <section v-else class="workspace-card menu-empty"><span>▦</span><h2>No tables in this area</h2><p>Add a table to make it available for dining sessions.</p></section>
         </template>
 
         <template v-else-if="page === 'orders'">
@@ -1317,6 +1370,11 @@ async function saveSettings() {
 .contact-list-empty { padding: 25px 15px; color: #8792a1; font-size: 12px; text-align: center; }
 .workspace-kpis.row { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-inline: 0; }
 .workspace-kpis.row > * { width: auto; max-width: none; padding-inline: 0; }
+.tables-filter-card { min-width: 0; max-width: 100%; flex-wrap: wrap; gap: 12px; }
+.tables-filter-card > .tabs { min-width: 0; flex: 1 1 320px; flex-wrap: wrap; }
+.tables-filter-actions { display: flex; flex: 0 1 auto; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
+.tables-filter-actions > * { flex: 0 0 auto; }
+.admin-open-session { width: 100%; margin-top: 4px; }
 @media (max-width: 1100px) { .workspace-kpis.row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .menu-grid.row { display: flex; flex-wrap: wrap; gap: 0; }
 .workspace-shell .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
