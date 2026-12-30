@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { Banknote, CheckCircle2, Clock3, CreditCard, LogOut, RefreshCw, Search, UtensilsCrossed } from 'lucide-vue-next'
+import { Banknote, CalendarClock, CheckCircle2, Clock3, CreditCard, LogOut, RefreshCw, Search, UtensilsCrossed } from 'lucide-vue-next'
 import { useRouter } from 'vue-router'
 import { orderApi } from '../../api/orderApi'
 import { paymentApi } from '../../api/paymentApi'
@@ -64,6 +64,9 @@ const paidCount = computed(() => sessionRows.value.filter((row) => row.paid).len
 const unpaidCount = computed(() => sessionRows.value.filter((row) => !row.paid).length)
 const totalCollected = computed(() => sessionRows.value.reduce((sum, row) => sum + row.paidAmount, 0))
 const totalDue = computed(() => sessionRows.value.reduce((sum, row) => sum + row.remaining, 0))
+const paymentHistory = computed(() => Object.entries(sessionLedger.value)
+  .flatMap(([session, ledger]) => (ledger.payments || []).map((payment) => ({ ...payment, session })))
+  .sort((a, b) => new Date(b.paidAt || b.createdAt || 0).getTime() - new Date(a.paidAt || a.createdAt || 0).getTime()))
 const changeDue = computed(() => Math.max(0, Number(amountTendered.value || 0) - Number(checkoutSession.value?.remaining || 0)))
 const canSubmitPayment = computed(() => {
   if (!checkoutSession.value || payingId.value) return false
@@ -72,6 +75,12 @@ const canSubmitPayment = computed(() => {
   return method.value === 'CASH' || Math.abs(tendered - checkoutSession.value.remaining) < 0.005
 })
 const todayLabel = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date())
+const paymentDate = (value) => {
+  const date = value ? new Date(value) : null
+  return date && !Number.isNaN(date.getTime())
+    ? new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }).format(date)
+    : 'Date unavailable'
+}
 
 function unwrapList(value, keys = ['content', 'items', 'results', 'data']) {
   let current = value
@@ -176,7 +185,7 @@ onMounted(loadOrders)
         <article class="cashier-stat"><span class="stat-icon bg-amber-50 text-amber-700"><Clock3 :size="19" /></span><div><p>Awaiting payment</p><strong>{{ unpaidCount }}</strong><small>dining sessions</small></div></article>
         <article class="cashier-stat"><span class="stat-icon bg-emerald-50 text-emerald-700"><CheckCircle2 :size="19" /></span><div><p>Paid sessions</p><strong>{{ paidCount }}</strong><small>settled in total</small></div></article>
         <article class="cashier-stat"><span class="stat-icon bg-orange-50 text-orange-700"><Banknote :size="19" /></span><div><p>Balance due</p><strong class="!text-[1.55rem]">{{ money(totalDue) }}</strong><small>across unpaid sessions</small></div></article>
-        <article class="cashier-stat"><span class="stat-icon bg-stone-100 text-stone-700"><CreditCard :size="19" /></span><div><p>Payments recorded</p><strong class="!text-[1.55rem]">{{ money(totalCollected) }}</strong><small>across all sessions</small></div></article>
+        <article class="cashier-stat"><span class="stat-icon bg-stone-100 text-stone-700"><CreditCard :size="19" /></span><div><p>Payments collected</p><strong class="!text-[1.55rem]">{{ money(totalCollected) }}</strong><small>across all sessions</small></div></article>
       </div>
       <section class="overflow-hidden rounded-[22px] border border-[#e9dfd7] bg-white shadow-[0_8px_28px_rgba(53,35,23,.045)]">
       <div class="flex flex-wrap items-center justify-between gap-4 border-b border-stone-100 px-5 py-5 md:px-6">
@@ -191,16 +200,35 @@ onMounted(loadOrders)
       <p v-if="error" role="alert" class="mx-5 mt-4 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm font-medium text-red-700 md:mx-6">{{ error }}</p>
       <div v-if="loading && !orders.length" class="p-14 text-center text-sm text-stone-500">Loading dining sessions…</div>
       <div v-else-if="!visibleSessions.length" class="px-6 py-16 text-center"><span class="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-stone-100 text-stone-500"><Search :size="20" /></span><h4 class="mt-4 font-bold">No sessions found</h4><p class="mt-1 text-sm text-stone-500">Try another filter or search term.</p></div>
-      <div v-else class="divide-y divide-stone-100">
+      <div v-else>
+        <div class="hidden grid-cols-[minmax(190px,1.25fr)_minmax(110px,.7fr)_minmax(110px,.7fr)_minmax(105px,.7fr)_auto] items-center gap-4 border-b border-stone-100 bg-[#fdfcfb] px-6 py-3 text-[10px] font-bold uppercase tracking-[.12em] text-stone-400 md:grid"><span>Session</span><span>Bill total</span><span>Paid</span><span>Balance due</span><span class="text-right">Status / action</span></div>
+        <div class="max-h-[560px] divide-y divide-stone-100 overflow-y-auto">
         <article v-for="row in visibleSessions" :key="row.id" class="cashier-session grid gap-4 px-5 py-5 md:grid-cols-[minmax(190px,1.25fr)_minmax(110px,.7fr)_minmax(110px,.7fr)_minmax(105px,.7fr)_auto] md:items-center md:px-6">
           <div class="flex items-center gap-3"><span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#f8eee8] text-sm font-extrabold text-[#9b3515]">{{ row.table || '—' }}</span><div class="min-w-0"><p class="truncate font-extrabold">Session #{{ row.id }}</p><p class="mt-1 text-xs text-stone-500">{{ row.table ? `Table ${row.table}` : 'Table not specified' }} <span class="mx-1">·</span> {{ row.orders.length }} order{{ row.orders.length === 1 ? '' : 's' }}</p></div></div>
-          <div class="flex items-center justify-between gap-3 md:block"><span class="text-xs font-semibold text-stone-400 md:hidden">Bill total</span><div><p class="text-sm font-bold tabular-nums">{{ money(row.total) }}</p><p class="mt-1 text-[11px] text-stone-500">Bill total</p></div></div>
-          <div class="flex items-center justify-between gap-3 md:block"><span class="text-xs font-semibold text-stone-400 md:hidden">Paid</span><div><p class="text-sm font-semibold tabular-nums text-stone-700">{{ money(row.paidAmount) }}</p><p class="mt-1 text-[11px] text-stone-500">Paid so far</p></div></div>
-          <div class="flex items-center justify-between gap-3 md:block"><span class="text-xs font-semibold text-stone-400 md:hidden">Balance due</span><div><p class="text-sm font-extrabold tabular-nums" :class="row.paid ? 'text-emerald-700' : 'text-[#9b3515]'">{{ money(row.remaining) }}</p><p class="mt-1 text-[11px] text-stone-500">Balance due</p></div></div>
+          <div class="flex items-center justify-between gap-3 md:block"><span class="text-xs font-semibold text-stone-400 md:hidden">Bill total</span><p class="text-sm font-bold tabular-nums">{{ money(row.total) }}</p></div>
+          <div class="flex items-center justify-between gap-3 md:block"><span class="text-xs font-semibold text-stone-400 md:hidden">Paid so far</span><p class="text-sm font-semibold tabular-nums text-stone-700">{{ money(row.paidAmount) }}</p></div>
+          <div class="flex items-center justify-between gap-3 md:block"><span class="text-xs font-semibold text-stone-400 md:hidden">Balance due</span><p class="text-sm font-extrabold tabular-nums" :class="row.paid ? 'text-emerald-700' : 'text-[#9b3515]'">{{ money(row.remaining) }}</p></div>
           <div class="flex items-center justify-between gap-3 md:justify-end"><span class="rounded-full px-3 py-1.5 text-xs font-bold" :class="row.paid ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'"><span class="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-current" />{{ row.paid ? 'Paid' : row.status }}</span><button v-if="!row.paid" class="min-w-[142px] rounded-xl bg-[#a33b17] px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#842e11] disabled:cursor-wait disabled:opacity-60" :disabled="payingId === row.id || row.remaining <= 0" @click="collectPayment(row)">{{ payingId === row.id ? 'Recording…' : `Collect ${money(row.remaining)}` }}</button><span v-else class="flex min-w-[142px] items-center justify-center gap-1.5 py-2 text-sm font-bold text-emerald-700"><CheckCircle2 :size="16" /> Settled</span></div>
         </article>
+        </div>
       </div>
       <div class="flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 bg-[#fdfcfb] px-5 py-3.5 text-xs text-stone-500 md:px-6"><span>Select a session to review its bill and collect payment.</span><span class="font-semibold">Method: {{ method.replace('_', ' ') }}</span></div>
+      </section>
+      <section class="mt-7 overflow-hidden rounded-[22px] border border-[#e9dfd7] bg-white shadow-[0_8px_28px_rgba(53,35,23,.045)]">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-stone-100 px-5 py-5 md:px-6"><div class="flex items-center gap-3"><span class="grid h-10 w-10 place-items-center rounded-xl bg-[#f8eee8] text-[#9b3515]"><CalendarClock :size="19" /></span><div><h3 class="text-lg font-extrabold tracking-tight">Payment history</h3><p class="mt-1 text-sm text-stone-500">Completed transactions and their timestamps.</p></div></div><span class="rounded-full bg-stone-100 px-3 py-1.5 text-xs font-bold text-stone-600">{{ paymentHistory.length }} {{ paymentHistory.length === 1 ? 'payment' : 'payments' }}</span></div>
+        <div v-if="loading && !orders.length" class="space-y-3 px-5 py-5 md:px-6" aria-label="Loading payment history"><div v-for="item in 3" :key="item" class="h-12 animate-pulse rounded-xl bg-stone-100" /></div>
+        <div v-else-if="!paymentHistory.length" class="px-6 py-10 text-center"><p class="text-sm font-semibold text-stone-700">No payments recorded yet</p><p class="mt-1 text-xs text-stone-500">Completed transactions will appear here.</p></div>
+        <div v-else>
+          <div class="divide-y divide-stone-100 sm:hidden">
+            <article v-for="(payment, index) in paymentHistory" :key="payment.id ?? `${payment.session}-${payment.paidAt}-${index}`" class="px-5 py-4">
+              <div class="flex items-start justify-between gap-3"><div><p class="font-extrabold text-stone-800">Session #{{ payment.session }}</p><p class="mt-1 flex items-center gap-1.5 text-xs text-stone-500"><CalendarClock :size="13" />{{ paymentDate(payment.paidAt || payment.createdAt) }}</p></div><strong class="whitespace-nowrap text-sm font-extrabold tabular-nums text-emerald-700">{{ money(payment.amount) }}</strong></div>
+              <div class="mt-3 flex flex-wrap items-center gap-2"><span class="rounded-lg bg-stone-100 px-2.5 py-1 text-xs font-bold text-stone-600">{{ String(payment.method || 'Unknown').replaceAll('_', ' ') }}</span><span v-if="payment.paymentReference" class="max-w-full truncate text-xs text-stone-500">Ref: {{ payment.paymentReference }}</span></div>
+            </article>
+          </div>
+          <div class="hidden overflow-x-auto sm:block">
+          <table class="w-full min-w-[680px] text-left"><thead class="bg-[#fdfcfb] text-[10px] font-bold uppercase tracking-[.12em] text-stone-400"><tr><th class="px-5 py-3.5 md:px-6">Date and time</th><th class="px-4 py-3.5">Session</th><th class="px-4 py-3.5">Method</th><th class="px-4 py-3.5">Reference</th><th class="px-5 py-3.5 text-right md:px-6">Amount paid</th></tr></thead><tbody class="divide-y divide-stone-100"><tr v-for="(payment, index) in paymentHistory" :key="payment.id ?? `${payment.session}-${payment.paidAt}-${index}`" class="text-sm hover:bg-[#fffaf6]"><td class="whitespace-nowrap px-5 py-4 font-medium text-stone-700 md:px-6">{{ paymentDate(payment.paidAt || payment.createdAt) }}</td><td class="px-4 py-4 font-bold text-stone-800">#{{ payment.session }}</td><td class="px-4 py-4"><span class="rounded-lg bg-stone-100 px-2.5 py-1 text-xs font-bold text-stone-600">{{ String(payment.method || 'Unknown').replaceAll('_', ' ') }}</span></td><td class="max-w-44 truncate px-4 py-4 text-stone-500">{{ payment.paymentReference || '—' }}</td><td class="whitespace-nowrap px-5 py-4 text-right font-extrabold tabular-nums text-emerald-700 md:px-6">{{ money(payment.amount) }}</td></tr></tbody></table>
+          </div>
+        </div>
       </section>
     </div>
     <div v-if="checkoutSession" class="fixed inset-0 z-50 flex items-end justify-center bg-stone-950/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-5" @click.self="checkoutSession = null" @keydown.esc="checkoutSession = null">
