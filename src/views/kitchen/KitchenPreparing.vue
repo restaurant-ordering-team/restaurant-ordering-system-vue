@@ -22,28 +22,29 @@ function markReady(order) { updateOrderStatus(order.id, 'Ready') }
 </script>
 
 <template>
-  <div class="d-grid gap-4">
-    <header class="d-flex align-items-center gap-3">
-      <span class="kitchen-page-icon text-primary bg-primary-subtle"><CookingPot :size="24" /></span>
-      <div><h1 class="h2 fw-bold mb-1">Preparing Orders</h1><p class="small text-secondary mb-0">Orders currently being prepared by the kitchen.</p></div>
+  <div class="grid gap-5">
+    <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div class="flex items-center gap-3">
+        <span class="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#fff1e8] text-[#c2410c]"><CookingPot :size="24" /></span>
+        <div><h1 class="m-0 text-2xl font-bold text-[#231915]">Preparing Orders</h1><p class="mb-0 mt-1 text-sm text-[#786a61]">Orders currently being prepared by the kitchen.</p></div>
+      </div>
+      <span class="inline-flex w-fit items-center gap-2 rounded-xl border border-[#e8dfd6] bg-white px-3.5 py-2.5 text-sm font-semibold text-[#5a483d] shadow-sm"><span class="h-2 w-2 rounded-full bg-[#c2410c]" />{{ preparingOrders.length }} in progress</span>
     </header>
 
-    <section class="card border-0 shadow-sm"><div class="card-body p-3 p-md-4 d-grid gap-3">
-      <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
-        <div><span class="small text-secondary">In progress</span><div class="h3 fw-bold mb-0">{{ preparingOrders.length }}</div></div>
-        <div class="d-flex flex-column flex-sm-row gap-3"><KitchenSearch v-model="search" /><KitchenFilter v-model="selectedTable" /></div>
+    <section class="rounded-2xl border border-[#e8dfd6] bg-white p-4 shadow-[0_2px_12px_rgba(35,25,21,.05)] sm:p-5">
+      <div class="mb-4 text-xs font-bold uppercase tracking-[.08em] text-[#8a7669]">Filter active tickets</div>
+      <div class="flex flex-col gap-3 border-t border-[#f0eae5] pt-4 md:flex-row md:items-center">
+        <KitchenSearch v-model="search" />
+        <KitchenFilter v-model="selectedTable" />
+        <p class="mb-0 text-xs font-medium text-[#786a61] md:ml-auto">{{ preparingOrders.length }} matching order{{ preparingOrders.length === 1 ? '' : 's' }}</p>
       </div>
-    </div></section>
+    </section>
 
-    <div v-if="preparingOrders.length" class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3">
-      <OrderCard v-for="order in preparingOrders" :key="order.id" :order="order" class="col" @update="markReady" @view="selectedOrder = $event" />
-    </div>
-    <div v-else class="card border-0 shadow-sm"><KitchenEmptyState title="No orders are being prepared" /></div>
+    <section v-if="preparingOrders.length" class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <OrderCard v-for="order in preparingOrders" :key="order.id" :order="order" @update="markReady" @view="selectedOrder = $event" />
+    </section>
+    <section v-else class="overflow-hidden rounded-2xl border border-[#e8dfd6] bg-white"><KitchenEmptyState title="No orders are being prepared" /></section>
 
     <OrderDetails :order="selectedOrder" @close="selectedOrder = null" />
   </div>
 </template>
-
-<style scoped>
-.kitchen-page-icon { width: 3rem; height: 3rem; display: grid; place-items: center; border-radius: .8rem; }
-</style>

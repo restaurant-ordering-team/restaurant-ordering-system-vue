@@ -93,62 +93,68 @@ const stats = computed(() => [
     label: "Total Orders",
     value: orders.value.length,
     icon: ClipboardList,
-    color: "bg-blue-100 text-blue-600",
+    color: "bg-[#fff0e6] text-[#c2410c]",
   },
   {
     label: "Available Tables",
     value: availableTables.value,
     icon: Armchair,
-    color: "bg-green-100 text-green-600",
+    color: "bg-[#e9f5ee] text-[#247a52]",
   },
   {
     label: "Pending Orders",
     value: pendingOrders.value,
     icon: Clock,
-    color: "bg-orange-100 text-orange-600",
+    color: "bg-[#fff4dc] text-[#a66a0b]",
   },
   {
     label: "Today Sales",
     value: "$" + todaySales.value.toFixed(2),
     icon: DollarSign,
-    color: "bg-purple-100 text-purple-600",
+    color: "bg-[#f0ebfa] text-[#7250a5]",
   },
 ]);
 </script>
 
 <template>
-  <div>
+  <div class="space-y-7">
     <p v-if="error" role="alert" class="mb-5 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{{ error }}</p>
     <p v-else-if="loading" role="status" class="mb-5 text-sm text-gray-500">Loading dashboard…</p>
-    <div class="mb-8">
-      <h1 class="text-2xl font-bold">Dashboard</h1>
-      <p class="mt-1 text-sm text-gray-500">Welcome back, {{ currentUserName }}.</p>
+    <div class="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <p class="mb-1 text-xs font-bold uppercase tracking-[0.15em] text-[#a17b65]">Service overview</p>
+        <h1 class="text-2xl font-bold tracking-tight text-[#231915] sm:text-3xl">Good to see you, {{ currentUserName }}</h1>
+        <p class="mt-1 text-sm text-gray-500">Here’s what’s happening across the floor today.</p>
+      </div>
+      <RouterLink to="/waiter/create-order" class="inline-flex items-center justify-center rounded-xl bg-[#c2410c] px-4 py-3 text-sm font-semibold text-white shadow-sm shadow-[#c2410c]/20 transition hover:bg-[#9a3412]">
+        <ClipboardList :size="17" class="mr-2" /> Create an order
+      </RouterLink>
     </div>
 
-    <div class="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <div
         v-for="stat in stats"
         :key="stat.label"
-        class="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm"
+        class="rounded-2xl border border-[#e8dfd6] bg-white p-5 shadow-[0_3px_14px_rgba(35,25,21,.045)] transition hover:-translate-y-0.5 hover:shadow-md"
       >
         <div class="flex items-center justify-between">
           <div>
-            <p class="text-sm text-gray-500">{{ stat.label }}</p>
-            <h2 class="mt-2 text-2xl font-bold">{{ stat.value }}</h2>
+            <p class="text-xs font-semibold uppercase tracking-wide text-[#8a7669]">{{ stat.label }}</p>
+            <h2 class="mt-2 text-2xl font-bold tracking-tight text-[#231915]">{{ stat.value }}</h2>
           </div>
 
-          <div :class="['rounded-xl p-3', stat.color]">
+          <div :class="['rounded-2xl p-3.5', stat.color]">
             <component :is="stat.icon" :size="24" />
           </div>
         </div>
       </div>
     </div>
 
-    <div class="mt-8 grid gap-6 xl:grid-cols-2">
-      <section class="rounded-2xl bg-white p-5 shadow-sm">
-        <div class="mb-5 flex justify-between">
-          <h2 class="font-bold">Recent Orders</h2>
-          <RouterLink to="/waiter/orders" class="text-sm text-blue-600">
+    <div class="grid gap-5 xl:grid-cols-2">
+      <section class="rounded-2xl border border-[#e8dfd6] bg-white p-5 shadow-[0_3px_14px_rgba(35,25,21,.045)] sm:p-6">
+        <div class="mb-3 flex items-center justify-between">
+          <div><p class="text-xs font-bold uppercase tracking-[0.13em] text-[#a17b65]">Latest activity</p><h2 class="mt-1 text-lg font-bold text-[#231915]">Recent orders</h2></div>
+          <RouterLink to="/waiter/orders" class="rounded-lg px-3 py-2 text-sm font-semibold text-[#c2410c] hover:bg-[#fff4ed]">
             View All
           </RouterLink>
         </div>
@@ -160,10 +166,10 @@ const stats = computed(() => [
         <div
           v-for="order in orders.slice(0, 5)"
           :key="order.id"
-          class="flex items-center justify-between border-b py-4 last:border-0"
+          class="flex items-center justify-between gap-4 border-b border-[#f0e9e3] py-4 last:border-0"
         >
           <div>
-            <p class="font-semibold">{{ order.id }}</p>
+            <p class="font-semibold text-[#231915]">Order #{{ order.id }}</p>
             <p class="text-xs text-gray-500">
               {{ order.table }} · {{ order.customer }}
             </p>
@@ -179,10 +185,10 @@ const stats = computed(() => [
         </div>
       </section>
 
-      <section class="rounded-2xl bg-white p-5 shadow-sm">
-        <div class="mb-5 flex justify-between">
-          <h2 class="font-bold">Table Overview</h2>
-          <RouterLink to="/waiter/tables" class="text-sm text-blue-600">
+      <section class="rounded-2xl border border-[#e8dfd6] bg-white p-5 shadow-[0_3px_14px_rgba(35,25,21,.045)] sm:p-6">
+        <div class="mb-4 flex items-center justify-between">
+          <div><p class="text-xs font-bold uppercase tracking-[0.13em] text-[#a17b65]">Floor status</p><h2 class="mt-1 text-lg font-bold text-[#231915]">Table overview</h2></div>
+          <RouterLink to="/waiter/tables" class="rounded-lg px-3 py-2 text-sm font-semibold text-[#c2410c] hover:bg-[#fff4ed]">
             View All
           </RouterLink>
         </div>
@@ -191,10 +197,10 @@ const stats = computed(() => [
           <div
             v-for="table in tables"
             :key="table.id"
-            class="rounded-xl border p-4 text-center"
+            class="rounded-xl border border-[#eee5dd] bg-[#fffdfa] p-4 text-center transition hover:border-[#e9b99d] hover:bg-[#fff8f3]"
           >
             <div
-              class="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-600"
+              class="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-[#fff0e6] text-[#c2410c]"
             >
               <Utensils :size="20" />
             </div>
@@ -205,20 +211,5 @@ const stats = computed(() => [
       </section>
     </div>
 
-    <div class="mt-6 flex flex-wrap gap-3">
-      <RouterLink
-        to="/waiter/tables"
-        class="rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white"
-      >
-        Select Table
-      </RouterLink>
-
-      <RouterLink
-        to="/waiter/create-order"
-        class="rounded-xl border bg-white px-5 py-3 text-sm font-semibold"
-      >
-        Create Order
-      </RouterLink>
-    </div>
   </div>
 </template>

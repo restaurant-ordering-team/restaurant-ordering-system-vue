@@ -1,10 +1,12 @@
 <script setup>
 import { ref } from "vue";
-import { useRoute, RouterLink } from "vue-router";
+import { useRoute, useRouter, RouterLink } from "vue-router";
 import { useI18n } from "../../stores/i18n";
+import { authApi } from "../../api/authApi";
 
 import {
   ChefHat,
+  UtensilsCrossed,
   LayoutDashboard,
   ClipboardList,
   Clock,
@@ -14,9 +16,11 @@ import {
   Settings,
   Menu,
   X,
+  LogOut,
 } from "lucide-vue-next";
 
 const route = useRoute();
+const router = useRouter();
 const { t } = useI18n();
 const isOpen = ref(false);
 
@@ -36,6 +40,16 @@ function isActive(path) {
   }
 
   return route.path === path;
+}
+
+async function logout() {
+  isOpen.value = false;
+  try {
+    await authApi.logout();
+  } catch {
+    localStorage.removeItem("user");
+  }
+  await router.replace("/login");
 }
 </script>
 
@@ -65,7 +79,7 @@ function isActive(path) {
   >
     <div class="mb-8 flex items-center gap-3 px-1">
       <div class="grid h-9 w-9 place-items-center rounded-xl border border-[#ea580c]/30 bg-[#c2410c] text-white shadow-sm shadow-[#c2410c]/20">
-        <ChefHat :size="25" />
+        <UtensilsCrossed :size="18" />
       </div>
 
       <div>
@@ -101,6 +115,14 @@ function isActive(path) {
           <p class="text-[11px] text-[#baa79a]">{{ t('kitchen.staff') }}</p>
         </div>
       </div>
+      <button
+        type="button"
+        class="mt-3 flex min-h-[38px] w-full items-center gap-2 rounded-lg border border-[#f0ded4] px-3 text-left text-xs font-semibold text-[#c2410c] transition hover:bg-[#fff3eb]"
+        @click="logout"
+      >
+        <LogOut :size="15" />
+        {{ t('admin.logout') }}
+      </button>
     </div>
   </aside>
 </template>

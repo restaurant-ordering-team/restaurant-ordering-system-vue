@@ -169,11 +169,11 @@ function resetSettings() {
 
       <hr class="my-0" />
 
-      <div class="d-flex flex-wrap gap-2">
+      <div class="kitchen-settings-actions">
 
         <button
           @click="saveSettings"
-          class="btn btn-primary d-inline-flex align-items-center gap-2"
+          class="kitchen-settings-save btn d-inline-flex align-items-center gap-2"
         >
           <Save :size="17" />
           Save
@@ -181,7 +181,7 @@ function resetSettings() {
 
         <button
           @click="resetSettings"
-          class="btn btn-outline-secondary d-inline-flex align-items-center gap-2"
+          class="kitchen-settings-reset btn d-inline-flex align-items-center gap-2"
         >
           <RotateCcw :size="17" />
           Reset
@@ -197,3 +197,42 @@ function resetSettings() {
 
   </div>
 </template>
+
+<style scoped>
+.kitchen-settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding-top: 4px;
+}
+
+.kitchen-settings-actions .btn {
+  min-height: 44px;
+  justify-content: center;
+  padding: 0 17px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.kitchen-settings-save {
+  border-color: #c2410c;
+  background: #c2410c;
+  box-shadow: 0 4px 12px rgba(194, 65, 12, .16);
+}
+
+.kitchen-settings-save:hover { border-color: #9a3412; background: #9a3412; }
+
+.kitchen-settings-reset {
+  border: 1px solid #e2d7cc;
+  background: #fff;
+  color: #5a483d;
+}
+
+.kitchen-settings-reset:hover { border-color: #c9b7a9; background: #faf8f5; color: #231915; }
+
+@media (max-width: 520px) {
+  .kitchen-settings-actions .btn { flex: 1 1 130px; }
+}
+</style>

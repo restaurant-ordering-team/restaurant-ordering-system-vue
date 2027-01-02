@@ -160,7 +160,7 @@ async function updateOrderStatus(id, status) {
   updatingOrders.value = new Set(updatingOrders.value).add(id);
   orderError.value = "";
   try {
-    const apiStatus = status.toLowerCase().replaceAll(" ", "_");
+    const apiStatus = status.toUpperCase().replaceAll(" ", "_");
     await orderApi.updateStatus(order.apiId, apiStatus);
     order.status = status;
   } catch (error) {

@@ -57,7 +57,7 @@ watch(
     <header
       class="sticky top-0 z-50 border-b border-[#e8dfd6] bg-[#fffcfa]/95 backdrop-blur-md shadow-[0_4px_20px_rgba(35,25,21,0.06)]"
     >
-      <div class="mx-auto flex h-[68px] max-w-7xl items-center justify-between gap-3 sm:gap-4 px-4 sm:px-8 lg:px-12">
+      <div class="mx-auto flex h-[68px] w-full max-w-[1600px] items-center justify-between gap-3 px-4 sm:gap-4 sm:px-8 lg:px-12">
         <!-- Brand -->
         <RouterLink
           to="/"
@@ -184,7 +184,7 @@ watch(
     <!-- ==================== MAIN CONTENT ==================== -->
     <main
       class="flex-1 w-full"
-      :class="isFullBleedPage ? 'pb-16' : 'mx-auto max-w-7xl px-5 sm:px-8 lg:px-12 py-10 sm:py-14'"
+      :class="isFullBleedPage ? 'pb-16' : 'mx-auto w-full max-w-[1600px] px-5 sm:px-8 lg:px-12 py-10 sm:py-14'"
     >
       <RouterView />
     </main>
@@ -201,7 +201,7 @@ watch(
         aria-hidden="true"
       />
 
-      <div class="relative mx-auto max-w-7xl px-5 sm:px-8 lg:px-12 pt-14 pb-10">
+      <div class="relative mx-auto w-full max-w-[1600px] px-5 sm:px-8 lg:px-12 pt-14 pb-10">
         <!-- Main Footer Grid -->
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10 lg:gap-8 pb-12 border-b border-white/10">
           <!-- Brand Column -->

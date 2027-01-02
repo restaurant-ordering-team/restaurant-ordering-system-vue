@@ -218,16 +218,16 @@ onMounted(() => {
             </button>
           </div>
 
-          <div v-if="filtered.length" class="category-card-grid">
-            <article v-for="item in filtered" :key="item.id" class="floor-table category-admin-card">
+          <div v-if="filtered.length" class="address-card-grid">
+            <article v-for="item in filtered" :key="item.id" class="floor-table address-admin-card">
               <div class="floor-table-top">
                 <b>{{ tr(item.name) }}</b>
                 <span class="table-status available">{{ item.totalTables || 0 }} {{ tr('tables') }}</span>
               </div>
               <p>{{ item.description ? tr(item.description) : tr('No description provided.') }}</p>
-              <div class="category-card-actions">
-                <button type="button" class="text-action" @click="openEdit(item)"><Pencil :size="13" /> {{ tr('Edit') }}</button>
-                <button type="button" class="text-action danger" @click="removeAddress(item)"><Trash2 :size="13" /> {{ tr('Delete') }}</button>
+              <div class="address-card-actions">
+                <button type="button" class="address-card-action" @click="openEdit(item)"><Pencil :size="13" /> {{ tr('Edit') }}</button>
+                <button type="button" class="address-card-action danger" @click="removeAddress(item)"><Trash2 :size="13" /> {{ tr('Delete') }}</button>
               </div>
             </article>
           </div>
@@ -260,3 +260,56 @@ onMounted(() => {
     <AdminProfileModal :open="profileModalOpen" @close="profileModalOpen = false" />
   </div>
 </template>
+
+<style scoped>
+.workspace-kpis > article.col { padding: 20px; }
+
+.address-card-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.address-admin-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+}
+
+.address-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: auto;
+  padding-top: 11px;
+  border-top: 1px solid #efe7de;
+}
+
+.address-card-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  padding: 4px 6px;
+  border: 0;
+  background: transparent;
+  color: #9a3412;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.address-card-action.danger { color: #b42318; }
+
+@media (max-width: 1100px) {
+  .address-card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 760px) {
+  .workspace-kpis > article.col { padding: 14px; }
+  .address-card-grid { grid-template-columns: 1fr; }
+}
+</style>

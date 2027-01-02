@@ -740,6 +740,7 @@ td { padding: 14px; font-size: 13px; }
 .dashboard-topbar { position: sticky; z-index: 10; top: 0; height: 58px; min-height: 58px; flex: 0 0 58px; padding: 0 24px; background: #fffcfa; border-bottom: 1px solid #e8dfd6; box-shadow: none; }
 .dashboard-search { width: min(340px, 34vw); height: 36px; padding: 0 12px; border: 1px solid #e6ddd4; border-radius: 10px; background: #faf7f4; }
 .dashboard-search .search-icon { flex: none; color: #9a8679; }
+.dashboard-search input { flex: 1 1 auto; min-width: 0; margin: 0; padding: 0; appearance: none; -webkit-appearance: none; line-height: normal; }
 .dashboard-content { width: 100%; max-width: 1600px; flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; scroll-behavior: smooth; padding: 20px 24px; }
 .admin-dashboard .stat-card, .admin-dashboard .panel { background: #fff; border: 1px solid #e8dfd6; border-radius: 14px; box-shadow: 0 2px 10px rgba(35, 25, 21, .04); }
 .admin-sidebar { box-shadow: none; }
@@ -811,7 +812,7 @@ td { padding: 14px; font-size: 13px; }
 .live-state { margin: 0 0 9px; color: #708097; font-size: 12px; font-weight: 700; letter-spacing: .1em; }
 .live-state i { width: 8px; height: 8px; margin-right: 8px; }
 .stat-grid.row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 0 0 22px; }
-.stat-grid.row > .stat-card.col { width: auto; min-width: 0; min-height: 148px; padding: 24px; }
+.stat-grid.row > .stat-card.col { width: auto; min-width: 0; min-height: 148px; padding: 20px; }
 .admin-dashboard .stat-card, .admin-dashboard .panel { border-radius: 16px; background: #fff; }
 .panel-heading h2 { color: #231915; font-weight: 700; }
 .live-state { font-size: 11px; }
@@ -826,7 +827,7 @@ td { padding: 14px; font-size: 13px; }
 @media (max-width: 1100px) {
   .dashboard-content { padding-inline: 22px; }
   .stat-grid.row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-  .stat-grid.row > .stat-card.col { min-height: 128px; padding: 17px; }
+  .stat-grid.row > .stat-card.col { min-height: 128px; padding: 20px; }
   .analytics-grid, .lower-grid { gap: 18px; }
 }
 @media (max-width: 760px) {

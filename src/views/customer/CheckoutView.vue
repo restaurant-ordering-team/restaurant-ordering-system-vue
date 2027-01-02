@@ -82,7 +82,7 @@ function rememberOrder(order) {
 function orderErrorMessage(error) {
   const message = error.response?.data?.message || error.message || ''
   if (/no open dining session|session that is not open|only an open session/i.test(message)) {
-    return 'There is no open session for this table yet. Ask your waiter to open one. Your cart is still saved.'
+    return 'We could not open the table session just now. Your cart is still saved. Please try again or ask restaurant staff for help.'
   }
   if (/table not found/i.test(message)) {
     return 'We could not find that table number. Check the number printed on your table and try again.'
@@ -234,9 +234,17 @@ async function submitOrder() {
           <p v-if="tableLoading" class="text-xs text-[#858d7f]" role="status">{{ tr('Loading tables…') }}</p>
           <p v-else-if="tableLoadError" class="text-xs text-[#a33b27]" role="alert">{{ tr(tableLoadError) }}</p>
           <p v-else-if="!tableOptions.length" class="text-xs text-[#a33b27]" role="alert">{{ tr('No tables are configured yet. Ask restaurant staff for help.') }}</p>
-          <p class="text-xs leading-relaxed text-[#858d7f]">
-            {{ tr('A waiter needs to open your table session before you order. Use the number printed on your table.') }}
-          </p>
+          <div class="flex items-start gap-3 rounded-2xl border border-[#ead9c9] bg-[#fff8f1] p-4">
+            <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white text-[#c2410c] shadow-xs">
+              <ChefHat class="h-4 w-4" />
+            </span>
+            <div>
+              <p class="text-xs font-bold text-[#513323]">{{ tr('Your order goes straight to the kitchen') }}</p>
+              <p class="mt-1 text-xs leading-relaxed text-[#806958]">
+                {{ tr('Choose the number printed on your table, then place your order. The kitchen receives it right away.') }}
+              </p>
+            </div>
+          </div>
         </div>
 
         <div class="space-y-2">
@@ -273,6 +281,7 @@ async function submitOrder() {
           v-if="error"
           class="flex items-start gap-2.5 rounded-xl border border-[#ecd5ca] bg-[#fff5f0] px-4 py-3 text-sm text-[#8a452d]"
           role="alert"
+          aria-live="polite"
         >
           <AlertCircle class="h-4 w-4 mt-0.5 shrink-0 text-[#b45a3c]" />
           <span>{{ tr(error) }}</span>

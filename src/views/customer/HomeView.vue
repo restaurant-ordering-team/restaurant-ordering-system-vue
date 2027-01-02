@@ -196,7 +196,7 @@ onUnmounted(() => {
         <div class="absolute inset-0 bg-gradient-to-t from-[#faf8f5] via-transparent to-[#faf8f5]/70" />
       </div>
 
-      <div class="relative mx-auto max-w-7xl px-5 sm:px-8 lg:px-12 py-10 sm:py-14 lg:py-16">
+      <div class="relative mx-auto w-full max-w-[1600px] px-5 sm:px-8 lg:px-12 py-10 sm:py-14 lg:py-16">
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
           <!-- Hero Copy -->
           <div class="lg:col-span-6 space-y-5 animate-rise">
@@ -347,7 +347,7 @@ onUnmounted(() => {
 
     <!-- ==================== SERVICE HIGHLIGHTS STRIP ==================== -->
     <section class="bg-[#fffcfa] border-b border-[#e8ddd2]">
-      <div class="mx-auto max-w-7xl px-5 sm:px-8 lg:px-12 py-8 sm:py-10">
+      <div class="mx-auto w-full max-w-[1600px] px-5 sm:px-8 lg:px-12 py-8 sm:py-10">
         <div class="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8">
           <div
             v-for="feature in heroHighlights"
@@ -369,7 +369,7 @@ onUnmounted(() => {
     </section>
 
     <!-- ==================== FEATURED MENU & LIVE API SECTION ==================== -->
-    <section id="featured-menu" class="mx-auto max-w-7xl px-5 sm:px-8 lg:px-12 py-14 sm:py-20">
+    <section id="featured-menu" class="mx-auto w-full max-w-[1600px] px-5 sm:px-8 lg:px-12 py-14 sm:py-20">
       <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
         <div class="max-w-xl">
           <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-[#c2410c]">
@@ -570,7 +570,7 @@ onUnmounted(() => {
 
     <!-- ==================== HOW IT WORKS ==================== -->
     <section class="bg-[#f6efe8] border-y border-[#e8ddd2]">
-      <div class="mx-auto max-w-7xl px-5 sm:px-8 lg:px-12 py-14 sm:py-16">
+      <div class="mx-auto w-full max-w-[1600px] px-5 sm:px-8 lg:px-12 py-14 sm:py-16">
         <div class="text-center max-w-xl mx-auto mb-10">
           <span class="text-[11px] font-bold uppercase tracking-[0.14em] text-[#c2410c]">
             {{ t('steps.eyebrow') }}
@@ -618,7 +618,7 @@ onUnmounted(() => {
     </section>
 
     <!-- ==================== CTA VISIT BANNER ==================== -->
-    <section class="mx-auto max-w-7xl px-5 sm:px-8 lg:px-12 pt-14 sm:pt-16">
+    <section class="mx-auto w-full max-w-[1600px] px-5 sm:px-8 lg:px-12 pt-14 sm:pt-16">
       <div class="relative overflow-hidden rounded-3xl bg-[#1f140e] px-6 py-12 sm:px-12 sm:py-14 text-white shadow-xl shadow-[#231915]/20">
         <img
           :src="heroSteakImg"
